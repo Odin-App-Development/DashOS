@@ -89,8 +89,8 @@ function showMusic(m) {
   const title = has ? m.title : 'Nichts läuft';
   $('mcTitle').textContent = title;
   $('plTitle').textContent = title;
-  $('mcArtist').textContent = has ? (m.artist || '') : 'Öffne YouTube Music, um loszulegen';
-  $('plArtist').textContent = has ? (m.artist || '') : 'YouTube Music ist noch nicht gestartet';
+  $('mcArtist').textContent = has ? (m.artist || '') : 'Spiel irgendwo Musik ab';
+  $('plArtist').textContent = has ? (m.artist || '') : 'Gerade läuft nichts auf dem PC';
   $('mcLabel').textContent = has ? (m.playing ? 'Läuft gerade' : 'Pausiert') : 'Musik';
 
   $$('.i-play').forEach((i) => i.toggleAttribute('hidden', !!(has && m.playing)));

@@ -4,6 +4,8 @@ const api = window.dash || mockApi();
 const stage = document.getElementById('stage');
 const panel = document.getElementById('panel');
 const hotTab = document.getElementById('hotTab');
+// Hover-Zone des offenen Docks = sichtbarer Teil
+const openZone = () => { const r = panel.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
 const $ = (id) => document.getElementById(id);
 
 let isOpen = false;
@@ -32,13 +34,12 @@ function close() {
 
 function scheduleClose() {
   clearTimeout(closeTimer);
-  closeTimer = setTimeout(close, 380);
+  closeTimer = setTimeout(close, 450);
 }
 
 function insideZone(x, y) {
-  const zones = isOpen ? [hotTab, panel] : [hotTab];
-  return zones.some((z) => {
-    const r = z.getBoundingClientRect();
+  const zones = isOpen ? [hotTab.getBoundingClientRect(), openZone()] : [hotTab.getBoundingClientRect()];
+  return zones.some((r) => {
     return x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4;
   });
 }
@@ -50,7 +51,7 @@ document.addEventListener('mousemove', (e) => {
     if (!isOpen) {
       stage.classList.add('peek');
       clearTimeout(closeTimer);
-      closeTimer = setTimeout(open, 90);
+      closeTimer = setTimeout(open, 120);
     } else {
       clearTimeout(closeTimer);
     }
@@ -107,6 +108,7 @@ function mockApi() {
     (handlers['music:state'] || []).forEach((cb) => cb(demo));
   }, 1000);
   if (location.search.includes('open')) setTimeout(() => document.getElementById('stage').classList.add('open'), 50);
+  if (location.search.includes('peek')) setTimeout(() => document.getElementById('stage').classList.add('peek'), 50);
   return {
     send: (ch, cmd) => { if (ch === 'music:cmd' && cmd === 'toggle') demo.playing = !demo.playing; },
     invoke: async () => ({}),

@@ -7,51 +7,32 @@
 <link rel="stylesheet" href="dock.css">
 </head>
 <body>
-  <!-- Liquid-Filter: lässt Formen wie Flüssigkeit ineinanderfließen -->
-  <svg width="0" height="0" style="position:absolute">
-    <defs>
-      <filter id="goo" x="-50%" y="-50%" width="200%" height="200%">
-        <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="blur"/>
-        <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10" result="goo"/>
-        <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
-      </filter>
-    </defs>
-  </svg>
-
   <div id="stage">
-    <div class="goo">
-      <div class="shape panel"></div>
-      <div class="shape tab"></div>
-      <div class="shape drop d1"></div>
-      <div class="shape drop d2"></div>
-      <div class="shape drop d3"></div>
+    <div class="dock" id="panel">
+      <div class="shine"></div>
+      <div class="items">
+        <button class="art" id="art" title="YouTube Music öffnen">
+          <svg class="ring" viewBox="0 0 48 48"><circle class="track" cx="24" cy="24" r="22"/><circle class="prog" id="ring" cx="24" cy="24" r="22"/></svg>
+          <span class="cover" id="cover"></span>
+        </button>
+        <button class="ctl" data-cmd="prev" title="Zurück">
+          <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>
+        </button>
+        <button class="ctl play" data-cmd="toggle" title="Play / Pause">
+          <svg viewBox="0 0 24 24" id="icoPlay"><path d="M8 5.5v13l11-6.5z"/></svg>
+          <svg viewBox="0 0 24 24" id="icoPause" hidden><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+        </button>
+        <button class="ctl" data-cmd="next" title="Weiter">
+          <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>
+        </button>
+        <span class="sep"></span>
+        <button class="ctl small" id="btnDash" title="Dashboard öffnen (oder Doppelklick)">
+          <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+        </button>
+      </div>
     </div>
-
-    <div class="hotzone" id="hotTab"></div>
-
-    <div class="content hotzone" id="panel">
-      <div class="rim"></div>
-      <button class="art" id="art" title="YouTube Music öffnen">
-        <svg class="ring" viewBox="0 0 48 48"><circle class="track" cx="24" cy="24" r="22"/><circle class="prog" id="ring" cx="24" cy="24" r="22"/></svg>
-        <span class="cover" id="cover"></span>
-      </button>
-      <button class="ctl" data-cmd="prev" title="Zurück">
-        <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>
-      </button>
-      <button class="ctl play" data-cmd="toggle" title="Play / Pause">
-        <svg viewBox="0 0 24 24" id="icoPlay"><path d="M8 5.5v13l11-6.5z"/></svg>
-        <svg viewBox="0 0 24 24" id="icoPause" hidden><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
-      </button>
-      <button class="ctl" data-cmd="next" title="Weiter">
-        <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>
-      </button>
-      <span class="sep"></span>
-      <button class="ctl small" id="btnDash" title="Dashboard öffnen (oder Doppelklick)">
-        <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
-      </button>
-    </div>
+    <div class="hot" id="hotTab"></div>
   </div>
-
 <script src="dock.js"></script>
 </body>
 </html>
