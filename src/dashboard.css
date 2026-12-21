@@ -40,7 +40,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 /* Motion-Graphics-Einstieg: alles kommt nacheinander rein */
 .reveal { opacity: 0; transform: translateY(22px); filter: blur(10px); }
-.app.play .reveal { animation: reveal .9s var(--soft) forwards; animation-delay: calc(var(--i, 0) * 70ms); }
+.app.play .reveal { animation: reveal .72s var(--soft) forwards; animation-delay: calc(var(--i, 0) * 50ms); }
 @keyframes reveal { to { opacity: 1; transform: none; filter: none; } }
 
 .titlebar { grid-column: 1 / 3; display: flex; align-items: center; }
