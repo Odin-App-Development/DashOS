@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const { startMedia } = require('./media');
 const { startVoice } = require('./voice');
-const { getWeather, getLyrics } = require('./services');
+const { getWeather, getLyrics, getCover } = require('./services');
 
 /* ---------------- Protokoll + Absturzschutz ---------------- */
 const LOG = () => path.join(app.getPath('userData'), 'dashos.log');
@@ -269,14 +269,31 @@ function cleanTrack(m) {
   return { title, artist };
 }
 
+const covers = new Map(); // Song -> Cover-Bild aus dem Internet
+
 async function onMusic(state) {
   if (typeof state.fs === 'boolean') setFullscreen(state.fs);
+  const key = state.ready && state.title ? `${state.title}|${state.artist}` : '';
+  if (key && covers.get(key)) state = { ...state, art: covers.get(key) };
   lastMusic = state;
   broadcast('music:state', state);
-  if (!state.ready || !state.title) return;
-  const key = `${state.title}|${state.artist}`;
+  if (!key) return;
   if (key === lastTrackKey) return;
   lastTrackKey = key;
+
+  // Cover suchen (kurz warten, damit die Song-Info gleich mit Bild kommt)
+  if (!covers.has(key)) {
+    covers.set(key, '');
+    const t0 = cleanTrack(state);
+    const cover = await Promise.race([
+      getCover(t0.artist, t0.title).catch((e) => { log('Cover:', e.message); return ''; }),
+      new Promise((r) => setTimeout(() => r(null), 1500))
+    ]);
+    if (cover) covers.set(key, cover);
+    else if (cover === null) getCover(t0.artist, t0.title).then((c) => { if (c) { covers.set(key, c); onMusic(lastMusic); } }).catch(() => {});
+    if (covers.get(key)) { state = { ...state, art: covers.get(key) }; lastMusic = state; broadcast('music:state', state); }
+  }
+  if (lastTrackKey !== key) return;
   broadcast('music:track', state);
   lyrics = { key, lines: [], plain: '', loading: true };
   broadcast('lyrics', lyrics);
@@ -421,7 +438,6 @@ app.whenReady().then(() => {
   screen.on('display-removed', placeTaskbar);
   pollNet();
   setInterval(pollNet, 10000);
-  const startedHidden = process.argv.includes('--hidden');
 
   // Nach einem Update zeigt der Start-Kreis die neue Version
   let splashText = 'DashOS';
@@ -440,7 +456,6 @@ app.whenReady().then(() => {
   refreshWeather();
   setInterval(refreshWeather, 20 * 60 * 1000);
 
-  if (!startedHidden) setTimeout(() => openDashboard(), 2600);
 
   if (app.isPackaged && !app.getLoginItemSettings().openAtLogin && !process.argv.includes('--no-autostart')) {
     app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] });

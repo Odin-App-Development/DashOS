@@ -89,4 +89,17 @@ async function getLyrics(artist, title, duration) {
   return { lines: parseLrc(hit.syncedLyrics), plain: hit.plainLyrics || '' };
 }
 
-module.exports = { getWeather, getLyrics };
+/* ---------- Cover (iTunes-Suche, ohne Schlüssel) ---------- */
+
+async function getCover(artist, title) {
+  if (!title) return '';
+  const term = `${artist || ''} ${title}`.trim();
+  const r = await json(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=5&country=DE`);
+  const list = (r && r.results) || [];
+  const low = (x) => (x || '').toLowerCase();
+  const best = list.find((x) => low(x.trackName).includes(low(title).slice(0, 12)) && (!artist || low(x.artistName).includes(low(artist).split(/[ ,&]/)[0]))) || list[0];
+  if (!best || !best.artworkUrl100) return '';
+  return best.artworkUrl100.replace('100x100bb', '600x600bb');
+}
+
+module.exports = { getWeather, getLyrics, getCover };
