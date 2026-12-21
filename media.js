@@ -44,6 +44,35 @@ public class DashAudio {
   $hasAudio = $true
 } catch { $hasAudio = $false; Log ("Audio: " + $_) }
 
+# ---------- Vollbild-Erkennung (Spiele, Videos) ----------
+try {
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public class DashWin {
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+  [DllImport("user32.dll")] static extern IntPtr GetDesktopWindow();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  public struct RECT { public int L, T, R, B; }
+  public static bool Fullscreen(int w, int h) {
+    IntPtr f = GetForegroundWindow();
+    if (f == IntPtr.Zero || f == GetShellWindow() || f == GetDesktopWindow()) return false;
+    var sb = new StringBuilder(256); GetClassName(f, sb, 256); string c = sb.ToString();
+    if (c == "WorkerW" || c == "Progman" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd") return false;
+    RECT r; if (!GetWindowRect(f, out r)) return false;
+    return (r.R - r.L) >= w && (r.B - r.T) >= h;
+  }
+}
+'@
+  $hasWin = $true
+} catch { $hasWin = $false; Log ("Vollbild: " + $_) }
+function IsFull() {
+  if (-not $hasWin) { return $false }
+  try { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; return [DashWin]::Fullscreen($b.Width, $b.Height) } catch { return $false }
+}
+
 # ---------- Mediensteuerung (WinRT) ----------
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
@@ -111,10 +140,11 @@ while ($true) {
   if ($did -or $tick % 5 -eq 0) {
     $vol = -1
     if ($hasAudio) { try { $vol = [math]::Round([DashAudio]::Get(), 3) } catch {} }
+    $fs = IsFull
     try {
       $s = $null
       if ($mgr) { $s = $mgr.GetCurrentSession() }
-      if (-not $s) { (@{ ready = $false; volume = $vol } | ConvertTo-Json -Compress) }
+      if (-not $s) { (@{ ready = $false; volume = $vol; fs = $fs } | ConvertTo-Json -Compress) }
       else {
         $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
         $info = $s.GetPlaybackInfo()
@@ -132,11 +162,11 @@ while ($true) {
         $dur = ($tl.EndTime - $tl.StartTime).TotalSeconds
         if ($playing) { $pos += ([DateTimeOffset]::Now - $tl.LastUpdatedTime).TotalSeconds }
         if ($dur -gt 0 -and $pos -gt $dur) { $pos = $dur }
-        $o = [ordered]@{ ready = $true; title = $p.Title; artist = $p.Artist; album = $p.AlbumTitle; playing = $playing; time = $pos; duration = $dur; app = $s.SourceAppUserModelId; volume = $vol }
+        $o = [ordered]@{ ready = $true; title = $p.Title; artist = $p.Artist; album = $p.AlbumTitle; playing = $playing; time = $pos; duration = $dur; app = $s.SourceAppUserModelId; volume = $vol; fs = $fs }
         if ($art -ne $null) { $o.art = $art }
         $o | ConvertTo-Json -Compress
       }
-    } catch { Log ("Status: " + $_); (@{ ready = $false; volume = $vol } | ConvertTo-Json -Compress) }
+    } catch { Log ("Status: " + $_); (@{ ready = $false; volume = $vol; fs = $fs } | ConvertTo-Json -Compress) }
   }
   $tick++
   Start-Sleep -Milliseconds 200
@@ -158,6 +188,7 @@ function startMedia(dataDir, onState) {
 
   function run() {
     child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath, cmdPath, logPath], { windowsHide: true });
+    child.on('error', (e) => { try { fs.appendFileSync(logPath, 'Start-Fehler: ' + e.message + '\n'); } catch (x) { /* egal */ } });
     let buf = '';
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (d) => {

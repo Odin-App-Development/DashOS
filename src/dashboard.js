@@ -245,12 +245,23 @@ function applySettings(s) {
   if (document.activeElement !== $('setName')) $('setName').value = settings.name || '';
   if (document.activeElement !== $('setCity')) $('setCity').value = settings.city || '';
   $('voiceSw').classList.toggle('on', !!settings.voice);
+  $('petSw').classList.toggle('on', settings.pet !== false);
+  $('taskSw').classList.toggle('on', settings.taskbar !== false);
+  if (document.activeElement !== $('taskWidth')) $('taskWidth').value = settings.taskbarWidth || 250;
+  $('taskWidthNum').textContent = settings.taskbarWidth || 250;
   setLyricsOn(!!settings.lyrics);
   tick();
 }
 api.on('settings', applySettings);
 $('setName').addEventListener('change', (e) => api.invoke('settings:set', { name: e.target.value.trim() }).then(applySettings));
 $('setCity').addEventListener('change', (e) => api.invoke('settings:set', { city: e.target.value.trim() }).then(applySettings));
+$('petSw').addEventListener('click', () => api.invoke('settings:set', { pet: settings.pet === false }).then(applySettings));
+$('taskSw').addEventListener('click', () => api.invoke('settings:set', { taskbar: settings.taskbar === false }).then(applySettings));
+$('taskWidth').addEventListener('input', (e) => {
+  $('taskWidthNum').textContent = e.target.value;
+  api.invoke('settings:set', { taskbarWidth: +e.target.value }).then((s) => { settings = s; });
+});
+$('openLog').addEventListener('click', () => api.send('log:open'));
 $('voiceSw').addEventListener('click', () => api.invoke('settings:set', { voice: !settings.voice }).then(applySettings));
 
 api.on('voice:status', (v) => {

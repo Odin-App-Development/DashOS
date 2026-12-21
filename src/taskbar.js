@@ -1,0 +1,158 @@
+// DashOS – eigene Anzeige unten rechts (WLAN, Lautsprecher, Uhr)
+const api = window.dash || mockApi();
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+const bar = $('bar');
+const pop = $('pop');
+
+let interactive = false;
+let pane = null;
+let closeT = null;
+
+function setInteractive(on) {
+  if (on === interactive) return;
+  interactive = on;
+  api.send('taskbar:interactive', on);
+}
+const inRect = (el, x, y, p = 2) => { const r = el.getBoundingClientRect(); return x >= r.left - p && x <= r.right + p && y >= r.top - p && y <= r.bottom + p; };
+
+document.addEventListener('mousemove', (e) => {
+  const over = inRect(bar, e.clientX, e.clientY) || (pane && inRect(pop, e.clientX, e.clientY, 10));
+  setInteractive(!!over);
+  if (pane && !over) { clearTimeout(closeT); closeT = setTimeout(closePop, 500); }
+  else clearTimeout(closeT);
+});
+document.addEventListener('mouseleave', () => { if (pane) { clearTimeout(closeT); closeT = setTimeout(closePop, 500); } else setInteractive(false); });
+
+function openPop(name) {
+  if (pane === name) { closePop(); return; }
+  pane = name;
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('show', p.dataset.pane === name));
+  $('btnWifi').classList.toggle('on', name === 'wifi');
+  $('btnSound').classList.toggle('on', name === 'sound');
+  $('btnClock').classList.toggle('on', name === 'clock');
+  if (name === 'clock') { calOffset = 0; drawCal(); }
+  stage.classList.add('popping');
+}
+function closePop() {
+  pane = null;
+  stage.classList.remove('popping');
+  ['btnWifi', 'btnSound', 'btnClock'].forEach((id) => $(id).classList.remove('on'));
+}
+$('btnWifi').addEventListener('click', () => openPop('wifi'));
+$('btnSound').addEventListener('click', () => openPop('sound'));
+$('btnClock').addEventListener('click', () => openPop('clock'));
+$('netSettings').addEventListener('click', () => { api.send('open:settings', 'network'); closePop(); });
+
+/* ---------- Lautstärke ---------- */
+let volume = 0.5, volT = 0, dragging = false;
+function showVol(v) {
+  const p = Math.round(v * 100);
+  $('volFill').style.width = p + '%';
+  $('volKnob').style.left = p + '%';
+  $('pVolNum').textContent = p + ' %';
+  bar.classList.remove('vol0', 'vol1', 'vol2');
+  bar.classList.add(v <= 0.001 ? 'vol0' : v < 0.4 ? 'vol1' : 'vol2');
+  $('btnSound').title = `Lautstärke ${p} %`;
+}
+function setVol(v, force) {
+  volume = Math.max(0, Math.min(1, v));
+  showVol(volume);
+  const now = Date.now();
+  if (force || now - volT > 70) { volT = now; api.send('music:cmd', 'vol', volume.toFixed(3)); }
+}
+const sl = $('volSlider');
+const vAt = (e) => { const r = sl.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
+sl.addEventListener('pointerdown', (e) => { dragging = true; sl.setPointerCapture(e.pointerId); setVol(vAt(e), true); });
+sl.addEventListener('pointermove', (e) => { if (dragging) setVol(vAt(e)); });
+sl.addEventListener('pointerup', (e) => { dragging = false; setVol(vAt(e), true); });
+$('btnSound').addEventListener('wheel', (e) => setVol(volume + (e.deltaY < 0 ? 0.02 : -0.02), true));
+sl.addEventListener('wheel', (e) => setVol(volume + (e.deltaY < 0 ? 0.02 : -0.02), true));
+
+api.on('music:state', (m) => {
+  if (m && typeof m.volume === 'number' && m.volume >= 0 && !dragging && Date.now() - volT > 800) {
+    volume = m.volume;
+    showVol(volume);
+  }
+});
+
+/* ---------- WLAN ---------- */
+const netHandler = (n) => {
+  bar.classList.remove('sig1', 'sig2', 'sig3', 'off');
+  if (!n || !n.online) {
+    bar.classList.add('off');
+    $('pNet').textContent = 'Nicht verbunden';
+    $('pSig').textContent = '';
+    $('pNetSub').textContent = 'Keine Internetverbindung';
+    $('btnWifi').title = 'Nicht verbunden';
+    return;
+  }
+  if (n.type === 'wifi') {
+    const s = n.signal || 0;
+    bar.classList.add(s < 40 ? 'sig1' : s < 70 ? 'sig2' : 'sig3');
+    $('pNet').textContent = n.ssid || 'WLAN';
+    $('pSig').textContent = s + ' %';
+    $('pNetSub').textContent = 'Verbunden über WLAN';
+    $('btnWifi').title = `${n.ssid} · ${s} %`;
+  } else {
+    bar.classList.add('sig3');
+    $('pNet').textContent = 'Kabel';
+    $('pSig').textContent = '';
+    $('pNetSub').textContent = 'Verbunden über Netzwerkkabel';
+    $('btnWifi').title = 'Kabel verbunden';
+  }
+};
+api.on('net', netHandler);
+
+/* ---------- Uhr + Kalender ---------- */
+function tick() {
+  const d = new Date();
+  $('time').textContent = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  $('date').textContent = d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  $('calBig').textContent = d.toLocaleTimeString('de-DE');
+  $('calDate').textContent = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+tick();
+setInterval(tick, 1000);
+
+let calOffset = 0;
+function drawCal() {
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
+  $('calMonth').textContent = first.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  const start = new Date(first);
+  start.setDate(1 - ((first.getDay() + 6) % 7)); // Montag zuerst
+  let html = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((w) => `<div class="wd">${w}</div>`).join('');
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const cls = ['d'];
+    if (d.getMonth() !== first.getMonth()) cls.push('other');
+    if (d.toDateString() === now.toDateString()) cls.push('today');
+    html += `<div class="${cls.join(' ')}">${d.getDate()}</div>`;
+  }
+  $('cal').innerHTML = html;
+}
+$('calPrev').addEventListener('click', () => { calOffset--; drawCal(); });
+$('calNext').addEventListener('click', () => { calOffset++; drawCal(); });
+
+api.on('taskbar:size', (h) => document.documentElement.style.setProperty('--barH', h + 'px'));
+api.invoke('app:info').then((i) => {
+  if (!i) return;
+  if (i.music && typeof i.music.volume === 'number' && i.music.volume >= 0) { volume = i.music.volume; showVol(volume); }
+  if (i.net) netHandler(i.net);
+});
+
+/* ---------- Vorschau außerhalb der App ---------- */
+function mockApi() {
+  const h = {};
+  const emit = (c, d) => (h[c] || []).forEach((cb) => cb(d));
+  setTimeout(() => {
+    emit('music:state', { volume: 0.64 });
+    emit('net', { online: true, type: 'wifi', ssid: 'Zuhause-WLAN', signal: 82 });
+    const q = location.search;
+    if (q.includes('sound')) openPop('sound');
+    if (q.includes('clock')) openPop('clock');
+    if (q.includes('wifi')) openPop('wifi');
+  }, 50);
+  return { send() {}, invoke: async () => ({}), on: (c, cb) => { (h[c] = h[c] || []).push(cb); }, _emit: emit };
+}

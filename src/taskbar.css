@@ -1,0 +1,80 @@
+/* DashOS – eigene Anzeige unten rechts */
+:root { --ink: #0c0c0e; --white: #f5f5f7; --muted: #8b8d94; --open: cubic-bezier(.2,1.12,.3,1); --close: cubic-bezier(.55,0,.25,1); --barH: 48px; }
+[hidden] { display: none !important; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; user-select: none;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: var(--white); }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+#stage { position: absolute; inset: 0; }
+
+.bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--barH);
+  display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 10px 0 14px;
+  background: radial-gradient(80% 120% at 20% 0%, rgba(255,255,255,.07), transparent 60%), var(--ink);
+  border-radius: 18px 0 0 0;
+  animation: barIn .7s var(--open);
+}
+@keyframes barIn { from { clip-path: inset(0 0 0 100% round 18px 0 0 0); } to { clip-path: inset(0 0 0 0 round 18px 0 0 0); } }
+
+.ic { width: 38px; height: 36px; border-radius: 12px; display: grid; place-items: center; transition: background .2s, transform .45s var(--open); }
+.ic:hover { background: rgba(255,255,255,.09); }
+.ic:active { transform: scale(.88); transition-duration: .1s; }
+.ic.on { background: rgba(255,255,255,.12); }
+.ic svg { width: 19px; height: 19px; fill: none; stroke: var(--white); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ic svg circle { fill: var(--white); stroke: none; }
+.ic svg .spk { fill: var(--white); stroke: none; }
+#icWifi path { transition: opacity .3s; }
+.sig1 .w2, .sig1 .w3, .sig2 .w3 { opacity: .25; }
+.off #icWifi path, .off #icWifi circle { opacity: .25; }
+.vol0 .v1, .vol0 .v2, .vol1 .v2 { opacity: 0; }
+.mute { opacity: 0; }
+.vol0 .mute { opacity: 1; }
+
+.clock {
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+  height: 40px; padding: 0 10px; margin-left: 4px; border-radius: 12px; line-height: 1.15;
+  transition: background .2s;
+}
+.clock:hover, .clock.on { background: rgba(255,255,255,.09); }
+.clock b { font-size: 14px; font-weight: 650; letter-spacing: .2px; font-variant-numeric: tabular-nums; }
+.clock small { font-size: 11px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* ---------- Popup ---------- */
+.pop {
+  position: absolute; right: 8px; left: 8px; bottom: calc(var(--barH) + 8px);
+  background: radial-gradient(100% 40% at 30% 0%, rgba(255,255,255,.09), transparent 60%), var(--ink);
+  border-radius: 24px; padding: 18px;
+  clip-path: inset(100% 0 0 0 round 24px);
+  transform: translateY(14px) scale(.96); transform-origin: 50% 100%;
+  opacity: 0;
+  transition: clip-path .28s var(--close), transform .28s var(--close), opacity 0s .28s;
+}
+#stage.popping .pop { clip-path: inset(0 0 0 0 round 24px); transform: none; opacity: 1; transition: clip-path .55s var(--open), transform .6s var(--open), opacity 0s; }
+.pane { display: none; }
+.pane.show { display: block; animation: paneIn .45s var(--open); }
+@keyframes paneIn { from { opacity: 0; transform: translateY(8px); } }
+
+.p-head { display: flex; justify-content: space-between; align-items: baseline; }
+.p-head b { font-size: 15px; font-weight: 650; }
+.p-head span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.p-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.p-btn { margin-top: 14px; width: 100%; height: 38px; border-radius: 19px; background: rgba(255,255,255,.1); font-size: 13px; font-weight: 600; transition: background .2s, transform .45s var(--open); }
+.p-btn:hover { background: rgba(255,255,255,.17); }
+.p-btn:active { transform: scale(.95); }
+
+.slider { position: relative; height: 26px; margin-top: 14px; cursor: pointer; }
+.slider::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: rgba(255,255,255,.14); }
+.s-fill { position: absolute; left: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--white); width: 50%; }
+.s-knob { position: absolute; top: 50%; left: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--white); box-shadow: 0 2px 8px rgba(0,0,0,.5); transition: transform .35s var(--open); }
+.slider:active .s-knob { transform: scale(1.25); }
+
+.cal-big { font-size: 28px; font-weight: 600; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.cal-head { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 6px; }
+.cal-head b { font-size: 13px; font-weight: 600; }
+.cal-head button { width: 28px; height: 28px; border-radius: 50%; font-size: 18px; color: var(--muted); }
+.cal-head button:hover { background: rgba(255,255,255,.09); color: var(--white); }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cal .wd { color: var(--muted); font-size: 10.5px; padding: 4px 0; }
+.cal .d { height: 25px; display: grid; place-items: center; border-radius: 50%; }
+.cal .d.other { color: #4b4d53; }
+.cal .d.today { background: var(--white); color: var(--ink); font-weight: 700; }

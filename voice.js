@@ -95,6 +95,7 @@ function startVoice(dataDir, onEvent) {
 
   function run() {
     child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath, logPath], { windowsHide: true });
+    child.on('error', (e) => { fatal = true; onEvent({ error: 'no-speech' }); try { fs.appendFileSync(logPath, 'Start-Fehler: ' + e.message + '\n'); } catch (x) { /* egal */ } });
     let buf = '';
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (d) => {

@@ -216,7 +216,12 @@ function lookAt(x, y) {
 /* ---------- Erscheinen ---------- */
 api.on('dock:appear', () => stage.classList.add('visible'));
 if (!window.dash) stage.classList.add('visible');
-api.invoke('app:info').then((i) => { if (i && i.update) onUpdate(i.update); });
+api.on('settings', (st) => pet.hidden = st && st.pet === false);
+api.invoke('app:info').then((i) => {
+  if (!i) return;
+  if (i.update) onUpdate(i.update);
+  if (i.settings) pet.hidden = i.settings.pet === false;
+});
 
 /* ---------- Vorschau außerhalb der App ---------- */
 function mockApi() {

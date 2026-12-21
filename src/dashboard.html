@@ -204,6 +204,30 @@
 
         <div class="setting">
           <div>
+            <div class="s-title">Haustier am Dock</div>
+            <div class="s-sub">Der kleine Tropfen, der auf dem Dock sitzt.</div>
+          </div>
+          <button class="switch" id="petSw"><span class="knob"></span></button>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Eigene Anzeige unten rechts</div>
+            <div class="s-sub">WLAN, Lautstärke und Uhr im DashOS-Stil über der Taskleiste.</div>
+          </div>
+          <button class="switch" id="taskSw"><span class="knob"></span></button>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Breite der Anzeige</div>
+            <div class="s-sub">So einstellen, dass sie alles rechts vom Pfeil verdeckt.</div>
+          </div>
+          <div class="range-wrap"><input type="range" id="taskWidth" min="140" max="520" step="2"><span id="taskWidthNum">250</span></div>
+        </div>
+
+        <div class="setting">
+          <div>
             <div class="s-title">Mit Windows starten</div>
             <div class="s-sub">DashOS startet leise im Hintergrund, das Dock ist sofort da.</div>
           </div>
@@ -223,6 +247,14 @@
             <div class="s-title">Version</div>
             <div class="s-sub" id="versionFull">DashOS 0.1.0</div>
           </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Protokoll</div>
+            <div class="s-sub">Falls etwas nicht klappt: Hier steht, was passiert ist.</div>
+          </div>
+          <button class="btn" id="openLog">Öffnen</button>
         </div>
 
         <div class="setting danger">
