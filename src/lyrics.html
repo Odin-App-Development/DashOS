@@ -70,8 +70,8 @@
       <button data-mode="m" title="Mittel">M</button>
       <button data-mode="l" title="Groß">L</button>
       <button data-mode="xl" title="Riesig">XL</button>
-      <button data-off="-0.5" title="Lyrics kommen zu früh">−</button>
-      <button data-off="0.5" title="Lyrics kommen zu spät">+</button>
+      <button data-off="-0.1" title="Lyrics kommen zu früh">−</button>
+      <button data-off="0.1" title="Lyrics kommen zu spät">+</button>
       <button id="x" title="Schließen">✕</button>
     </div>
   </div>
@@ -107,13 +107,13 @@
   api.on('lyrics', (l) => { lyrics = l || { lines: [] }; render(); });
   api.on('lyricsWin:setMode', (m) => setMode(m, false));
   let off = 0;
-  api.on('settings', (st) => { if (st) { off = +st.lyricsOffset || 0; lx.setOffset(off); } });
+  api.on('settings', (st) => { if (st) { off = +st.lyricsOffset || 0; lx.setOffset(off); lx.setTempo(st.lyricsTempo || 1); } });
   document.querySelectorAll('[data-off]').forEach((b) => b.addEventListener('click', () => {
     off = Math.round((off + +b.dataset.off) * 10) / 10;
     lx.setOffset(off);
     api.invoke('settings:set', { lyricsOffset: off });
   }));
-  api.invoke('app:info').then((i) => { if (!i) return; if (i.settings) { off = +i.settings.lyricsOffset || 0; lx.setOffset(off); } if (i.music) { music = i.music; lx.setTime(music.time, music.playing); } if (i.lyrics) lyrics = i.lyrics; render(); });
+  api.invoke('app:info').then((i) => { if (!i) return; if (i.settings) { off = +i.settings.lyricsOffset || 0; lx.setOffset(off); lx.setTempo(i.settings.lyricsTempo || 1); } if (i.music) { music = i.music; lx.setTime(music.time, music.playing); } if (i.lyrics) lyrics = i.lyrics; render(); });
   setMode(mode, false);
 </script>
 </body>

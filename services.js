@@ -71,8 +71,32 @@ function parseLrc(lrc) {
   return lines.sort((a, b) => a.t - b.t);
 }
 
+// LRCMux: sammelt viele Quellen und liefert oft echte Zeiten pro Wort
+async function getLrcmux(artist, title, duration) {
+  const q = new URLSearchParams({ title, level: 'word', format: 'json' });
+  if (artist) q.set('artist', artist);
+  if (duration) q.set('duration', String(Math.round(duration)));
+  const r = await json(`https://api.lrcmux.dev/get?${q}`);
+  if (!r || !r.lines || !r.lines.length || !r.meta || r.meta.level === 'none') return null;
+  const lines = r.lines
+    .filter((l) => typeof l.start === 'number')
+    .map((l) => ({
+      t: l.start / 1000,
+      end: typeof l.end === 'number' ? l.end / 1000 : undefined,
+      text: l.text || '',
+      words: (l.words || []).map((w) => ({ w: w.text, s: w.start / 1000, e: w.end / 1000 }))
+    }));
+  if (!lines.length) return null;
+  const cover = r.track && r.track.cover ? (r.track.cover.big || r.track.cover.medium || '') : '';
+  return { lines, plain: '', level: r.meta.level, source: r.meta.source ? r.meta.source.name : 'LRCMux', cover };
+}
+
 async function getLyrics(artist, title, duration) {
   if (!title) return null;
+  try {
+    const mux = await getLrcmux(artist, title, duration);
+    if (mux) return mux;
+  } catch (e) { /* weiter mit LRCLIB */ }
   let hit = null;
   if (artist) {
     try {
@@ -96,7 +120,7 @@ async function getLyrics(artist, title, duration) {
     else if (!hit) hit = (list || [])[0] || null;
   }
   if (!hit) return null;
-  return { lines: parseLrc(hit.syncedLyrics), plain: hit.plainLyrics || '' };
+  return { lines: parseLrc(hit.syncedLyrics), plain: hit.plainLyrics || '', level: 'line', source: 'LRCLIB' };
 }
 
 /* ---------- Cover (iTunes-Suche, ohne Schlüssel) ---------- */

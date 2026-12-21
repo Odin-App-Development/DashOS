@@ -10,7 +10,7 @@
   cursor: pointer;
 }
 .lx-line > .lx-w, .lx-line > .lx-dots { transition: transform .6s cubic-bezier(.2, 1.2, .3, 1); }
-.lx-line .lx-w { display: inline-block; transform-origin: 0 80%; color: var(--lx-off); transition: transform .55s cubic-bezier(.2, 1.4, .3, 1), color .4s, text-shadow .5s; }
+.lx-line .lx-w { display: inline-block; white-space: pre; transform-origin: 0 80%; color: var(--lx-off); transition: transform .55s cubic-bezier(.2, 1.4, .3, 1), color .4s, text-shadow .5s; }
 .lx-line.lx-past .lx-w { color: var(--lx-past, var(--lx-off)); }
 
 /* aktive Zeile: Wort für Wort füllen */

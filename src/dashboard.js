@@ -132,19 +132,44 @@ function setLyricsOn(on) {
   $('lyricsBtn').classList.toggle('on', on);
   setTimeout(() => lx.layout(), 820);
 }
-function renderLyrics(l) { lx.set(l); }
+function renderLyrics(l) {
+  lx.set(l);
+  const src = $('lySrc');
+  if (src) src.textContent = l && l.lines && l.lines.length ? (l.level === 'word' ? 'Wort-genau' : 'Zeilen-genau') : '';
+}
+function syncLyrics() { lx.layout(); }
 function showOffset(o) {
   o = +o || 0;
   lx.setOffset(o);
-  $('lyOff').textContent = `Sync ${o > 0 ? '+' : ''}${o.toFixed(1)} s`;
+  $('lyOff').textContent = `Zeit ${o > 0 ? '+' : ''}${o.toFixed(1)} s`;
 }
-document.querySelectorAll('[data-off]').forEach((b) => b.addEventListener('click', () => {
+function showTempo(x) {
+  x = +x || 1;
+  lx.setTempo(x);
+  $('lyTempo').textContent = `Tempo ${Math.round(x * 100)} %`;
+}
+// gedrückt halten = weiterzählen
+function holdRepeat(btn, fn) {
+  let t1, t2;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); };
+  btn.addEventListener('pointerdown', () => { fn(); t1 = setTimeout(() => { t2 = setInterval(fn, 90); }, 400); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+}
+let saveT = null;
+const saveLater = (patch) => { clearTimeout(saveT); saveT = setTimeout(() => api.invoke('settings:set', patch), 300); };
+document.querySelectorAll('[data-off]').forEach((b) => holdRepeat(b, () => {
   const o = Math.round(((+settings.lyricsOffset || 0) + +b.dataset.off) * 10) / 10;
-  settings.lyricsOffset = o;
-  showOffset(o);
-  api.invoke('settings:set', { lyricsOffset: o });
+  settings.lyricsOffset = Math.max(-10, Math.min(10, o));
+  showOffset(settings.lyricsOffset);
+  showTempo(settings.lyricsTempo);
+  saveLater({ lyricsOffset: settings.lyricsOffset });
 }));
-function syncLyrics() { lx.layout(); }
+document.querySelectorAll('[data-tempo]').forEach((b) => holdRepeat(b, () => {
+  const x = Math.round(((+settings.lyricsTempo || 1) + +b.dataset.tempo) * 100) / 100;
+  settings.lyricsTempo = Math.max(0.4, Math.min(2.5, x));
+  showTempo(settings.lyricsTempo);
+  saveLater({ lyricsTempo: settings.lyricsTempo });
+}));
 api.on('lyrics', renderLyrics);
 api.on('music:state', (m) => lx.setTime(m && m.time, m && m.playing));
 
@@ -228,6 +253,7 @@ function applySettings(s) {
   $('taskWidthNum').textContent = settings.taskbarWidth || 250;
   setLyricsOn(!!settings.lyrics);
   showOffset(settings.lyricsOffset);
+  showTempo(settings.lyricsTempo);
   $('floatBtn').classList.toggle('on', !!settings.lyricsWidget);
   tick();
 }

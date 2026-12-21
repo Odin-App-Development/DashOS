@@ -51,6 +51,7 @@ const DEFAULTS = {
   taskbarWidth: 250,
   lyricsWidget: false,
   lyricsOffset: 0,
+  lyricsTempo: 1,
   lyricsMode: 's',
   lyricsPos: null,
   name: '',
@@ -352,7 +353,8 @@ async function onMusic(state) {
   const t = cleanTrack(state);
   const res = await getLyrics(t.artist, t.title, state.duration).catch(() => null);
   if (lastTrackKey !== key) return;
-  lyrics = { key, lines: res ? res.lines : [], plain: res ? res.plain : '', loading: false };
+  lyrics = { key, lines: res ? res.lines : [], plain: res ? res.plain : '', level: res ? res.level : '', source: res ? res.source : '', loading: false };
+  if (res && res.cover && !covers.get(key)) { covers.set(key, res.cover); onMusic({ ...lastMusic }); }
   broadcast('lyrics', lyrics);
 }
 

@@ -327,3 +327,6 @@ input[type=range]::-webkit-slider-thumb:active { transform: scale(1.2); }
 .snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
 .snow i { position: absolute; top: -10px; width: 5px; height: 5px; border-radius: 50%; background: rgba(17,18,20,.12); animation: snowfall linear infinite; }
 @keyframes snowfall { to { transform: translate(var(--dx, 20px), 105vh); } }
+
+.ly-gap { width: 14px; }
+.ly-sync .ly-src { margin-left: 12px; min-width: 0; font-weight: 600; color: var(--text); }

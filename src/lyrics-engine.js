@@ -4,13 +4,26 @@
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
   // Zeilen vorbereiten: Wort-Zeiten schätzen + Pausen einfügen
-  function prepare(raw) {
+  function prepare(raw, tempo = 1) {
     const src = (raw || []).filter((l) => l && typeof l.t === 'number');
     const out = [];
     if (src.length && src[0].t > 5) out.push({ t: 0, end: src[0].t - 0.3, dots: true });
     src.forEach((l, i) => {
       const next = i + 1 < src.length ? src[i + 1].t : l.t + 8;
       const text = (l.text || '').trim();
+      // Echte Zeiten pro Wort aus der Datenbank: genau so übernehmen
+      if (l.words && l.words.length && text) {
+        const wt = l.words.map((w) => {
+          const letters = (w.w || '').replace(/[^\p{L}\p{N}]/gu, '').length || 1;
+          const d = w.e - w.s;
+          // wirklich gehalten: lang im Verhältnis zur Wortlänge
+          return { w: w.w, s: w.s, e: w.e, raw: true, held: d > 0.85 && d / letters > 0.22 };
+        });
+        const end = l.end || wt[wt.length - 1].e;
+        out.push({ t: l.t, end, words: wt, real: true });
+        if (next - end > 5.5) out.push({ t: end + 0.4, end: next - 0.3, dots: true });
+        return;
+      }
       if (!text || /^[♪♫\s.…]+$/.test(text)) {
         out.push({ t: l.t, end: next - 0.3, dots: true });
         return;
@@ -36,7 +49,7 @@
       const stretched = words.map(() => false); // ohne echte Wort-Zeiten wird nicht geraten
       const wordDur = words.map((w, k) => (0.16 + w.replace(/[^\p{L}\p{N}]/gu, '').length * 0.045) * (stretched[k] ? 2.2 : 1));
       const natural = wordDur.reduce((a, b) => a + b, 0) + 0.2;
-      const sing = Math.max(0.5, Math.min(room * 0.92, natural));
+      const sing = Math.max(0.3, Math.min(room * 0.95, natural / tempo));
       const end = l.t + sing;
       const total = wordDur.reduce((a, b) => a + b, 0);
       let acc = l.t;
@@ -65,9 +78,12 @@
     let time = 0, playing = false, at = performance.now();
     let msg = '';
     let offset = 0;
+    let tempo = 1;
+    let raw = null;
 
     function set(lyrics) {
-      lines = prepare(lyrics && lyrics.lines);
+      raw = lyrics;
+      lines = prepare(lyrics && lyrics.lines, tempo);
       track.innerHTML = '';
       els = [];
       active = -2;
@@ -93,7 +109,7 @@
             s.textContent = w.w;
             s._orig = w.w;
             el.appendChild(s);
-            if (k < l.words.length - 1) el.appendChild(document.createTextNode(' '));
+            if (!w.raw && k < l.words.length - 1) el.appendChild(document.createTextNode(' '));
           });
         }
         if (opts.onSeek) el.addEventListener('click', () => opts.onSeek(l.t));
@@ -174,7 +190,8 @@
     requestAnimationFrame(frame);
     window.addEventListener('resize', layout);
 
-    return { set, setTime, layout, setOffset(o) { offset = +o || 0; active = -2; }, get count() { return els.length; } };
+    return { set, setTime, layout, setOffset(o) { offset = +o || 0; active = -2; },
+      setTempo(x) { x = +x || 1; if (x === tempo) return; tempo = x; if (raw) set(raw); }, get count() { return els.length; } };
   }
 
   window.LyricsEngine = { create };
