@@ -27,13 +27,13 @@
             wt.push({ w, s: s0 + j * d, e: s0 + (j + 1) * d });
           });
         });
-        wt.forEach((w) => { if (w.e - w.s > 0.9 || /(\p{L})\1\1/u.test(w.w)) w.held = true; });
+        wt.forEach((w) => { if (w.e - w.s > 0.9) w.held = true; });
         if (wt.length) { out.push({ t: l.t, end: wt[wt.length - 1].e, words: wt }); return; }
       }
       const words = text.split(/\s+/);
       const room = next - l.t;
       // Gesungenes Tempo: pro Wort eine kurze Grundzeit + etwas pro Buchstabe
-      const stretched = words.map((w) => /(\p{L})\1\1/u.test(w));
+      const stretched = words.map(() => false); // ohne echte Wort-Zeiten wird nicht geraten
       const wordDur = words.map((w, k) => (0.16 + w.replace(/[^\p{L}\p{N}]/gu, '').length * 0.045) * (stretched[k] ? 2.2 : 1));
       const natural = wordDur.reduce((a, b) => a + b, 0) + 0.2;
       const sing = Math.max(0.5, Math.min(room * 0.92, natural));
