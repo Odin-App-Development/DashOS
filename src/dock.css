@@ -151,3 +151,16 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 
 /* Hover-Zone am rechten Rand */
 .hot { position: absolute; right: 0; top: 50%; width: 30px; height: 140px; margin-top: -70px; }
+
+/* ---------- Weihnachten (nur im Dezember) ---------- */
+.xmas .pet-body::before {
+  content: ""; position: absolute; left: 6px; top: -9px; width: 18px; height: 11px;
+  background: #d8343c; clip-path: polygon(0 100%, 100% 100%, 70% 0);
+  transform: rotate(-12deg); transform-origin: 50% 100%;
+}
+.xmas .pet-body::after {
+  content: ""; position: absolute; left: 4px; top: 0; width: 21px; height: 4px; border-radius: 3px;
+  background: #fff; /* Krempe */
+}
+.bommel { display: none; }
+.xmas .bommel { display: block; position: absolute; left: 20px; top: -12px; width: 5px; height: 5px; border-radius: 50%; background: #fff; }

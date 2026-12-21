@@ -213,6 +213,9 @@ function lookAt(x, y) {
   }, 2500 + Math.random() * 4000);
 })();
 
+/* ---------- Weihnachten ---------- */
+if (new Date().getMonth() === 11) pet.classList.add('xmas');
+
 /* ---------- Erscheinen ---------- */
 api.on('dock:appear', () => stage.classList.add('visible'));
 if (!window.dash) stage.classList.add('visible');

@@ -314,3 +314,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 input[type=range] { -webkit-appearance: none; appearance: none; width: 200px; height: 6px; border-radius: 3px; background: rgba(0,0,0,.1); outline: none; }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,.25); cursor: pointer; transition: transform .3s var(--spring); }
 input[type=range]::-webkit-slider-thumb:active { transform: scale(1.2); }
+
+/* Weihnachten: ganz leiser Schnee */
+.snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.snow i { position: absolute; top: -10px; width: 5px; height: 5px; border-radius: 50%; background: rgba(17,18,20,.12); animation: snowfall linear infinite; }
+@keyframes snowfall { to { transform: translate(var(--dx, 20px), 105vh); } }

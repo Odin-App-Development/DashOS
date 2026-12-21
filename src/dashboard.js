@@ -35,6 +35,19 @@ document.addEventListener('pointermove', (e) => {
   $('cursorBlob').style.top = (e.clientY / innerHeight) * 100 + '%';
 });
 
+/* ---------- Weihnachten: ganz leiser Schnee ---------- */
+if (new Date().getMonth() === 11) {
+  const snow = document.createElement('div');
+  snow.className = 'snow';
+  for (let i = 0; i < 18; i++) {
+    const f = document.createElement('i');
+    const size = 3 + Math.random() * 4;
+    f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;animation-duration:${14 + Math.random() * 16}s;animation-delay:${-Math.random() * 30}s;--dx:${(Math.random() - .5) * 80}px`;
+    snow.appendChild(f);
+  }
+  document.body.insertBefore(snow, document.body.firstChild.nextSibling);
+}
+
 /* ---------- Navigation ---------- */
 const indicator = $('indicator');
 function moveIndicator(btn, animate) {
