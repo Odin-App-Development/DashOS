@@ -18,13 +18,13 @@ jobs:
         with:
           node-version: 20
       - name: Sprachmodell (Vosk, deutsch) laden
-        shell: bash
+        shell: pwsh
         run: |
-          mkdir -p models
-          curl -L --fail -o m.zip https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip
-          unzip -q m.zip
-          tar czf models/vosk-de.tar.gz vosk-model-small-de-0.15
-          ls -la models
+          New-Item -ItemType Directory -Force models | Out-Null
+          Invoke-WebRequest -Uri https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip -OutFile m.zip
+          Expand-Archive m.zip -DestinationPath . -Force
+          & "$env:SystemRoot\System32\tar.exe" -czf models/vosk-de.tar.gz vosk-model-small-de-0.15
+          Get-ChildItem models
       - run: npm install
       - run: npx electron-builder --win --publish always
         env:
