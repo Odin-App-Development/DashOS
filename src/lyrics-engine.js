@@ -15,16 +15,40 @@
         out.push({ t: l.t, end: next - 0.3, dots: true });
         return;
       }
-      const sing = Math.min(next - l.t, text.length * 0.075 + 1.3);
-      const end = l.t + Math.max(0.6, sing);
-      // Wörter bekommen Zeit nach ihrer Länge
+      // Erweiterte LRC-Zeiten pro Wort: <00:12.34>Wort
+      if (/<\d+:\d+(?:\.\d+)?>/.test(text)) {
+        const parts = [...text.matchAll(/<(\d+):(\d+(?:\.\d+)?)>\s*([^<]*)/g)];
+        const wt = [];
+        parts.forEach((m, k) => {
+          const s0 = +m[1] * 60 + +m[2];
+          const nx = k + 1 < parts.length ? +parts[k + 1][1] * 60 + +parts[k + 1][2] : Math.min(next, s0 + 1.5);
+          m[3].trim().split(/\s+/).filter(Boolean).forEach((w, j, arr) => {
+            const d = (nx - s0) / arr.length;
+            wt.push({ w, s: s0 + j * d, e: s0 + (j + 1) * d });
+          });
+        });
+        wt.forEach((w) => { if (w.e - w.s > 0.9 || /(\p{L})\1\1/u.test(w.w)) w.held = true; });
+        if (wt.length) { out.push({ t: l.t, end: wt[wt.length - 1].e, words: wt }); return; }
+      }
+      const natural = text.length * 0.075 + 1.3;
+      const room = next - l.t;
       const words = text.split(/\s+/);
-      const weights = words.map((w) => w.length + 1.5);
+      // Lang gezogene Wörter: Buchstaben-Wiederholung (ooooh) oder viel Luft bis zur nächsten Zeile
+      const stretched = words.map((w) => /(\p{L})\1\1/u.test(w));
+      const extra = Math.max(0, Math.min(room - 0.4, natural + 4) - natural);
+      const holdLast = extra > 0.9;
+      const sing = Math.min(room - 0.2, natural + (holdLast ? Math.min(extra, 4) : 0));
+      const end = l.t + Math.max(0.6, sing);
+      const weights = words.map((w, k) => (w.length + 1.5) * (stretched[k] ? 2.4 : 1));
+      if (holdLast) {
+        const base = weights.reduce((a, b) => a + b, 0);
+        weights[weights.length - 1] += base * (Math.min(extra, 4) / natural);
+      }
       const total = weights.reduce((a, b) => a + b, 0);
       let acc = l.t;
       const wt = words.map((w, k) => {
         const d = ((end - l.t) * weights[k]) / total;
-        const r = { w, s: acc, e: acc + d };
+        const r = { w, s: acc, e: acc + d, held: stretched[k] || (holdLast && k === words.length - 1) };
         acc += d;
         return r;
       });
@@ -68,7 +92,7 @@
         } else {
           l.words.forEach((w, k) => {
             const s = document.createElement('span');
-            s.className = 'lx-w';
+            s.className = 'lx-w' + (w.held ? ' held' : '');
             s.textContent = w.w;
             el.appendChild(s);
             if (k < l.words.length - 1) el.appendChild(document.createTextNode(' '));
