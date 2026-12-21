@@ -23,7 +23,19 @@
         out.push({ t: l.t, end, words, word: true });
         if (next - end > 5) out.push({ t: end + 0.3, end: next - 0.2, dots: true });
       } else {
-        out.push({ t: l.t, end: next, text, word: false });
+        // Nur Zeilen-Zeiten: Wörter füllen sich gleichmäßig über die Zeile (ruhig, ohne Dehnen)
+        const ws = text.split(/\s+/);
+        const sing = Math.max(0.8, Math.min(next - l.t - 0.2, ws.length * 0.5 + 0.6));
+        const weights = ws.map((w) => letters(w) + 2);
+        const total = weights.reduce((a, b) => a + b, 0);
+        let acc = l.t;
+        const words = ws.map((w, k) => {
+          const d = (sing * weights[k]) / total;
+          const r = { w: w + (k < ws.length - 1 ? ' ' : ''), s: acc, e: acc + d, held: false };
+          acc += d;
+          return r;
+        });
+        out.push({ t: l.t, end: l.t + sing, words, word: true, est: true });
       }
     });
     return out;
