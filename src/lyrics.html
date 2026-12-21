@@ -86,7 +86,7 @@
     mode = m;
     document.body.className = m;
     document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('act', b.dataset.mode === m));
-    setTimeout(sync, 60);
+    setTimeout(() => lx.relayout(), 60);
     if (tell) api.send('lyricsWin:mode', m);
   }
   document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode, true)));

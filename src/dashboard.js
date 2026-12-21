@@ -130,7 +130,7 @@ $('lyricsBtn').addEventListener('click', () => {
 function setLyricsOn(on) {
   player.classList.toggle('ly-on', on);
   $('lyricsBtn').classList.toggle('on', on);
-  setTimeout(() => lx.layout(), 820);
+  setTimeout(() => lx.relayout(), 820);
 }
 function renderLyrics(l) {
   lx.set(l);
@@ -143,11 +143,7 @@ function showOffset(o) {
   lx.setOffset(o);
   $('lyOff').textContent = `Zeit ${o > 0 ? '+' : ''}${o.toFixed(1)} s`;
 }
-function showTempo(x) {
-  x = +x || 1;
-  lx.setTempo(x);
-  $('lyTempo').textContent = `Tempo ${Math.round(x * 100)} %`;
-}
+
 // gedrückt halten = weiterzählen
 function holdRepeat(btn, fn) {
   let t1, t2;
@@ -161,15 +157,9 @@ document.querySelectorAll('[data-off]').forEach((b) => holdRepeat(b, () => {
   const o = Math.round(((+settings.lyricsOffset || 0) + +b.dataset.off) * 10) / 10;
   settings.lyricsOffset = Math.max(-10, Math.min(10, o));
   showOffset(settings.lyricsOffset);
-  showTempo(settings.lyricsTempo);
   saveLater({ lyricsOffset: settings.lyricsOffset });
 }));
-document.querySelectorAll('[data-tempo]').forEach((b) => holdRepeat(b, () => {
-  const x = Math.round(((+settings.lyricsTempo || 1) + +b.dataset.tempo) * 100) / 100;
-  settings.lyricsTempo = Math.max(0.4, Math.min(2.5, x));
-  showTempo(settings.lyricsTempo);
-  saveLater({ lyricsTempo: settings.lyricsTempo });
-}));
+
 api.on('lyrics', renderLyrics);
 api.on('music:state', (m) => lx.setTime(m && m.time, m && m.playing));
 
@@ -253,7 +243,6 @@ function applySettings(s) {
   $('taskWidthNum').textContent = settings.taskbarWidth || 250;
   setLyricsOn(!!settings.lyrics);
   showOffset(settings.lyricsOffset);
-  showTempo(settings.lyricsTempo);
   $('floatBtn').classList.toggle('on', !!settings.lyricsWidget);
   tick();
 }
