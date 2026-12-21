@@ -50,6 +50,7 @@ const DEFAULTS = {
   taskbar: true,
   taskbarWidth: 250,
   lyricsWidget: false,
+  lyricsOffset: 0,
   lyricsMode: 's',
   lyricsPos: null,
   name: '',

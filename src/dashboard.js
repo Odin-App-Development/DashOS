@@ -133,6 +133,17 @@ function setLyricsOn(on) {
   setTimeout(() => lx.layout(), 820);
 }
 function renderLyrics(l) { lx.set(l); }
+function showOffset(o) {
+  o = +o || 0;
+  lx.setOffset(o);
+  $('lyOff').textContent = `Sync ${o > 0 ? '+' : ''}${o.toFixed(1)} s`;
+}
+document.querySelectorAll('[data-off]').forEach((b) => b.addEventListener('click', () => {
+  const o = Math.round(((+settings.lyricsOffset || 0) + +b.dataset.off) * 10) / 10;
+  settings.lyricsOffset = o;
+  showOffset(o);
+  api.invoke('settings:set', { lyricsOffset: o });
+}));
 function syncLyrics() { lx.layout(); }
 api.on('lyrics', renderLyrics);
 api.on('music:state', (m) => lx.setTime(m && m.time, m && m.playing));
@@ -216,6 +227,7 @@ function applySettings(s) {
   if (document.activeElement !== $('taskWidth')) $('taskWidth').value = settings.taskbarWidth || 250;
   $('taskWidthNum').textContent = settings.taskbarWidth || 250;
   setLyricsOn(!!settings.lyrics);
+  showOffset(settings.lyricsOffset);
   $('floatBtn').classList.toggle('on', !!settings.lyricsWidget);
   tick();
 }

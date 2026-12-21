@@ -81,9 +81,19 @@ async function getLyrics(artist, title, duration) {
       hit = await json(`https://lrclib.net/api/get?${q}`);
     } catch (e) { hit = null; }
   }
-  if (!hit) {
-    const list = await json(`https://lrclib.net/api/search?q=${encodeURIComponent(`${artist || ''} ${title}`.trim())}`);
-    hit = (list || []).find((x) => x.syncedLyrics) || (list || [])[0] || null;
+  if (!hit || !hit.syncedLyrics) {
+    let list = [];
+    try {
+      const q = artist ? `track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}` : `q=${encodeURIComponent(title)}`;
+      list = await json(`https://lrclib.net/api/search?${q}`);
+    } catch (e) { list = []; }
+    if (!list || !list.length) list = await json(`https://lrclib.net/api/search?q=${encodeURIComponent(`${artist || ''} ${title}`.trim())}`);
+    const synced = (list || []).filter((x) => x.syncedLyrics);
+    // Version wählen, deren Länge am besten zum Song passt
+    if (duration && synced.length) synced.sort((a, b) => Math.abs(a.duration - duration) - Math.abs(b.duration - duration));
+    const pick = synced[0];
+    if (pick && (!duration || Math.abs(pick.duration - duration) < 8)) hit = pick;
+    else if (!hit) hit = (list || [])[0] || null;
   }
   if (!hit) return null;
   return { lines: parseLrc(hit.syncedLyrics), plain: hit.plainLyrics || '' };

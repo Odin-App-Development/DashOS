@@ -197,7 +197,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* Musik-Seite */
 .player { position: relative; display: flex; justify-content: center; gap: 0; height: 100%; min-height: 560px; }
 .pl-left {
-  flex: none; width: 460px; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 6px;
+  flex: none; width: 460px; transition: width .8s var(--soft); display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 6px;
   transition: transform .8s var(--soft);
 }
 .pl-cover-wrap { position: relative; width: 280px; height: 280px; transition: width .8s var(--soft), height .8s var(--soft); }
@@ -222,7 +222,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 70%, transparent);
           mask-image: linear-gradient(transparent, #000 22%, #000 70%, transparent);
 }
-.player.ly-on .lyrics { width: 520px; opacity: 1; margin-left: 40px; }
+.ly-wrap { position: relative; display: flex; flex-direction: column; }
+.player.ly-on .lyrics { width: 480px; opacity: 1; margin-left: 36px; }
+.player.ly-on .pl-left { width: 400px; }
+.lyrics { flex: 1; }
+.ly-sync { display: flex; align-items: center; gap: 6px; margin: 8px 0 0 36px; opacity: 0; pointer-events: none; transition: opacity .4s; }
+.player.ly-on .ly-sync { opacity: 1; pointer-events: auto; }
+.ly-sync button { width: 30px; height: 30px; border-radius: 50%; font-size: 16px; background: rgba(255,255,255,.8); box-shadow: inset 0 1px 0 #fff, 0 4px 10px -6px rgba(0,0,0,.35); transition: transform .4s var(--spring); }
+.ly-sync button:active { transform: scale(.85); }
+.ly-sync span { font-size: 12px; color: var(--muted); min-width: 74px; text-align: center; font-variant-numeric: tabular-nums; }
 .player.ly-on .pl-cover-wrap { width: 220px; height: 220px; }
 #lyrics { --lx-on: #111214; --lx-off: rgba(17,18,20,.2); --lx-past: rgba(17,18,20,.14); --lx-glow: rgba(17,18,20,.12); padding: 0 10px; }
 #lyrics .lx-line { font-size: 32px; }

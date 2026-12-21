@@ -30,25 +30,19 @@
         wt.forEach((w) => { if (w.e - w.s > 0.9 || /(\p{L})\1\1/u.test(w.w)) w.held = true; });
         if (wt.length) { out.push({ t: l.t, end: wt[wt.length - 1].e, words: wt }); return; }
       }
-      const natural = text.length * 0.075 + 1.3;
-      const room = next - l.t;
       const words = text.split(/\s+/);
-      // Lang gezogene Wörter: Buchstaben-Wiederholung (ooooh) oder viel Luft bis zur nächsten Zeile
+      const room = next - l.t;
+      // Gesungenes Tempo: pro Wort eine kurze Grundzeit + etwas pro Buchstabe
       const stretched = words.map((w) => /(\p{L})\1\1/u.test(w));
-      const extra = Math.max(0, Math.min(room - 0.4, natural + 4) - natural);
-      const holdLast = extra > 0.9;
-      const sing = Math.min(room - 0.2, natural + (holdLast ? Math.min(extra, 4) : 0));
-      const end = l.t + Math.max(0.6, sing);
-      const weights = words.map((w, k) => (w.length + 1.5) * (stretched[k] ? 2.4 : 1));
-      if (holdLast) {
-        const base = weights.reduce((a, b) => a + b, 0);
-        weights[weights.length - 1] += base * (Math.min(extra, 4) / natural);
-      }
-      const total = weights.reduce((a, b) => a + b, 0);
+      const wordDur = words.map((w, k) => (0.16 + w.replace(/[^\p{L}\p{N}]/gu, '').length * 0.045) * (stretched[k] ? 2.2 : 1));
+      const natural = wordDur.reduce((a, b) => a + b, 0) + 0.2;
+      const sing = Math.max(0.5, Math.min(room * 0.92, natural));
+      const end = l.t + sing;
+      const total = wordDur.reduce((a, b) => a + b, 0);
       let acc = l.t;
       const wt = words.map((w, k) => {
-        const d = ((end - l.t) * weights[k]) / total;
-        const r = { w, s: acc, e: acc + d, held: stretched[k] || (holdLast && k === words.length - 1) };
+        const d = (sing * wordDur[k]) / total;
+        const r = { w, s: acc, e: acc + d, held: stretched[k] };
         acc += d;
         return r;
       });
@@ -70,6 +64,7 @@
     let active = -2;
     let time = 0, playing = false, at = performance.now();
     let msg = '';
+    let offset = 0;
 
     function set(lyrics) {
       lines = prepare(lyrics && lyrics.lines);
@@ -110,7 +105,7 @@
 
     function setTime(t, isPlaying) { time = t || 0; playing = !!isPlaying; at = performance.now(); }
 
-    function now() { return time + (playing ? (performance.now() - at) / 1000 : 0) + 0.15; }
+    function now() { return time + (playing ? (performance.now() - at) / 1000 : 0) + 0.1 + offset; }
 
     // Gehaltene Wörter: der Vokal wächst mit (Plan -> Plaaaan)
     function stretch(span, w, p) {
@@ -179,7 +174,7 @@
     requestAnimationFrame(frame);
     window.addEventListener('resize', layout);
 
-    return { set, setTime, layout, get count() { return els.length; } };
+    return { set, setTime, layout, setOffset(o) { offset = +o || 0; active = -2; }, get count() { return els.length; } };
   }
 
   window.LyricsEngine = { create };
