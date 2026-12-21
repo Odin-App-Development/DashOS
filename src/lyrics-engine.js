@@ -92,7 +92,9 @@
         } else {
           l.words.forEach((w, k) => {
             const s = document.createElement('span');
-            s.className = 'lx-w' + (w.held ? ' held' : '');
+            s.className = 'lx-w' + (w.held ? ' held' : '') +
+              (/[!]$/.test(w.w) ? ' shout' : '') + (/\?$/.test(w.w) ? ' ask' : '') +
+              (w.w.length > 1 && w.w === w.w.toUpperCase() && /\p{L}/u.test(w.w) ? ' loud' : '');
             s.textContent = w.w;
             s._orig = w.w;
             el.appendChild(s);
@@ -116,7 +118,9 @@
       if (!m) return;
       const vi = m.index;
       const max = clamp(Math.round((w.e - w.s) * 2), 2, 7);
-      const n = Math.round(p * max);
+      const h = clamp((p - 0.35) / 0.65, 0, 1); // erst normal, dann dehnen
+      span.style.setProperty('--h', h.toFixed(3));
+      const n = Math.round(h * max);
       if (span._n === n) return;
       span._n = n;
       const ch = w.w[vi].toLowerCase();
