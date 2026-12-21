@@ -119,7 +119,18 @@
       layout();
     }
 
-    function setTime(t, isPlaying) { time = t || 0; playing = !!isPlaying; at = performance.now(); }
+    // Zeit glätten: kleine Abweichungen von Windows ignorieren, nur echte Sprünge übernehmen
+    function setTime(t, isPlaying) {
+      t = t || 0;
+      const cur = time + (playing ? (performance.now() - at) / 1000 : 0);
+      const drift = t - cur;
+      if (playing && isPlaying && Math.abs(drift) < 0.45) {
+        // sanft nachziehen statt springen
+        time = cur + drift * 0.15; at = performance.now();
+        return;
+      }
+      time = t; playing = !!isPlaying; at = performance.now();
+    }
 
     function now() { return time + (playing ? (performance.now() - at) / 1000 : 0) + 0.1 + offset; }
 
@@ -150,13 +161,12 @@
       const y = target.offsetTop + target.offsetHeight / 2 - box * center;
       els.forEach((el, i) => {
         const dist = i - idx;
-        el.style.transitionDelay = `${clamp(dist, -2, 6) * 45 + 0}ms`;
+        el.style.transitionDelay = `${clamp(dist, 0, 6) * 30}ms`;
         el.style.transform = `translateY(${-y}px)`;
         el.classList.toggle('lx-on', i === active);
         el.classList.toggle('lx-past', i < active);
         el.classList.toggle('lx-near', Math.abs(dist) === 1);
         el.style.setProperty('--d', Math.min(4, Math.abs(dist)));
-        if (i !== active && Math.abs(dist) <= 2) unstretch(el);
       });
     }
 
@@ -165,7 +175,8 @@
         const t = now();
         let idx = -1;
         for (let i = 0; i < lines.length; i++) { if (lines[i].t <= t) idx = i; else break; }
-        if (idx !== active) { active = idx; layout(); }
+        // nicht hin und her springen: rückwärts nur bei echtem Zurückspulen
+        if (idx !== active && !(idx === active - 1 && lines[active] && t > lines[active].t - 0.6)) { active = idx; layout(); }
         const l = lines[active];
         const el = els[active];
         if (l && el) {

@@ -5,8 +5,10 @@
   padding: .28em 0;
   color: var(--lx-off);
   transform-origin: var(--lx-origin, left) center;
-  transition: transform .85s cubic-bezier(.2, 1.05, .3, 1), filter .6s ease, opacity .6s ease;
-  filter: blur(calc(var(--d, 0) * var(--lx-blur, .7px)));
+  transition: transform .75s cubic-bezier(.22, 1, .36, 1), opacity .5s ease;
+  opacity: calc(1 - var(--d, 0) * .12);
+  will-change: transform;
+  backface-visibility: hidden;
   cursor: pointer;
 }
 .lx-line > .lx-w, .lx-line > .lx-dots { transition: transform .6s cubic-bezier(.2, 1.2, .3, 1); }
@@ -14,8 +16,8 @@
 .lx-line.lx-past .lx-w { color: var(--lx-past, var(--lx-off)); }
 
 /* aktive Zeile: Wort für Wort füllen */
-.lx-line.lx-on { filter: none; animation: lxIn .7s cubic-bezier(.2, 1.3, .3, 1); }
-@keyframes lxIn { 0% { scale: .97; } 45% { scale: 1.025; } 100% { scale: 1; } }
+.lx-line.lx-on { opacity: 1; animation: lxIn .6s cubic-bezier(.22, 1.2, .36, 1); }
+@keyframes lxIn { 0% { scale: .98; } 50% { scale: 1.015; } 100% { scale: 1; } }
 .lx-line.lx-on .lx-w {
   color: transparent;
   background: linear-gradient(90deg, var(--lx-on) calc(var(--p, 0) * 115% - 15%), var(--lx-off) calc(var(--p, 0) * 115%));
