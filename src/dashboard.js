@@ -70,7 +70,6 @@ $('floatBtn').addEventListener('click', () => api.invoke('settings:set', { lyric
 
 let duration = 0;
 let music = { ready: false };
-let musicAt = 0;
 $$('[data-seek]').forEach((bar) => bar.addEventListener('click', (e) => {
   if (!duration) return;
   const r = bar.getBoundingClientRect();
@@ -82,7 +81,6 @@ const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 
 let lastArt = null;
 function showMusic(m) {
   music = m || { ready: false };
-  musicAt = performance.now();
   const has = m && m.ready && m.title;
   const title = has ? m.title : 'Nichts läuft';
   $('mcTitle').textContent = title;
@@ -109,9 +107,8 @@ function showMusic(m) {
 api.on('music:state', showMusic);
 
 /* ---------- Lyrics ---------- */
-let lyrics = { lines: [], plain: '' };
-let activeLine = -1;
 const player = $('player');
+const lx = LyricsEngine.create($('lyrics'), { center: 0.38, emptyText: 'Für diesen Song gibt es keine Lyrics.', onSeek: (t) => api.send('music:cmd', 'seek', t) });
 $('lyricsBtn').addEventListener('click', () => {
   const on = !player.classList.contains('ly-on');
   setLyricsOn(on);
@@ -120,57 +117,12 @@ $('lyricsBtn').addEventListener('click', () => {
 function setLyricsOn(on) {
   player.classList.toggle('ly-on', on);
   $('lyricsBtn').classList.toggle('on', on);
-  activeLine = -1;
-  setTimeout(syncLyrics, 50);
+  setTimeout(() => lx.layout(), 820);
 }
-function renderLyrics(l) {
-  lyrics = l || { lines: [], plain: '' };
-  activeLine = -1;
-  const box = $('lyScroll');
-  box.innerHTML = '';
-  if (lyrics.loading) { box.innerHTML = '<div class="ly-empty">Lyrics werden gesucht …</div>'; return; }
-  if (lyrics.lines && lyrics.lines.length) {
-    lyrics.lines.forEach((ln, i) => {
-      const d = document.createElement('div');
-      d.className = 'ly-line';
-      d.textContent = ln.text || '♪';
-      d.addEventListener('click', () => api.send('music:cmd', 'seek', ln.t));
-      box.appendChild(d);
-    });
-  } else if (lyrics.plain) {
-    const d = document.createElement('div');
-    d.className = 'ly-plain';
-    d.textContent = lyrics.plain;
-    box.appendChild(d);
-  } else {
-    box.innerHTML = '<div class="ly-empty">Für diesen Song gibt es keine Lyrics.</div>';
-  }
-  box.style.transform = 'translateY(0)';
-}
+function renderLyrics(l) { lx.set(l); }
+function syncLyrics() { lx.layout(); }
 api.on('lyrics', renderLyrics);
-
-function syncLyrics() {
-  if (!player.classList.contains('ly-on') || !lyrics.lines || !lyrics.lines.length) return;
-  let t = music.time || 0;
-  if (music.playing) t += (performance.now() - musicAt) / 1000;
-  t += 0.25; // kleine Vorlaufzeit
-  let idx = -1;
-  for (let i = 0; i < lyrics.lines.length; i++) { if (lyrics.lines[i].t <= t) idx = i; else break; }
-  if (idx === activeLine) return;
-  activeLine = idx;
-  const lines = $('lyScroll').children;
-  [...lines].forEach((el, i) => {
-    el.classList.toggle('active', i === idx);
-    el.classList.toggle('near', Math.abs(i - idx) === 1);
-  });
-  const el = lines[Math.max(0, idx)];
-  if (el) {
-    const box = $('lyrics');
-    const y = el.offsetTop - box.clientHeight * 0.38;
-    $('lyScroll').style.transform = `translateY(${-Math.max(0, y)}px)`;
-  }
-}
-setInterval(syncLyrics, 120);
+api.on('music:state', (m) => lx.setTime(m && m.time, m && m.playing));
 
 /* ---------- Wetter ---------- */
 const ICONS = {
@@ -322,6 +274,7 @@ function mockApi() {
   setTimeout(() => {
     emit('weather', { place: 'Musterstadt', temp: 4, feels: 1, text: 'Teils bewölkt', icon: 'cloudsun', days: [{ day: 'Di', max: 5, min: 0, icon: 'rain' }, { day: 'Mi', max: 3, min: -2, icon: 'snow' }, { day: 'Do', max: 6, min: 1, icon: 'sun' }] });
     emit('lyrics', { lines: lines.map((t, i) => ({ t: 12 + i * 4, text: t })) });
+    if (location.search.includes('t=')) { demo.time = +new URLSearchParams(location.search).get('t'); demo.playing = false; emit('music:state', demo); }
     if (location.search.includes('music')) goTo('music');
   }, 60);
   const st = { name: 'Alex', city: '', voice: true, lyrics: location.search.includes('lyrics'), countdown: { label: 'Silvester', date: '' } };

@@ -213,6 +213,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .ctls.big .ctl.play { width: 74px; height: 74px; }
 .ctls.big .ctl.play svg { width: 28px; height: 28px; }
 .pl-actions { display: flex; gap: 10px; margin-top: 26px; }
+.pl-actions .btn { white-space: nowrap; }
 #lyricsBtn.on, #floatBtn.on { background: var(--text); color: #fff; }
 
 .lyrics {
@@ -223,19 +224,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 .player.ly-on .lyrics { width: 520px; opacity: 1; margin-left: 40px; }
 .player.ly-on .pl-cover-wrap { width: 220px; height: 220px; }
-.ly-scroll { position: absolute; left: 0; right: 0; top: 0; padding: 0 10px; transition: transform .9s var(--soft); }
-.ly-line {
-  font-size: 30px; font-weight: 700; line-height: 1.25; padding: 10px 0;
-  color: rgba(17,18,20,.22); filter: blur(1.2px);
-  transform-origin: left center; transform: scale(.94);
-  transition: color .5s, filter .5s, transform .7s var(--spring);
-  cursor: pointer; white-space: normal;
-}
-.ly-line.near { color: rgba(17,18,20,.4); filter: blur(.4px); }
-.ly-line.active { color: var(--text); filter: none; transform: none; }
-.ly-line:hover { color: rgba(17,18,20,.6); filter: none; }
-.ly-empty { font-size: 18px; color: var(--muted); padding-top: 160px; text-align: center; }
-.ly-plain { font-size: 20px; line-height: 1.7; color: var(--text); white-space: pre-wrap; padding: 120px 0; }
+#lyrics { --lx-on: #111214; --lx-off: rgba(17,18,20,.2); --lx-past: rgba(17,18,20,.14); --lx-glow: rgba(17,18,20,.12); padding: 0 10px; }
+#lyrics .lx-line { font-size: 32px; }
+#lyrics .lx-empty { font-size: 18px; padding-top: 160px; text-align: center; }
 
 /* Buttons / Einstellungen */
 .btn {
