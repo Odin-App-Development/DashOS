@@ -262,7 +262,7 @@ function applySettings(s) {
   $('petSw').classList.toggle('on', settings.pet !== false);
   segSet('segWall', settings.wallpaper || 'off');
   segSet('segTb', settings.taskbarStyle || 0);
-  document.querySelectorAll('#tbChips button').forEach((b) => b.classList.toggle('on', !!(settings.tbWidgets || {})[b.dataset.w]));
+  if (!dragKey) renderWidgetList();
   $('roundSw').classList.toggle('on', settings.roundDash !== false);
   $('clipSw').classList.toggle('on', settings.clipboard !== false);
   $('app').classList.toggle('rounded', settings.roundDash !== false);
@@ -395,11 +395,39 @@ $('clipsClear').addEventListener('click', () => api.send('clips:clear'));
 function segSet(id, val) { document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle('on', String(b.dataset.v) === String(val))); }
 document.querySelectorAll('#segWall button').forEach((b) => b.addEventListener('click', () => api.invoke('settings:set', { wallpaper: b.dataset.v }).then(applySettings)));
 document.querySelectorAll('#segTb button').forEach((b) => b.addEventListener('click', () => api.invoke('settings:set', { taskbarStyle: +b.dataset.v }).then(applySettings)));
-document.querySelectorAll('#tbChips button').forEach((b) => b.addEventListener('click', () => {
-  const wg = { ...(settings.tbWidgets || {}) };
-  wg[b.dataset.w] = !wg[b.dataset.w];
-  api.invoke('settings:set', { tbWidgets: wg }).then(applySettings);
-}));
+const WG_NAMES = { weather: 'Wetter', music: 'Musik', cpu: 'CPU', ram: 'RAM', net: 'Internet', disk: 'Festplatte', countdown: 'Countdown' };
+const WG_ALL = Object.keys(WG_NAMES);
+let dragKey = null;
+function renderWidgetList() {
+  const box = $('wgList');
+  const order = [...(settings.tbOrder || []), ...WG_ALL].filter((k, i, a) => WG_NAMES[k] && a.indexOf(k) === i);
+  const on = settings.tbWidgets || {};
+  box.innerHTML = '';
+  order.forEach((k) => {
+    const el = document.createElement('div');
+    el.className = 'wg-item' + (on[k] ? ' on' : '');
+    el.draggable = true;
+    el.dataset.k = k;
+    el.innerHTML = `<i class="grip"></i>${WG_NAMES[k]}`;
+    el.addEventListener('click', () => {
+      const wg = { ...(settings.tbWidgets || {}) };
+      wg[k] = !wg[k];
+      api.invoke('settings:set', { tbWidgets: wg }).then(applySettings);
+    });
+    el.addEventListener('dragstart', (e) => { dragKey = k; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+    el.addEventListener('dragend', () => { dragKey = null; el.classList.remove('dragging'); box.querySelectorAll('.over').forEach((x) => x.classList.remove('over')); });
+    el.addEventListener('dragover', (e) => { e.preventDefault(); if (dragKey && dragKey !== k) el.classList.add('over'); });
+    el.addEventListener('dragleave', () => el.classList.remove('over'));
+    el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (!dragKey || dragKey === k) return;
+      const next = order.filter((x) => x !== dragKey);
+      next.splice(next.indexOf(k), 0, dragKey);
+      api.invoke('settings:set', { tbOrder: next }).then(applySettings);
+    });
+    box.appendChild(el);
+  });
+}
 $('roundSw').addEventListener('click', () => api.invoke('settings:set', { roundDash: settings.roundDash === false }).then(applySettings));
 $('clipSw').addEventListener('click', () => api.invoke('settings:set', { clipboard: settings.clipboard === false }).then(applySettings));
 $('dockDisp').addEventListener('change', (e) => api.invoke('settings:set', { dockDisplay: e.target.value }).then(applySettings));

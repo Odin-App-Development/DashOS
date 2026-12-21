@@ -64,6 +64,7 @@ const DEFAULTS = {
   dockDisplay: null,
   taskbarStyle: 0,
   tbWidgets: { cpu: true, ram: true, net: false, weather: true },
+  tbOrder: ['weather', 'music', 'cpu', 'ram', 'net', 'disk', 'countdown'],
   clipboard: true,
   roundDash: true,
   reactive: true,
@@ -183,7 +184,8 @@ function taskbarRect() {
   const barH = (b.y + b.height) - (w.y + w.height); // Taskleiste unten?
   if (barH < 24) return null;
   const wg = settings.tbWidgets || {};
-  const extra = ['cpu', 'ram', 'net', 'weather'].filter((k) => wg[k]).length * 64;
+  const W = { weather: 64, cpu: 64, ram: 64, net: 76, disk: 64, music: 168, countdown: 92 };
+  const extra = Object.keys(W).filter((k) => wg[k]).reduce((a, k) => a + W[k], 0);
   const width = Math.max(140, Math.min(820, (settings.taskbarWidth || 250) + extra));
   return { x: b.x + b.width - width, y: b.y + b.height - barH - TASK_POP, width, height: barH + TASK_POP, barH };
 }
@@ -695,7 +697,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
   if (patch && 'taskbarStyle' in patch && desk) desk.send('tb', settings.taskbarStyle | 0);
   if (patch && 'roundDash' in patch) roundDash();
   if (patch && 'clipboard' in patch && !settings.clipboard) { clips = []; pushClips(); }
-  if (patch && 'tbWidgets' in patch) placeTaskbar();
+  if (patch && ('tbWidgets' in patch || 'tbOrder' in patch)) placeTaskbar();
   if (patch && 'lyricsWidget' in patch) setLyricsWidget(!!settings.lyricsWidget);
   if (patch && 'lyricsMode' in patch && lyricsWin) { lyricsWin.webContents.send('lyricsWin:setMode', settings.lyricsMode); const b = lyricsWin.getBounds(); lyricsWin.setBounds(lyricsBounds(settings.lyricsMode, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), true); }
   return settings;

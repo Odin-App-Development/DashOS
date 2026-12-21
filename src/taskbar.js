@@ -147,11 +147,32 @@ const WI = {
   storm: '<path d="M20 38h26a9 9 0 0 0 0-18 13 13 0 0 0-25-2 10 10 0 0 0-1 20z"/><path d="M34 40l-5 8h7l-4 8"/>',
   fog: '<path d="M14 26h36M10 34h44M16 42h32"/>'
 };
-function showWidgets(wg) {
+let cd = null;
+function showWidgets(wg, order) {
   wg = wg || {};
+  const box = $('wgs');
+  (order || []).forEach((k) => { const el = box.querySelector(`[data-w="${k}"]`); if (el) box.appendChild(el); });
   document.querySelectorAll('.wg').forEach((el) => el.classList.toggle('show', !!wg[el.dataset.w]));
 }
-api.on('settings', (st) => st && showWidgets(st.tbWidgets));
+function applySt(st) { if (!st) return; showWidgets(st.tbWidgets, st.tbOrder); cd = st.countdown || null; tickCd(); }
+api.on('settings', applySt);
+function tickCd() {
+  const label = (cd && cd.label) || 'Silvester';
+  const target = new Date((cd && cd.date) || `${new Date().getFullYear() + 1}-01-01T00:00`);
+  const ms = Math.max(0, target - new Date());
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24;
+  $('wgCdL').textContent = label.toUpperCase();
+  $('wgCd').textContent = d > 0 ? `${d} T ${h} Std` : `${h} Std ${Math.floor(ms / 6e4) % 60} Min`;
+}
+setInterval(tickCd, 30000);
+api.on('music:state', (m) => {
+  const has = m && m.ready && m.title;
+  $('wgMt').textContent = has ? m.title : 'Keine Musik';
+  $('wgMa').textContent = has ? (m.artist || '') : '';
+  $('wgArt').style.backgroundImage = has && m.art ? `url("${m.art}")` : '';
+  $('wgArt').classList.toggle('spin', !!(has && m.playing));
+});
+document.querySelector('[data-w="music"]').addEventListener('click', () => api.send('dash:open', 'music'));
 api.on('sys', (x) => {
   if (!x) return;
   $('wgCpu').textContent = (x.cpu || 0) + '%';
@@ -159,6 +180,7 @@ api.on('sys', (x) => {
   $('wgRam').textContent = (x.ram || 0) + '%';
   $('wgRamBar').style.width = (x.ram || 0) + '%';
   $('wgNet').textContent = fmtRate(x.down);
+  if (x.disk) { const u = Math.round((1 - x.disk.free / x.disk.total) * 100); $('wgDisk').textContent = u + '%'; $('wgDiskBar').style.width = u + '%'; }
 });
 const showW = (w) => {
   if (!w) return;
@@ -172,7 +194,7 @@ api.invoke('app:info').then((i) => {
   if (!i) return;
   if (i.music && typeof i.music.volume === 'number' && i.music.volume >= 0) { volume = i.music.volume; showVol(volume); }
   if (i.net) netHandler(i.net);
-  if (i.settings) showWidgets(i.settings.tbWidgets);
+  if (i.settings) applySt(i.settings);
   if (i.weather) showW(i.weather);
 });
 
@@ -183,7 +205,8 @@ function mockApi() {
   setTimeout(() => {
     emit('music:state', { volume: 0.64 });
     emit('net', { online: true, type: 'wifi', ssid: 'Zuhause-WLAN', signal: 82 });
-    emit('settings', { tbWidgets: { cpu: true, ram: true, net: true, weather: true } });
+    emit('settings', { tbWidgets: { cpu: true, ram: true, net: true, weather: true, music: true }, tbOrder: ['music', 'weather', 'cpu', 'ram', 'net'] });
+    emit('music:state', { ready: true, title: 'Neon Rain', artist: 'Lumen Drive', playing: true });
     emit('sys', { cpu: 23, ram: 61, down: 1830000 });
     emit('weather', { temp: 4, icon: 'cloudsun' });
     const q = location.search;
