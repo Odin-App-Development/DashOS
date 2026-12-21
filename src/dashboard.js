@@ -66,6 +66,7 @@ function tick() {
 /* ---------- Musik ---------- */
 $$('[data-cmd]').forEach((b) => b.addEventListener('click', () => api.send('music:cmd', b.dataset.cmd)));
 $('openYt').addEventListener('click', () => api.send('music:open'));
+$('floatBtn').addEventListener('click', () => api.invoke('settings:set', { lyricsWidget: !settings.lyricsWidget }).then(applySettings));
 
 let duration = 0;
 let music = { ready: false };
@@ -250,6 +251,7 @@ function applySettings(s) {
   if (document.activeElement !== $('taskWidth')) $('taskWidth').value = settings.taskbarWidth || 250;
   $('taskWidthNum').textContent = settings.taskbarWidth || 250;
   setLyricsOn(!!settings.lyrics);
+  $('floatBtn').classList.toggle('on', !!settings.lyricsWidget);
   tick();
 }
 api.on('settings', applySettings);

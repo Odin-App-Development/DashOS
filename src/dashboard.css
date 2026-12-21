@@ -213,7 +213,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .ctls.big .ctl.play { width: 74px; height: 74px; }
 .ctls.big .ctl.play svg { width: 28px; height: 28px; }
 .pl-actions { display: flex; gap: 10px; margin-top: 26px; }
-#lyricsBtn.on { background: var(--text); color: #fff; }
+#lyricsBtn.on, #floatBtn.on { background: var(--text); color: #fff; }
 
 .lyrics {
   position: relative; width: 0; opacity: 0; overflow: hidden;

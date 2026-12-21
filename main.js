@@ -28,6 +28,7 @@ let dockWin = null;
 let dashWin = null;
 let splashWin = null;
 let taskWin = null;
+let lyricsWin = null;
 let fullscreen = false;
 let media = null;
 let voice = null;
@@ -48,6 +49,9 @@ const DEFAULTS = {
   pet: true,
   taskbar: true,
   taskbarWidth: 250,
+  lyricsWidget: false,
+  lyricsMode: 's',
+  lyricsPos: null,
   name: '',
   city: '',
   voice: true,
@@ -134,6 +138,7 @@ function finishSplash() {
   if (fullscreen) return;
   if (dockWin && !dockWin.isVisible()) showDock();
   createTaskbar();
+  if (settings.lyricsWidget) createLyricsWin();
 }
 
 // Falls ein Fenster abstürzt: neu laden statt beenden
@@ -199,10 +204,56 @@ setInterval(() => {
 function setFullscreen(fs) {
   if (fs === fullscreen) return;
   fullscreen = fs;
-  for (const w of [dockWin, taskWin]) {
+  for (const w of [dockWin, taskWin, lyricsWin]) {
     if (!w || w.isDestroyed()) continue;
     if (fs) w.hide(); else if (!splashWin) w.showInactive();
   }
+}
+
+/* ---------------- Lyrics als schwebendes Fenster ---------------- */
+
+const LYRIC_SIZES = { s: [360, 56], m: [440, 150], l: [620, 280], xl: [1100, 148] };
+
+function lyricsBounds(mode, center) {
+  const [w, h] = LYRIC_SIZES[mode] || LYRIC_SIZES.s;
+  const area = screen.getPrimaryDisplay().workArea;
+  let cx, cy;
+  if (center) { cx = center.x; cy = center.y; }
+  else if (settings.lyricsPos) { cx = settings.lyricsPos.x; cy = settings.lyricsPos.y; }
+  else { cx = area.x + area.width / 2; cy = area.y + area.height - 120; }
+  const x = Math.round(Math.max(area.x, Math.min(area.x + area.width - w, cx - w / 2)));
+  const y = Math.round(Math.max(area.y, Math.min(area.y + area.height - h, cy - h / 2)));
+  return { x, y, width: w, height: h };
+}
+
+function createLyricsWin() {
+  if (lyricsWin) return;
+  const mode = settings.lyricsMode || 's';
+  lyricsWin = new BrowserWindow({
+    ...lyricsBounds(mode), frame: false, transparent: true, resizable: false, maximizable: false,
+    minimizable: false, skipTaskbar: true, hasShadow: false, show: false, alwaysOnTop: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js') }
+  });
+  lyricsWin.setAlwaysOnTop(true, 'floating');
+  lyricsWin.loadFile(path.join(__dirname, 'src', 'lyrics.html'), { query: { mode } });
+  guard(lyricsWin, 'Lyrics');
+  lyricsWin.once('ready-to-show', () => { if (!fullscreen) lyricsWin.showInactive(); });
+  let saveT = null;
+  lyricsWin.on('moved', () => {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => {
+      if (!lyricsWin) return;
+      const b = lyricsWin.getBounds();
+      settings.lyricsPos = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      saveSettings();
+    }, 300);
+  });
+  lyricsWin.on('closed', () => { lyricsWin = null; });
+}
+
+function setLyricsWidget(on) {
+  if (on) createLyricsWin();
+  else if (lyricsWin) { lyricsWin.destroy(); lyricsWin = null; }
 }
 
 /* ---------------- Netzwerk ---------------- */
@@ -246,7 +297,7 @@ function openDashboard(page) {
 }
 
 function broadcast(channel, data) {
-  for (const w of [dockWin, dashWin, taskWin]) {
+  for (const w of [dockWin, dashWin, taskWin, lyricsWin]) {
     if (w && !w.isDestroyed()) w.webContents.send(channel, data);
   }
 }
@@ -377,6 +428,14 @@ ipcMain.on('splash:done', finishSplash);
 ipcMain.on('taskbar:interactive', (_e, on) => { if (taskWin) taskWin.setIgnoreMouseEvents(!on, { forward: true }); });
 ipcMain.on('open:settings', (_e, what) => shell.openExternal(what === 'network' ? 'ms-settings:network-status' : 'ms-settings:'));
 ipcMain.on('log:open', () => shell.openPath(LOG()));
+ipcMain.on('lyricsWin:mode', (_e, mode) => {
+  if (!lyricsWin || !LYRIC_SIZES[mode]) return;
+  const b = lyricsWin.getBounds();
+  settings.lyricsMode = mode;
+  lyricsWin.setBounds(lyricsBounds(mode, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), true);
+  saveSettings();
+});
+ipcMain.on('lyricsWin:close', () => { settings.lyricsWidget = false; saveSettings(); setLyricsWidget(false); });
 ipcMain.on('dash:open', (_e, page) => openDashboard(page));
 ipcMain.on('win:minimize', () => dashWin && dashWin.minimize());
 ipcMain.on('win:maximize', () => { if (dashWin) dashWin.isMaximized() ? dashWin.unmaximize() : dashWin.maximize(); });
@@ -412,6 +471,8 @@ ipcMain.handle('settings:set', (_e, patch) => {
   if (cityChanged) refreshWeather();
   if (patch && 'taskbar' in patch) { if (settings.taskbar) createTaskbar(); else destroyTaskbar(); }
   if (patch && 'taskbarWidth' in patch) placeTaskbar();
+  if (patch && 'lyricsWidget' in patch) setLyricsWidget(!!settings.lyricsWidget);
+  if (patch && 'lyricsMode' in patch && lyricsWin) { lyricsWin.webContents.send('lyricsWin:setMode', settings.lyricsMode); const b = lyricsWin.getBounds(); lyricsWin.setBounds(lyricsBounds(settings.lyricsMode, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), true); }
   return settings;
 });
 
@@ -424,6 +485,7 @@ function createTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Dashboard öffnen', click: () => openDashboard() },
     { label: 'YouTube Music öffnen', click: () => shell.openExternal(YT_URL) },
+    { label: 'Lyrics auf dem Bildschirm', type: 'checkbox', checked: !!settings.lyricsWidget, click: (i) => { settings.lyricsWidget = i.checked; saveSettings(); setLyricsWidget(i.checked); } },
     { type: 'separator' },
     { label: 'DashOS beenden', click: () => { quitting = true; app.quit(); } }
   ]));
