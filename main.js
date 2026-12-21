@@ -324,13 +324,28 @@ function cleanTrack(m) {
 
 const covers = new Map(); // Song -> Cover-Bild aus dem Internet
 
+// Neuer Song wird erst übernommen, wenn er ~1 Sekunde stabil ist (kein Flackern beim Wechsel)
+let candKey = '';
+let candSince = 0;
+let stableState = null;
+
 async function onMusic(state) {
   if (typeof state.fs === 'boolean') setFullscreen(state.fs);
-  const key = state.ready && state.title ? `${state.title}|${state.artist}` : '';
+  let key = state.ready && state.title ? `${state.title}|${state.artist}` : '';
+  if (key !== lastTrackKey) {
+    if (key !== candKey) { candKey = key; candSince = Date.now(); }
+    if (Date.now() - candSince < 1100 && lastTrackKey) {
+      // solange noch der alte Song angezeigt wird, nur Lautstärke & Co. aktualisieren
+      if (stableState) broadcast('music:state', { ...stableState, volume: state.volume, fs: state.fs, playing: stableState.playing });
+      return;
+    }
+  }
+  if (!key && lastTrackKey && Date.now() - candSince < 2500) return;
   if (key && covers.get(key)) state = { ...state, art: covers.get(key) };
   lastMusic = state;
+  stableState = state;
   broadcast('music:state', state);
-  if (!key) return;
+  if (!key) { lastTrackKey = ''; return; }
   if (key === lastTrackKey) return;
   lastTrackKey = key;
 

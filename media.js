@@ -87,6 +87,23 @@ try {
   $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 } catch { Log ("Manager: " + $_) }
 
+# Die Wiedergabe wählen, die gerade wirklich spielt – und dabei bleiben
+$script:cur = $null
+function PickSession() {
+  if (-not $mgr) { return $null }
+  $list = @($mgr.GetSessions())
+  foreach ($x in $list) {
+    try { if ($x.GetPlaybackInfo().PlaybackStatus -eq 'Playing') { $script:cur = $x; return $x } } catch {}
+  }
+  if ($script:cur) {
+    foreach ($x in $list) { if ([object]::ReferenceEquals($x, $script:cur) -or $x.Equals($script:cur)) { return $script:cur } }
+    try { $null = $script:cur.GetPlaybackInfo(); return $script:cur } catch { $script:cur = $null }
+  }
+  $c = $mgr.GetCurrentSession()
+  if ($c) { $script:cur = $c }
+  return $c
+}
+
 function ReadArt($thumb) {
   $st = Await ($thumb.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
   $type = 'image/png'
@@ -122,7 +139,7 @@ while ($true) {
       if ($parts[0] -eq 'vol' -and $hasAudio) { [DashAudio]::Set([float]$parts[1]) }
       elseif ($parts[0] -eq 'volstep' -and $hasAudio) { [DashAudio]::Set([DashAudio]::Get() + [float]$parts[1]) }
       else {
-        $s = $mgr.GetCurrentSession()
+        $s = PickSession
         if ($s) {
           switch ($parts[0]) {
             'toggle' { Await ($s.TryTogglePlayPauseAsync()) ([bool]) | Out-Null }
@@ -142,8 +159,7 @@ while ($true) {
     if ($hasAudio) { try { $vol = [math]::Round([DashAudio]::Get(), 3) } catch {} }
     $fs = IsFull
     try {
-      $s = $null
-      if ($mgr) { $s = $mgr.GetCurrentSession() }
+      $s = PickSession
       if (-not $s) { (@{ ready = $false; volume = $vol; fs = $fs } | ConvertTo-Json -Compress) }
       else {
         $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
