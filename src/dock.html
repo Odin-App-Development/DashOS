@@ -31,53 +31,24 @@
 
     <div class="content hotzone" id="panel">
       <div class="rim"></div>
-
-      <header>
-        <div class="brand"><span class="orb"></span>DashOS</div>
-        <div class="clock" id="clock">--:--</div>
-      </header>
-
-      <div class="now">
-        <div class="cover-wrap">
-          <div class="cover-glow" id="coverGlow"></div>
-          <div class="cover" id="cover"></div>
-        </div>
-        <div class="meta">
-          <div class="label" id="label">Läuft gerade</div>
-          <div class="title" id="title">Nichts läuft</div>
-          <div class="artist" id="artist">YouTube Music öffnen und loslegen</div>
-        </div>
-      </div>
-
-      <div class="progress">
-        <div class="bar" id="bar"><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
-        <div class="times"><span id="tNow">0:00</span><span id="tDur">0:00</span></div>
-      </div>
-
-      <div class="controls">
-        <button class="ctl" data-cmd="prev" title="Zurück">
-          <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>
-        </button>
-        <button class="ctl play" data-cmd="toggle" title="Play / Pause">
-          <svg viewBox="0 0 24 24" id="icoPlay"><path d="M8 5.5v13l11-6.5z"/></svg>
-          <svg viewBox="0 0 24 24" id="icoPause" hidden><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
-        </button>
-        <button class="ctl" data-cmd="next" title="Weiter">
-          <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>
-        </button>
-      </div>
-
-      <div class="actions">
-        <button class="pill" id="btnMusic">
-          <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm-2 13V8l6 4z"/></svg>
-          YT Music
-        </button>
-        <button class="pill accent" id="btnDash">
-          <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg>
-          Dashboard
-        </button>
-      </div>
-      <div class="hint">Doppelklick öffnet das Dashboard</div>
+      <button class="art" id="art" title="YouTube Music öffnen">
+        <svg class="ring" viewBox="0 0 48 48"><circle class="track" cx="24" cy="24" r="22"/><circle class="prog" id="ring" cx="24" cy="24" r="22"/></svg>
+        <span class="cover" id="cover"></span>
+      </button>
+      <button class="ctl" data-cmd="prev" title="Zurück">
+        <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>
+      </button>
+      <button class="ctl play" data-cmd="toggle" title="Play / Pause">
+        <svg viewBox="0 0 24 24" id="icoPlay"><path d="M8 5.5v13l11-6.5z"/></svg>
+        <svg viewBox="0 0 24 24" id="icoPause" hidden><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+      </button>
+      <button class="ctl" data-cmd="next" title="Weiter">
+        <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>
+      </button>
+      <span class="sep"></span>
+      <button class="ctl small" id="btnDash" title="Dashboard öffnen (oder Doppelklick)">
+        <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+      </button>
     </div>
   </div>
 

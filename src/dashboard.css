@@ -3,10 +3,10 @@
   --g1: #4b8bff;
   --g2: #8a6cf0;
   --g3: #e07a9c;
-  --gem: linear-gradient(120deg, var(--g1), var(--g2) 55%, var(--g3));
-  --bg: #f3f5fa;
-  --text: #1b1c22;
-  --muted: #6b7080;
+  --gem: #111214;
+  --bg: #f2f2f3;
+  --text: #111214;
+  --muted: #8a8d95;
   --glass: rgba(255, 255, 255, .55);
   --spring: cubic-bezier(.32, 1.36, .5, 1);
   --soft: cubic-bezier(.22, 1, .36, 1);
@@ -21,13 +21,13 @@ html, body {
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
 /* ---------- weicher Gemini-Hintergrund ---------- */
-.bg { position: fixed; inset: -15%; filter: blur(90px); opacity: .6; }
+.bg { position: fixed; inset: -15%; filter: blur(90px); opacity: .9; }
 .blob { position: absolute; border-radius: 50%; }
-.b1 { width: 40vw; height: 40vw; left: 0; top: -10%; background: #b9ccff; animation: drift1 24s ease-in-out infinite; }
-.b2 { width: 36vw; height: 36vw; right: 2%; top: 26%; background: #f3c6dc; animation: drift2 28s ease-in-out infinite; }
-.b3 { width: 34vw; height: 34vw; left: 32%; bottom: -14%; background: #d6c9ff; animation: drift3 32s ease-in-out infinite; }
-.b4 { width: 22vw; height: 22vw; left: 58%; top: -4%; background: #c4e4ff; animation: drift1 20s ease-in-out infinite reverse; }
-.cursor { width: 20vw; height: 20vw; background: #c9d6ff; transform: translate(-50%, -50%); left: 50%; top: 50%; transition: left 2s var(--soft), top 2s var(--soft); }
+.b1 { width: 40vw; height: 40vw; left: 0; top: -10%; background: #ffffff; animation: drift1 24s ease-in-out infinite; }
+.b2 { width: 36vw; height: 36vw; right: 2%; top: 26%; background: #e3e3e6; animation: drift2 28s ease-in-out infinite; }
+.b3 { width: 34vw; height: 34vw; left: 32%; bottom: -14%; background: #ffffff; animation: drift3 32s ease-in-out infinite; }
+.b4 { width: 22vw; height: 22vw; left: 58%; top: -4%; background: #dcdcdf; animation: drift1 20s ease-in-out infinite reverse; }
+.cursor { width: 20vw; height: 20vw; background: #ffffff; transform: translate(-50%, -50%); left: 50%; top: 50%; transition: left 2s var(--soft), top 2s var(--soft); }
 @keyframes drift1 { 50% { transform: translate(12vw, 8vh) scale(1.15, .92); } }
 @keyframes drift2 { 50% { transform: translate(-14vw, -8vh) scale(.9, 1.12); } }
 @keyframes drift3 { 50% { transform: translate(10vw, -12vh) scale(1.12); } }
@@ -48,7 +48,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .winbtns { display: flex; gap: 6px; padding-right: 12px; }
 .winbtns button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; transition: background .2s, transform .4s var(--spring); }
 .winbtns svg { width: 11px; height: 11px; stroke: var(--text); stroke-width: 1.4; fill: none; stroke-linecap: round; }
-.winbtns button:hover { background: rgba(255,255,255,.85); transform: scale(1.08); box-shadow: inset 0 1px 0 #fff, 0 4px 10px -6px rgba(40,50,110,.4); }
+.winbtns button:hover { background: rgba(255,255,255,.85); transform: scale(1.08); box-shadow: inset 0 1px 0 #fff, 0 4px 10px -6px rgba(0,0,0,.4); }
 .winbtns .close:hover { background: #ff5f57; }
 .winbtns .close:hover svg { stroke: #fff; }
 
@@ -56,7 +56,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   display: flex; align-items: center; gap: 8px; margin-right: 8px;
   height: 30px; padding: 0 14px; border-radius: 15px; font-size: 12px; font-weight: 600; color: #fff;
   background: var(--gem);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 18px -10px rgba(75,100,255,.8);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 18px -10px rgba(0,0,0,.35);
   animation: pillIn .8s var(--spring);
 }
 .update-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: pulse 1.6s infinite; }
@@ -67,10 +67,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .side { padding: 6px 16px 20px; display: flex; flex-direction: column; }
 .logo { display: flex; align-items: center; gap: 12px; padding: 4px 10px 28px; font-weight: 700; font-size: 19px; }
 .logo-orb {
-  width: 28px; height: 28px; background: var(--gem); background-size: 200% 200%;
+  width: 22px; height: 22px; background: var(--gem);
   border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%;
   animation: morph 7s ease-in-out infinite, shift 5s ease-in-out infinite;
-  box-shadow: inset 0 2px 3px rgba(255,255,255,.6), 0 8px 18px -8px rgba(75,100,255,.7);
+  box-shadow: none;
 }
 @keyframes morph {
   0%,100% { border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%; }
@@ -80,7 +80,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @keyframes shift { 50% { background-position: 100% 50%; } }
 
 .nav { position: relative; display: flex; flex-direction: column; gap: 6px; }
-.nav-goo { position: absolute; inset: 0; filter: url(#goo) drop-shadow(0 6px 14px rgba(40,50,110,.16)); pointer-events: none; }
+.nav-goo { position: absolute; inset: 0; filter: url(#goo) drop-shadow(0 6px 14px rgba(0,0,0,.16)); pointer-events: none; }
 .indicator {
   position: absolute; left: 0; right: 0; height: 46px; top: 0; border-radius: 23px; background: #fff;
   transition: top .65s var(--spring), transform .65s var(--spring);
@@ -95,7 +95,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .nav-item svg { width: 19px; height: 19px; fill: currentColor; transition: transform .5s var(--spring); }
 .nav-item:hover { color: var(--text); transform: translateX(3px); }
 .nav-item.active { color: var(--text); }
-.nav-item.active svg { fill: var(--g1); }
+.nav-item.active svg { fill: var(--text); }
 .side-foot { margin-top: auto; padding: 0 12px; font-size: 12px; color: var(--muted); }
 
 /* ---------- Seiten ---------- */
@@ -118,7 +118,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
     inset 0 1.5px 0 rgba(255,255,255,.95),
     inset 0 0 0 1px rgba(255,255,255,.6),
     0 1px 2px rgba(30,40,80,.04),
-    0 24px 50px -28px rgba(40,50,110,.35);
+    0 24px 50px -28px rgba(0,0,0,.35);
 }
 /* Lichtreflex folgt der Maus */
 .card::after, .setting::after {
@@ -132,7 +132,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hero { padding: 28px 0 34px; }
 .greet { font-size: 18px; color: var(--muted); font-weight: 500; }
 .bigclock {
-  font-size: 108px; font-weight: 650; line-height: 1.02; letter-spacing: -4px; margin-top: 4px;
+  font-size: 108px; font-weight: 600; line-height: 1.02; letter-spacing: -4px; margin-top: 4px;
   font-variant-numeric: tabular-nums;
   background: var(--gem); background-size: 220% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -145,15 +145,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .card:hover { transform: translateY(-4px); }
 
 .music-card { min-height: 220px; }
-.mc-bg, .pl-bg { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(50px) saturate(1.5); opacity: .25; }
+.mc-bg, .pl-bg { display: none; }
 .mc-inner { position: relative; display: flex; gap: 26px; padding: 26px; align-items: center; height: 100%; z-index: 1; }
 .mc-cover {
   width: 164px; height: 164px; flex: none; border-radius: 28px;
-  background: var(--gem); background-size: cover; background-position: center;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.4), 0 20px 36px -18px rgba(40,50,110,.55);
+  background: #e4e4e7 center / cover;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.05), 0 20px 36px -18px rgba(0,0,0,.55);
 }
 .mc-info { flex: 1; min-width: 0; }
-.eyebrow { font-size: 12px; font-weight: 600; background: var(--gem); -webkit-background-clip: text; background-clip: text; color: transparent; display: inline-block; }
+.eyebrow { font-size: 12px; font-weight: 500; background: var(--gem); -webkit-background-clip: text; background-clip: text; color: transparent; display: inline-block; }
 .mc-title { font-size: 26px; font-weight: 650; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-artist { font-size: 15px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-row { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
@@ -170,7 +170,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .ctl {
   width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
   background: rgba(255,255,255,.78);
-  box-shadow: inset 0 1px 0 #fff, 0 6px 14px -8px rgba(40,50,110,.4);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 14px -8px rgba(0,0,0,.4);
   transition: transform .5s var(--spring), background .25s;
 }
 .ctl svg { width: 18px; height: 18px; fill: var(--text); }
@@ -179,15 +179,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .ctl.play {
   width: 58px; height: 58px; background: var(--gem); background-size: 200% 200%;
   animation: shift 6s ease-in-out infinite;
-  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.55), 0 14px 28px -12px rgba(75,100,255,.8);
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.55), 0 14px 28px -12px rgba(0,0,0,.35);
 }
 .ctl.play svg { width: 22px; height: 22px; fill: #fff; }
 
 .empty-card { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; min-height: 220px; }
 .liquid-drop {
-  width: 66px; height: 66px; background: var(--gem); background-size: 200% 200%;
-  animation: morph 6s ease-in-out infinite, bob 4s ease-in-out infinite, shift 5s ease-in-out infinite;
-  box-shadow: inset 0 3px 5px rgba(255,255,255,.6), 0 14px 30px -12px rgba(75,100,255,.7);
+  width: 56px; height: 56px; background: rgba(255,255,255,.9);
+  animation: morph 6s ease-in-out infinite, bob 4s ease-in-out infinite;
+  box-shadow: inset 0 2px 0 #fff, inset 0 0 0 1px rgba(0,0,0,.05), 0 14px 30px -14px rgba(0,0,0,.35);
 }
 @keyframes bob { 50% { transform: translateY(-8px) scale(1.04, .96); } }
 .empty-title { font-size: 18px; font-weight: 650; margin-top: 22px; }
@@ -195,11 +195,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 /* Musik-Seite */
 .player { position: relative; max-width: 560px; margin: 0 auto; padding-top: 6px; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.pl-bg { position: fixed; inset: 0; opacity: .2; filter: blur(90px) saturate(1.6); pointer-events: none; }
+
 .pl-cover-wrap { position: relative; width: 290px; height: 290px; }
-.pl-cover, .pl-glow { position: absolute; inset: 0; border-radius: 46px; background: var(--gem); background-size: cover; background-position: center; }
+.pl-cover, .pl-glow { position: absolute; inset: 0; border-radius: 46px; background: #e4e4e7 center / cover; }
 .pl-cover { box-shadow: inset 0 0 0 1px rgba(255,255,255,.4), inset 0 2px 0 rgba(255,255,255,.5); animation: breathe 7s ease-in-out infinite; }
-.pl-glow { filter: blur(40px) saturate(1.5); opacity: .45; transform: translateY(22px) scale(.92); }
+.pl-glow { filter: blur(40px); opacity: .35; transform: translateY(22px) scale(.92); }
 @keyframes breathe { 50% { border-radius: 50% 46% 52% 44% / 46% 52% 44% 50%; transform: scale(1.015); } }
 .pl-title { font-size: 30px; font-weight: 650; margin-top: 40px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-artist { font-size: 16px; color: var(--muted); margin-top: 5px; }
@@ -214,13 +214,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   height: 42px; padding: 0 20px; border-radius: 21px;
   display: inline-flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600;
   background: rgba(255,255,255,.78);
-  box-shadow: inset 0 1px 0 #fff, 0 6px 14px -8px rgba(40,50,110,.4);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 14px -8px rgba(0,0,0,.4);
   transition: transform .5s var(--spring), background .25s; position: relative; z-index: 1;
 }
 .btn svg { width: 16px; height: 16px; fill: currentColor; }
 .btn:hover { background: #fff; transform: translateY(-2px); }
 .btn:active { transform: scale(.94); transition-duration: .1s; }
-.btn.glow { margin-top: 30px; background: var(--gem); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 12px 24px -12px rgba(75,100,255,.8); }
+.btn.glow { margin-top: 30px; background: var(--gem); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 12px 24px -12px rgba(0,0,0,.35); }
 .btn.red:hover { background: #ff5f57; color: #fff; }
 
 .page-title { font-size: 34px; font-weight: 650; padding: 24px 0 26px; }

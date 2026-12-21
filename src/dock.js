@@ -62,7 +62,7 @@ document.addEventListener('mouseleave', () => { if (isOpen || interactive) sched
 
 // Doppelklick aufs Dock -> großes Dashboard
 panel.addEventListener('dblclick', (e) => {
-  if (e.target.closest('button, .bar')) return;
+  if (e.target.closest('.ctl')) return;
   stage.classList.add('splash');
   setTimeout(() => stage.classList.remove('splash'), 520);
   api.send('dash:open');
@@ -72,14 +72,8 @@ panel.addEventListener('dblclick', (e) => {
 document.querySelectorAll('[data-cmd]').forEach((b) =>
   b.addEventListener('click', () => api.send('music:cmd', b.dataset.cmd))
 );
-$('btnMusic').addEventListener('click', () => api.send('music:open'));
+$('art').addEventListener('click', () => api.send('music:open'));
 $('btnDash').addEventListener('click', () => { api.send('dash:open'); setTimeout(close, 250); });
-
-$('bar').addEventListener('click', (e) => {
-  if (!duration) return;
-  const r = e.currentTarget.getBoundingClientRect();
-  api.send('music:cmd', 'seek', ((e.clientX - r.left) / r.width) * duration);
-});
 
 /* ---------- Musik-Anzeige ---------- */
 const fmt = (s) => {
@@ -90,33 +84,19 @@ const fmt = (s) => {
 let lastArt = null;
 api.on('music:state', (m) => {
   const has = m && m.ready && m.title;
-  $('title').textContent = has ? m.title : 'Nichts läuft';
-  $('artist').textContent = has ? (m.artist || '') : 'YouTube Music öffnen und loslegen';
-  $('label').textContent = has ? (m.playing ? 'Läuft gerade' : 'Pausiert') : 'Musik';
-  $('icoPlay').toggleAttribute('hidden', !!(has && m.playing));
-  $('icoPause').toggleAttribute('hidden', !(has && m.playing));
+  const playing = !!(has && m.playing);
+  $('icoPlay').toggleAttribute('hidden', playing);
+  $('icoPause').toggleAttribute('hidden', !playing);
+  $('art').title = has ? `${m.title} – ${m.artist || ''}` : 'YouTube Music öffnen';
+  $('cover').classList.toggle('spin', playing);
 
   const art = has && m.art ? `url("${m.art}")` : '';
-  if (art !== lastArt) {
-    lastArt = art;
-    $('cover').style.backgroundImage = art;
-    $('coverGlow').style.backgroundImage = art;
-  }
+  if (art !== lastArt) { lastArt = art; $('cover').style.backgroundImage = art; }
 
-  duration = has ? m.duration : 0;
-  const pct = duration ? Math.min(100, (m.time / duration) * 100) : 0;
-  $('fill').style.width = pct + '%';
-  $('knob').style.left = pct + '%';
-  $('tNow').textContent = fmt(has ? m.time : 0);
-  $('tDur').textContent = fmt(duration);
+  const dur = has ? m.duration : 0;
+  const pct = dur ? Math.min(1, m.time / dur) : 0;
+  $('ring').style.strokeDashoffset = 138.2 * (1 - pct);
 });
-
-function tick() {
-  const d = new Date();
-  $('clock').textContent = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-}
-tick();
-setInterval(tick, 5000);
 
 /* ---------- Vorschau außerhalb der App ---------- */
 function mockApi() {
