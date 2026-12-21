@@ -94,6 +94,7 @@
             const s = document.createElement('span');
             s.className = 'lx-w' + (w.held ? ' held' : '');
             s.textContent = w.w;
+            s._orig = w.w;
             el.appendChild(s);
             if (k < l.words.length - 1) el.appendChild(document.createTextNode(' '));
           });
@@ -108,6 +109,22 @@
     function setTime(t, isPlaying) { time = t || 0; playing = !!isPlaying; at = performance.now(); }
 
     function now() { return time + (playing ? (performance.now() - at) / 1000 : 0) + 0.15; }
+
+    // Gehaltene Wörter: der Vokal wächst mit (Plan -> Plaaaan)
+    function stretch(span, w, p) {
+      const m = w.w.match(/[aeiouäöüyAEIOUÄÖÜY]/);
+      if (!m) return;
+      const vi = m.index;
+      const max = clamp(Math.round((w.e - w.s) * 2), 2, 7);
+      const n = Math.round(p * max);
+      if (span._n === n) return;
+      span._n = n;
+      const ch = w.w[vi].toLowerCase();
+      span.textContent = w.w.slice(0, vi + 1) + ch.repeat(n) + w.w.slice(vi + 1);
+    }
+    function unstretch(el) {
+      el.querySelectorAll('.lx-w.held').forEach((sp) => { if (sp._n) { sp._n = 0; sp.textContent = sp._orig; } });
+    }
 
     // Welle: jede Zeile bewegt sich mit kleiner Verzögerung
     function layout() {
@@ -124,6 +141,7 @@
         el.classList.toggle('lx-past', i < active);
         el.classList.toggle('lx-near', Math.abs(dist) === 1);
         el.style.setProperty('--d', Math.min(4, Math.abs(dist)));
+        if (i !== active && Math.abs(dist) <= 2) unstretch(el);
       });
     }
 
@@ -145,6 +163,7 @@
             l.words.forEach((w, k) => {
               const p = clamp((t - w.s) / Math.max(0.12, w.e - w.s), 0, 1);
               spans[k].style.setProperty('--p', p.toFixed(3));
+              if (w.held) stretch(spans[k], w, p);
               spans[k].classList.toggle('sung', p >= 1);
               spans[k].classList.toggle('singing', p > 0 && p < 1);
             });
