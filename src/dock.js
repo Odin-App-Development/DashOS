@@ -182,7 +182,9 @@ let lastUpd = '';
 function onUpdate(u) {
   if (!u) return;
   if (u.status === 'downloading') {
-    toast({ title: 'Update wird geladen', sub: `v${u.version || ''} · ${u.percent || 0} %`, progress: u.percent || 0, ms: 0 });
+    // nur kurz zeigen, wenn das Laden startet – danach läuft es leise im Hintergrund
+    if (lastUpd !== 'downloading') toast({ title: 'Update wird geladen', sub: `v${u.version || ''} · läuft im Hintergrund`, progress: u.percent || 0, ms: 3500 });
+    else if (stage.classList.contains('toasting') && $('tTitle').textContent === 'Update wird geladen') $('tBar').style.width = (u.percent || 0) + '%';
   } else if (u.status === 'ready') {
     toast({ title: 'Update bereit', sub: 'Klicken zum Neustarten', ms: 0, action: 'install' });
     stage.classList.remove('bump'); void stage.offsetWidth; stage.classList.add('bump');
