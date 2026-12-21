@@ -49,7 +49,7 @@
       const stretched = words.map(() => false); // ohne echte Wort-Zeiten wird nicht geraten
       const wordDur = words.map((w, k) => (0.16 + w.replace(/[^\p{L}\p{N}]/gu, '').length * 0.045) * (stretched[k] ? 2.2 : 1));
       const natural = wordDur.reduce((a, b) => a + b, 0) + 0.2;
-      const sing = Math.max(0.3, Math.min(room * 0.95, natural / tempo));
+      const sing = Math.max(0.6, Math.min(room - 0.25, 7, Math.max(natural * 1.15, room * 0.7) / tempo));
       const end = l.t + sing;
       const total = wordDur.reduce((a, b) => a + b, 0);
       let acc = l.t;
@@ -126,7 +126,7 @@
       const drift = t - cur;
       if (playing && isPlaying && Math.abs(drift) < 0.45) {
         // sanft nachziehen statt springen
-        time = cur + drift * 0.15; at = performance.now();
+        time = cur + drift * 0.3; at = performance.now();
         return;
       }
       time = t; playing = !!isPlaying; at = performance.now();
@@ -159,10 +159,9 @@
       const box = root.clientHeight;
       const target = els[idx];
       const y = target.offsetTop + target.offsetHeight / 2 - box * center;
+      track.style.transform = `translate3d(0, ${-Math.round(y)}px, 0)`;
       els.forEach((el, i) => {
         const dist = i - idx;
-        el.style.transitionDelay = `${clamp(dist, 0, 6) * 30}ms`;
-        el.style.transform = `translateY(${-y}px)`;
         el.classList.toggle('lx-on', i === active);
         el.classList.toggle('lx-past', i < active);
         el.classList.toggle('lx-near', Math.abs(dist) === 1);
@@ -189,7 +188,6 @@
             l.words.forEach((w, k) => {
               const p = clamp((t - w.s) / Math.max(0.12, w.e - w.s), 0, 1);
               spans[k].style.setProperty('--p', p.toFixed(3));
-              if (w.held) stretch(spans[k], w, p);
               spans[k].classList.toggle('sung', p >= 1);
               spans[k].classList.toggle('singing', p > 0 && p < 1);
             });
