@@ -1,10 +1,14 @@
 // DashOS – Hauptprozess
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer, protocol, net: enet } = require('electron');
+const { pathToFileURL } = require('url');
+
+// eigenes Protokoll, damit die Spracherkennung ihr Modell laden kann
+protocol.registerSchemesAsPrivileged([{ scheme: 'dashos', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { startMedia } = require('./media');
-const { startVoice } = require('./voice');
+const { startVoice, modelPath } = require('./voice');
 const { getWeather, getLyrics, getCover } = require('./services');
 
 /* ---------------- Protokoll + Absturzschutz ---------------- */
@@ -52,6 +56,7 @@ const DEFAULTS = {
   taskbarWidth: 250,
   lyricsWidget: false,
   lyricsOffset: 0,
+  musicLayout: 'compact',
   reactive: true,
   lyricsTempo: 1,
   lyricsMode: 's',
@@ -409,7 +414,10 @@ async function refreshWeather() {
 /* ---------------- Sprachbefehle ---------------- */
 
 function onVoice(ev) {
+  if (ev.error) log('Sprache:', ev.error, ev.detail || '');
   if (ev.error || ev.ready) { broadcast('voice:status', ev); return; }
+  if (ev.wake || ev.listening) { broadcast('voice:heard', { text: 'Ich höre …', sub: 'Sag einen Befehl' }); return; }
+  if (ev.unknown) { broadcast('voice:heard', { text: 'Nicht verstanden', sub: `„${ev.unknown}“` }); return; }
   if (!ev.cmd) return;
   let say = '';
   switch (ev.cmd) {
@@ -483,6 +491,11 @@ ipcMain.on('dash:open', (_e, page) => openDashboard(page));
 ipcMain.on('win:minimize', () => dashWin && dashWin.minimize());
 ipcMain.on('win:maximize', () => { if (dashWin) dashWin.isMaximized() ? dashWin.unmaximize() : dashWin.maximize(); });
 ipcMain.on('win:close', () => dashWin && dashWin.close());
+ipcMain.on('win:fullscreen', () => {
+  if (!dashWin) return;
+  dashWin.setFullScreen(!dashWin.isFullScreen());
+  setTimeout(() => dashWin && dashWin.webContents.send('win:fullscreen', dashWin.isFullScreen()), 300);
+});
 ipcMain.on('music:cmd', (_e, cmd, arg) => media && media.send(cmd, arg));
 ipcMain.on('music:open', () => shell.openExternal(YT_URL));
 ipcMain.on('explorer:open', () => shell.openPath(os.homedir()));
@@ -539,6 +552,11 @@ function createTray() {
 app.whenReady().then(() => {
   loadSettings();
   log(`DashOS ${app.getVersion()} gestartet`, process.argv.slice(1).join(' '));
+  protocol.handle('dashos', (req) => {
+    const u = new URL(req.url);
+    if (u.hostname === 'model') return enet.fetch(pathToFileURL(modelPath()).toString());
+    return new Response('nicht gefunden', { status: 404 });
+  });
   // Ton vom PC mithören (Loopback) – nur für das Audio-Fenster
   session.defaultSession.setDisplayMediaRequestHandler((req, cb) => {
     if (!audioWin || req.frame !== audioWin.webContents.mainFrame) { cb({}); return; }

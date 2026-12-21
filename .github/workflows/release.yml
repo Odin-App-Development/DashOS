@@ -17,6 +17,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Sprachmodell (Vosk, deutsch) laden
+        shell: bash
+        run: |
+          mkdir -p models
+          curl -L --fail -o m.zip https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip
+          unzip -q m.zip
+          tar czf models/vosk-de.tar.gz vosk-model-small-de-0.15
+          ls -la models
       - run: npm install
       - run: npx electron-builder --win --publish always
         env:

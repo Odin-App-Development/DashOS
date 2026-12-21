@@ -194,7 +194,7 @@ function onUpdate(u) {
 api.on('update:state', onUpdate);
 
 /* ---------- Sprachbefehle ---------- */
-api.on('voice:heard', (v) => { toast({ title: v.text, sub: 'Hey Dock', ms: 2200 }); hop(); });
+api.on('voice:heard', (v) => { toast({ title: v.text, sub: v.sub || 'Hey Dock', ms: 2400 }); hop(); });
 
 /* ---------- Haustier ---------- */
 function hop() { pet.classList.remove('hop'); void pet.offsetWidth; pet.classList.add('hop'); }

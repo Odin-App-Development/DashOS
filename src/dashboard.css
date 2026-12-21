@@ -330,3 +330,35 @@ input[type=range]::-webkit-slider-thumb:active { transform: scale(1.2); }
 
 .ly-gap { width: 14px; }
 .ly-sync .ly-src { margin-left: 12px; min-width: 0; font-weight: 600; color: var(--text); }
+
+/* Musik: Layout-Knöpfe */
+.pl-view { position: absolute; top: 6px; right: 30px; display: flex; gap: 8px; z-index: 3; }
+.vbtn {
+  height: 34px; padding: 0 14px; border-radius: 17px; display: flex; align-items: center; gap: 7px;
+  font-size: 12.5px; font-weight: 600; background: rgba(255,255,255,.75);
+  box-shadow: inset 0 1px 0 #fff, 0 4px 12px -8px rgba(0,0,0,.35);
+  transition: transform .45s var(--spring), background .2s;
+}
+.vbtn svg { width: 15px; height: 15px; fill: currentColor; }
+.vbtn:hover { background: #fff; transform: translateY(-1px); }
+.vbtn.on { background: var(--text); color: #fff; }
+
+/* Musik: großes Layout – nutzt den ganzen Bildschirm */
+.app { transition: grid-template-columns .7s var(--soft); }
+.app.wide-music { grid-template-columns: 0 1fr; }
+.app.wide-music .side { opacity: 0; pointer-events: none; overflow: hidden; }
+.side { transition: opacity .4s; }
+.app.wide-music .page[data-page="music"] { padding: 10px 4vw 30px; }
+.player.wide { min-height: calc(100vh - 110px); align-items: center; gap: 0; }
+.player.wide .pl-left { width: min(36vw, 620px); }
+.player.wide .pl-cover-wrap { width: min(44vh, 30vw); height: min(44vh, 30vw); }
+.player.wide.ly-on .pl-cover-wrap { width: min(38vh, 24vw); height: min(38vh, 24vw); }
+.player.wide .pl-title { font-size: clamp(28px, 2.4vw, 52px); }
+.player.wide .pl-artist { font-size: clamp(16px, 1.3vw, 26px); }
+.player.wide .ctls.big .ctl { width: clamp(54px, 3.6vw, 72px); height: clamp(54px, 3.6vw, 72px); }
+.player.wide .ctls.big .ctl.play { width: clamp(74px, 5vw, 104px); height: clamp(74px, 5vw, 104px); }
+.player.wide.ly-on .pl-left { width: min(30vw, 520px); }
+.player.wide.ly-on .lyrics { width: min(56vw, 1300px); margin-left: 4vw; }
+.player.wide .ly-wrap { height: calc(100vh - 120px); }
+.player.wide #lyrics .lx-line { font-size: clamp(32px, 3.3vw, 76px); }
+.player.wide .ly-sync { margin-left: 4vw; }

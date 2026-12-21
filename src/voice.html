@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' dashos: blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob: 'self'; connect-src 'self' dashos: blob: data:">
+<title>DashOS Sprache</title>
+<script src="vendor/vosk.js"></script>
+</head>
+<body>
+<script>
+  // DashOS – eigene Spracherkennung (Vosk, offline, deutsch)
+  const api = window.dash;
+  let apps = [];
+
+  /* ---------- Kölner Phonetik: vergleicht, wie Wörter klingen ---------- */
+  function koeln(word) {
+    const w = (word || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 's').replace(/[^a-z]/g, '');
+    let code = '';
+    for (let i = 0; i < w.length; i++) {
+      const c = w[i], p = w[i - 1] || '', n = w[i + 1] || '';
+      let d = '';
+      if ('aeijouy'.includes(c)) d = '0';
+      else if (c === 'h') d = '-';
+      else if (c === 'b') d = '1';
+      else if (c === 'p') d = n === 'h' ? '3' : '1';
+      else if (c === 'd' || c === 't') d = 'csz'.includes(n) ? '8' : '2';
+      else if ('fvw'.includes(c)) d = '3';
+      else if ('gkq'.includes(c)) d = '4';
+      else if (c === 'c') {
+        if (i === 0) d = 'ahkloqrux'.includes(n) ? '4' : '8';
+        else d = 'sz'.includes(p) ? '8' : 'ahkoqux'.includes(n) ? '4' : '8';
+      } else if (c === 'x') d = 'ckq'.includes(p) ? '8' : '48';
+      else if (c === 'l') d = '5';
+      else if ('mn'.includes(c)) d = '6';
+      else if (c === 'r') d = '7';
+      else if ('sz'.includes(c)) d = '8';
+      code += d;
+    }
+    code = code.replace(/-/g, '');
+    let out = '';
+    for (const ch of code) if (ch !== out[out.length - 1]) out += ch;
+    return out[0] + out.slice(1).replace(/0/g, '');
+  }
+  function lev(a, b) {
+    const m = [];
+    for (let i = 0; i <= a.length; i++) { m[i] = [i]; }
+    for (let j = 1; j <= b.length; j++) m[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+      m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return m[a.length][b.length];
+  }
+  // Ähnlichkeit 0..1 aus Klang und Schreibweise
+  function similar(a, b) {
+    const ka = koeln(a), kb = koeln(b);
+    const ph = 1 - lev(ka, kb) / Math.max(ka.length, kb.length, 1);
+    const tx = 1 - lev(a, b) / Math.max(a.length, b.length, 1);
+    return Math.max(ph * 0.85 + tx * 0.15, tx);
+  }
+
+  /* ---------- Befehle verstehen ---------- */
+  const WAKE = ['dock', 'doc', 'doch', 'dog', 'dash', 'tock', 'dok'];
+  let awakeUntil = 0;
+
+  function hasWake(words) {
+    for (let i = 0; i < words.length; i++) {
+      if (WAKE.includes(words[i]) || (words[i].length >= 3 && similar(words[i], 'dock') > 0.75)) {
+        const before = words[i - 1] || '';
+        if (!before || /^(hey|hei|he|hallo|ey|eh|okay|ok)$/.test(before) || i <= 1) return i + 1;
+      }
+    }
+    return -1;
+  }
+
+  function findApp(phrase) {
+    phrase = phrase.trim();
+    if (!phrase) return null;
+    if (similar(phrase, 'explorer') > 0.7) return { target: 'explorer' };
+    if (similar(phrase, 'dashboard') > 0.7) return { target: 'dashboard' };
+    let best = null, score = 0;
+    for (const a of apps) {
+      const sc = Math.max(similar(phrase, a.key), similar(phrase.split(' ')[0], a.key.split(' ')[0]) * 0.95);
+      if (sc > score) { score = sc; best = a; }
+    }
+    return score >= 0.62 ? { path: best.path, name: best.name } : null;
+  }
+
+  function understand(text) {
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return;
+    let start = hasWake(words);
+    if (start < 0) {
+      if (Date.now() > awakeUntil) return;
+      start = 0; // schon wach: Befehl ohne „Hey Dock“
+    }
+    const rest = words.slice(start).join(' ');
+    if (!rest) { awakeUntil = Date.now() + 6000; api.send('voice:event', { wake: true }); return; }
+    awakeUntil = 0;
+    const has = (re) => re.test(rest);
+    if (has(/nächst|weiter.*(lied|song)|skip|überspring/)) return send({ cmd: 'next' }, rest);
+    if (has(/vorherig|letzte[sn]? (lied|song)|zurück/)) return send({ cmd: 'prev' }, rest);
+    if (has(/^(pause|stopp?|halt|anhalten)|mach.*(pause|stopp)/)) return send({ cmd: 'toggle' }, rest);
+    if (has(/^(play|abspielen|weiter|spiel)/)) return send({ cmd: 'toggle' }, rest);
+    if (has(/lauter/)) return send({ cmd: 'volup' }, rest);
+    if (has(/leiser/)) return send({ cmd: 'voldown' }, rest);
+    const m = rest.match(/^(öffne|öffnen|offen|starte|starten|start|mach|mache|zeig|zeige|öffne mal)\s+(mal\s+)?(das\s+|den\s+|die\s+)?(.+?)(\s+auf)?$/);
+    const target = m ? m[4] : rest;
+    const app = findApp(target);
+    if (app) return send({ cmd: 'open', ...app }, rest);
+    api.send('voice:event', { unknown: rest });
+  }
+  function send(ev, heard) { ev.heard = heard; api.send('voice:event', ev); }
+
+  /* ---------- Start ---------- */
+  async function start() {
+    try {
+      apps = (await api.invoke('voice:apps')) || [];
+      const model = await Vosk.createModel('dashos://model/vosk-de.tar.gz');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+      const ctx = new AudioContext();
+      const rec = new model.KaldiRecognizer(ctx.sampleRate);
+      rec.on('result', (msg) => { const t = msg.result && msg.result.text; if (t) understand(t); });
+      rec.on('partialresult', (msg) => {
+        const t = (msg.result && msg.result.partial) || '';
+        const w = t.toLowerCase().split(/\s+/).filter(Boolean);
+        if (w.length && hasWake(w) >= 0 && w.length <= 3 && Date.now() > awakeUntil - 5000) api.send('voice:event', { listening: true });
+      });
+      const node = ctx.createScriptProcessor(4096, 1, 1);
+      node.onaudioprocess = (e) => { try { rec.acceptWaveform(e.inputBuffer); } catch (x) { /* weiter */ } };
+      ctx.createMediaStreamSource(stream).connect(node);
+      node.connect(ctx.destination);
+      api.send('voice:event', { ready: true, apps: apps.length });
+    } catch (e) {
+      const m = String((e && e.message) || e);
+      api.send('voice:event', { error: /Permission|NotAllowed|NotFound|device/i.test(m) ? 'no-mic' : 'model', detail: m });
+    }
+  }
+  start();
+</script>
+</body>
+</html>

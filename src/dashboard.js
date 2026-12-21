@@ -61,6 +61,7 @@ function goTo(page) {
   $$('.page').forEach((p) => p.classList.toggle('active', p.dataset.page === page));
   moveIndicator(btn, true);
   if (page === 'music') requestAnimationFrame(syncLyrics);
+  $('app').classList.toggle('wide-music', page === 'music' && player.classList.contains('wide'));
 }
 $$('.nav-item').forEach((btn) => btn.addEventListener('click', () => goTo(btn.dataset.page)));
 requestAnimationFrame(() => moveIndicator(document.querySelector('.nav-item.active'), false));
@@ -157,10 +158,30 @@ document.querySelectorAll('[data-off]').forEach((b) => holdRepeat(b, () => {
   const o = Math.round(((+settings.lyricsOffset || 0) + +b.dataset.off) * 10) / 10;
   settings.lyricsOffset = Math.max(-10, Math.min(10, o));
   showOffset(settings.lyricsOffset);
+  if (player.classList.contains('wide') !== (settings.musicLayout === 'wide')) applyLayout(settings.musicLayout === 'wide');
   saveLater({ lyricsOffset: settings.lyricsOffset });
 }));
 
 api.on('lyrics', renderLyrics);
+
+/* Layout der Musik-Seite: kompakt oder groß */
+function applyLayout(wide) {
+  player.classList.toggle('wide', wide);
+  $('layoutBtn').classList.toggle('on', wide);
+  $('layoutTxt').textContent = wide ? 'Kompakt' : 'Groß';
+  const onMusic = document.querySelector('.page.active') && document.querySelector('.page.active').dataset.page === 'music';
+  $('app').classList.toggle('wide-music', wide && onMusic);
+  setTimeout(() => lx.relayout(), 750);
+}
+$('layoutBtn').addEventListener('click', () => {
+  const wide = !player.classList.contains('wide');
+  settings.musicLayout = wide ? 'wide' : 'compact';
+  applyLayout(wide);
+  api.invoke('settings:set', { musicLayout: settings.musicLayout });
+});
+$('fsBtn').addEventListener('click', () => api.send('win:fullscreen'));
+api.on('win:fullscreen', (on) => $('fsBtn').classList.toggle('on', !!on));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('fsBtn').classList.contains('on')) api.send('win:fullscreen'); });
 api.on('audio:level', (lv) => { if (player.classList.contains('ly-on')) lx.setEnergy(lv); });
 api.on('music:state', (m) => lx.setTime(m && m.time, m && m.playing));
 
@@ -245,6 +266,7 @@ function applySettings(s) {
   $('taskWidthNum').textContent = settings.taskbarWidth || 250;
   setLyricsOn(!!settings.lyrics);
   showOffset(settings.lyricsOffset);
+  if (player.classList.contains('wide') !== (settings.musicLayout === 'wide')) applyLayout(settings.musicLayout === 'wide');
   $('floatBtn').classList.toggle('on', !!settings.lyricsWidget);
   tick();
 }
@@ -263,9 +285,9 @@ $('voiceSw').addEventListener('click', () => api.invoke('settings:set', { voice:
 
 api.on('voice:status', (v) => {
   const el = $('voiceStatus');
-  if (v.error === 'no-recognizer' || v.error === 'no-speech') el.textContent = 'Windows-Spracherkennung fehlt (Einstellungen › Sprache › Spracherkennung)';
-  else if (v.error === 'no-mic') el.textContent = 'Kein Mikrofon gefunden';
-  else if (v.ready) el.textContent = `Hört zu · ${v.apps} Programme erkannt · „Hey Dock, öffne …“`;
+  if (v.error === 'no-mic') el.textContent = 'Kein Mikrofon gefunden oder nicht erlaubt';
+  else if (v.error) el.textContent = 'Spracherkennung konnte nicht starten – siehe Protokoll';
+  else if (v.ready) el.textContent = `Hört zu (offline) · ${v.apps} Programme · „Hey Dock, öffne …“`;
   else if (v.off) el.textContent = '„Hey Dock, öffne Discord“ · „Hey Dock, nächstes Lied“';
 });
 
