@@ -8,6 +8,6 @@ Dein eigenes Dashboard für Windows – mit flüssigem Mini-Dock am linken Bilds
 
 ## Neue Version veröffentlichen
 
-1. In `package.json` die Version erhöhen (z. B. `0.1.1`)
-2. Einen Tag `v0.1.1` pushen
-3. GitHub baut automatisch den Installer, alle DashOS-Nutzer bekommen das Update
+1. In `package.json` die Version erhöhen (z. B. `0.1.1`) und pushen
+2. GitHub baut automatisch den Installer und erstellt ein Release
+3. Alle DashOS-Nutzer bekommen das Update automatisch
