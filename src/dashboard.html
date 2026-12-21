@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'">
+<title>DashOS</title>
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <filter id="goo" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"/>
+        <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="goo"/>
+        <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- flüssiger Hintergrund -->
+  <div class="bg">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+    <div class="blob b4"></div>
+    <div class="blob cursor" id="cursorBlob"></div>
+  </div>
+  <div class="grain"></div>
+
+  <div class="app" id="app">
+    <!-- Titelleiste -->
+    <div class="titlebar">
+      <div class="drag"></div>
+      <button class="update-pill" id="updatePill" hidden>
+        <span class="dot"></span><span id="updateText">Update bereit</span>
+      </button>
+      <div class="winbtns">
+        <button data-win="minimize" title="Minimieren"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+        <button data-win="maximize" title="Maximieren"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1.5"/></svg></button>
+        <button data-win="close" class="close" title="Schließen"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+      </div>
+    </div>
+
+    <!-- Seitenleiste -->
+    <nav class="side">
+      <div class="logo">
+        <div class="logo-orb"></div>
+        <span>DashOS</span>
+      </div>
+
+      <div class="nav" id="nav">
+        <div class="nav-goo"><div class="indicator" id="indicator"></div></div>
+        <button class="nav-item active" data-page="home">
+          <svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>
+          <span>Start</span>
+        </button>
+        <button class="nav-item" data-page="music">
+          <svg viewBox="0 0 24 24"><path d="M9 18.5a3 3 0 1 1-2-2.83V6l12-2.5v11a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>
+          <span>Musik</span>
+        </button>
+        <button class="nav-item" data-page="settings">
+          <svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.6 4.9-1.7 1 .2 2-1.8 1.8-2-.2-1 1.7h-2.6l-1-1.7-2 .2-1.8-1.8.2-2-1.7-1v-2.6l1.7-1-.2-2 1.8-1.8 2 .2 1-1.7h2.6l1 1.7 2-.2 1.8 1.8-.2 2 1.7 1z"/></svg>
+          <span>Einstellungen</span>
+        </button>
+      </div>
+
+      <div class="side-foot" id="version">v0.1.0</div>
+    </nav>
+
+    <!-- Seiten -->
+    <main class="pages">
+
+      <!-- START -->
+      <section class="page active" data-page="home">
+        <div class="hero">
+          <div class="greet" id="greet">Hallo</div>
+          <div class="bigclock" id="bigclock">00:00</div>
+          <div class="date" id="date"></div>
+        </div>
+
+        <div class="grid">
+          <div class="card music-card">
+            <div class="mc-bg" id="mcBg"></div>
+            <div class="mc-inner">
+              <div class="mc-cover" id="mcCover"></div>
+              <div class="mc-info">
+                <div class="eyebrow" id="mcLabel">Musik</div>
+                <div class="mc-title" id="mcTitle">Nichts läuft</div>
+                <div class="mc-artist" id="mcArtist">Öffne YouTube Music, um loszulegen</div>
+                <div class="bar" data-seek><div class="fill"></div></div>
+                <div class="mc-row">
+                  <div class="times"><span class="tNow">0:00</span> / <span class="tDur">0:00</span></div>
+                  <div class="ctls">
+                    <button class="ctl" data-cmd="prev"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+                    <button class="ctl play" data-cmd="toggle">
+                      <svg viewBox="0 0 24 24" class="i-play"><path d="M8 5.5v13l11-6.5z"/></svg>
+                      <svg viewBox="0 0 24 24" class="i-pause" hidden><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+                    </button>
+                    <button class="ctl" data-cmd="next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card empty-card">
+            <div class="liquid-drop"></div>
+            <div class="empty-title">Hier ist noch Platz</div>
+            <div class="empty-sub">DashOS wächst mit jedem Update.<br>Neue Sachen kommen automatisch dazu.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MUSIK -->
+      <section class="page" data-page="music">
+        <div class="player">
+          <div class="pl-bg" id="plBg"></div>
+          <div class="pl-cover-wrap">
+            <div class="pl-glow" id="plGlow"></div>
+            <div class="pl-cover" id="plCover"></div>
+          </div>
+          <div class="pl-title" id="plTitle">Nichts läuft</div>
+          <div class="pl-artist" id="plArtist">YouTube Music ist noch nicht gestartet</div>
+          <div class="pl-progress">
+            <div class="bar big" data-seek><div class="fill"></div></div>
+            <div class="times split"><span class="tNow">0:00</span><span class="tDur">0:00</span></div>
+          </div>
+          <div class="ctls big">
+            <button class="ctl" data-cmd="prev"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+            <button class="ctl play" data-cmd="toggle">
+              <svg viewBox="0 0 24 24" class="i-play"><path d="M8 5.5v13l11-6.5z"/></svg>
+              <svg viewBox="0 0 24 24" class="i-pause" hidden><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+            </button>
+            <button class="ctl" data-cmd="next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+          </div>
+          <button class="btn glow" id="openYt">
+            <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm-2 13V8l6 4z"/></svg>
+            YouTube Music öffnen
+          </button>
+        </div>
+      </section>
+
+      <!-- EINSTELLUNGEN -->
+      <section class="page" data-page="settings">
+        <h1 class="page-title">Einstellungen</h1>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Mit Windows starten</div>
+            <div class="s-sub">DashOS startet leise im Hintergrund, das Dock ist sofort da.</div>
+          </div>
+          <button class="switch" id="autostart"><span class="knob"></span></button>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Updates</div>
+            <div class="s-sub" id="updateStatus">Wird geprüft …</div>
+          </div>
+          <button class="btn" id="checkUpdate">Jetzt suchen</button>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Version</div>
+            <div class="s-sub" id="versionFull">DashOS 0.1.0</div>
+          </div>
+        </div>
+
+        <div class="setting danger">
+          <div>
+            <div class="s-title">DashOS beenden</div>
+            <div class="s-sub">Schließt auch das Dock am Bildschirmrand.</div>
+          </div>
+          <button class="btn red" id="quit">Beenden</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+<script src="dashboard.js"></script>
+</body>
+</html>
