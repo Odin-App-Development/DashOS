@@ -1,5 +1,5 @@
 // DashOS – Hauptprozess
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -29,6 +29,7 @@ let dashWin = null;
 let splashWin = null;
 let taskWin = null;
 let lyricsWin = null;
+let audioWin = null;
 let fullscreen = false;
 let media = null;
 let voice = null;
@@ -51,6 +52,7 @@ const DEFAULTS = {
   taskbarWidth: 250,
   lyricsWidget: false,
   lyricsOffset: 0,
+  reactive: true,
   lyricsTempo: 1,
   lyricsMode: 's',
   lyricsPos: null,
@@ -257,6 +259,29 @@ function setLyricsWidget(on) {
   if (on) createLyricsWin();
   else if (lyricsWin) { lyricsWin.destroy(); lyricsWin = null; }
 }
+
+/* ---------------- Musik mithören (für lebendige Lyrics) ---------------- */
+
+function createAudio() {
+  if (audioWin || process.platform !== 'win32') return;
+  audioWin = new BrowserWindow({
+    show: false, width: 200, height: 100, skipTaskbar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false }
+  });
+  audioWin.loadFile(path.join(__dirname, 'src', 'audio.html'));
+  guard(audioWin, 'Audio');
+  audioWin.on('closed', () => { audioWin = null; });
+}
+function setReactive(on) {
+  if (on) createAudio();
+  else if (audioWin) { audioWin.destroy(); audioWin = null; }
+}
+ipcMain.on('audio:level', (_e, lv) => {
+  for (const w of [dashWin, lyricsWin]) {
+    if (w && !w.isDestroyed() && w.isVisible()) w.webContents.send('audio:level', lv);
+  }
+});
+ipcMain.on('audio:error', (_e, m) => log('Audio-Mithören:', m));
 
 /* ---------------- Netzwerk ---------------- */
 
@@ -489,6 +514,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
   if (cityChanged) refreshWeather();
   if (patch && 'taskbar' in patch) { if (settings.taskbar) createTaskbar(); else destroyTaskbar(); }
   if (patch && 'taskbarWidth' in patch) placeTaskbar();
+  if (patch && 'reactive' in patch) setReactive(!!settings.reactive);
   if (patch && 'lyricsWidget' in patch) setLyricsWidget(!!settings.lyricsWidget);
   if (patch && 'lyricsMode' in patch && lyricsWin) { lyricsWin.webContents.send('lyricsWin:setMode', settings.lyricsMode); const b = lyricsWin.getBounds(); lyricsWin.setBounds(lyricsBounds(settings.lyricsMode, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), true); }
   return settings;
@@ -513,6 +539,11 @@ function createTray() {
 app.whenReady().then(() => {
   loadSettings();
   log(`DashOS ${app.getVersion()} gestartet`, process.argv.slice(1).join(' '));
+  // Ton vom PC mithören (Loopback) – nur für das Audio-Fenster
+  session.defaultSession.setDisplayMediaRequestHandler((req, cb) => {
+    if (!audioWin || req.frame !== audioWin.webContents.mainFrame) { cb({}); return; }
+    desktopCapturer.getSources({ types: ['screen'] }).then((src) => cb({ video: src[0], audio: 'loopback' })).catch(() => cb({}));
+  });
   screen.on('display-metrics-changed', placeTaskbar);
   screen.on('display-added', placeTaskbar);
   screen.on('display-removed', placeTaskbar);
@@ -533,6 +564,7 @@ app.whenReady().then(() => {
 
   media = startMedia(app.getPath('userData'), onMusic);
   setVoice(!!settings.voice);
+  setReactive(!!settings.reactive);
   refreshWeather();
   setInterval(refreshWeather, 20 * 60 * 1000);
 

@@ -161,6 +161,7 @@ document.querySelectorAll('[data-off]').forEach((b) => holdRepeat(b, () => {
 }));
 
 api.on('lyrics', renderLyrics);
+api.on('audio:level', (lv) => { if (player.classList.contains('ly-on')) lx.setEnergy(lv); });
 api.on('music:state', (m) => lx.setTime(m && m.time, m && m.playing));
 
 /* ---------- Wetter ---------- */
@@ -238,6 +239,7 @@ function applySettings(s) {
   if (document.activeElement !== $('setCity')) $('setCity').value = settings.city || '';
   $('voiceSw').classList.toggle('on', !!settings.voice);
   $('petSw').classList.toggle('on', settings.pet !== false);
+  $('reactSw').classList.toggle('on', settings.reactive !== false);
   $('taskSw').classList.toggle('on', settings.taskbar !== false);
   if (document.activeElement !== $('taskWidth')) $('taskWidth').value = settings.taskbarWidth || 250;
   $('taskWidthNum').textContent = settings.taskbarWidth || 250;
@@ -249,6 +251,7 @@ function applySettings(s) {
 api.on('settings', applySettings);
 $('setName').addEventListener('change', (e) => api.invoke('settings:set', { name: e.target.value.trim() }).then(applySettings));
 $('setCity').addEventListener('change', (e) => api.invoke('settings:set', { city: e.target.value.trim() }).then(applySettings));
+$('reactSw').addEventListener('click', () => api.invoke('settings:set', { reactive: settings.reactive === false }).then(applySettings));
 $('petSw').addEventListener('click', () => api.invoke('settings:set', { pet: settings.pet === false }).then(applySettings));
 $('taskSw').addEventListener('click', () => api.invoke('settings:set', { taskbar: settings.taskbar === false }).then(applySettings));
 $('taskWidth').addEventListener('input', (e) => {

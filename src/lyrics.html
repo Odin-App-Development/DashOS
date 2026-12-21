@@ -31,7 +31,7 @@
   body.m .art, body.l .art, body.xl .art { display: none; }
 
   .lines { position: relative; flex: 1; height: 100%; overflow: hidden;
-    --lx-on: #f5f5f7; --lx-off: rgba(245,245,247,.26); --lx-past: rgba(245,245,247,.16); --lx-glow: rgba(255,255,255,.35);
+    --lx-aura: rgba(255,255,255,.16); --lx-center: 50%; --lx-on: #f5f5f7; --lx-off: rgba(245,245,247,.26); --lx-past: rgba(245,245,247,.16); --lx-glow: rgba(255,255,255,.35);
     -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
             mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
   body.s .lines, body.xl .lines { -webkit-mask-image: none; mask-image: none; }
@@ -105,6 +105,7 @@
     if (!lyrics.lines.length && (m.title || '') !== lastTitle) { lastTitle = m.title || ''; render(); }
   });
   api.on('lyrics', (l) => { lyrics = l || { lines: [] }; render(); });
+  api.on('audio:level', (lv) => lx.setEnergy(lv));
   api.on('lyricsWin:setMode', (m) => setMode(m, false));
   let off = 0;
   api.on('settings', (st) => { if (st) { off = +st.lyricsOffset || 0; lx.setOffset(off); lx.setTempo(st.lyricsTempo || 1); } });

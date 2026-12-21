@@ -232,7 +232,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .ly-sync button:active { transform: scale(.85); }
 .ly-sync span { font-size: 12px; color: var(--muted); min-width: 74px; text-align: center; font-variant-numeric: tabular-nums; }
 .player.ly-on .pl-cover-wrap { width: 220px; height: 220px; }
-#lyrics { --lx-on: #111214; --lx-off: rgba(17,18,20,.2); --lx-past: rgba(17,18,20,.14); --lx-glow: rgba(17,18,20,.12); padding: 0 10px; }
+#lyrics { --lx-aura: rgba(17,18,20,.08); --lx-center: 38%; --lx-on: #111214; --lx-off: rgba(17,18,20,.2); --lx-past: rgba(17,18,20,.14); --lx-glow: rgba(17,18,20,.12); padding: 0 10px; }
 #lyrics .lx-line { font-size: 32px; }
 #lyrics .lx-empty { font-size: 18px; padding-top: 160px; text-align: center; }
 

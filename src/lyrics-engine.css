@@ -42,3 +42,19 @@
 @keyframes lxOut { 40% { transform: scale(1.35); } 100% { transform: scale(0); opacity: 0; } }
 
 .lx-empty { color: var(--lx-off); font-weight: 600; }
+
+/* ---------- Energie aus der Musik ---------- */
+.lx-root { position: relative; --e: 0; --b: 0; }
+.lx-root::before {
+  content: ""; position: absolute; left: -10%; right: -10%; top: calc(var(--lx-center, 40%) - 90px); height: 180px;
+  background: radial-gradient(50% 50% at 35% 50%, var(--lx-aura, rgba(255,255,255,.18)), transparent 70%);
+  opacity: calc(var(--e) * .9); transform: scale(calc(.9 + var(--b) * .35));
+  transition: opacity .12s linear, transform .12s linear; pointer-events: none;
+}
+.lx-line.lx-on { transform-origin: var(--lx-origin, left) center; transform: scale(calc(1 + var(--e) * .02)); transition: color .45s ease, opacity .45s ease, transform .1s linear; }
+.lx-line.lx-on.kick { animation: lxKick .26s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes lxKick { 35% { scale: 1.035; } 100% { scale: 1; } }
+.lx-line.lx-on .lx-w.on { text-shadow: 0 0 calc(.1em + var(--e) * .55em) var(--lx-glow, transparent); }
+.lx-line.lx-on .lx-w.on:not(.done) { transform: translateY(calc(-.04em - var(--e) * .05em)) scale(calc(1 + var(--e) * .05)); }
+.lx-line:not(.lx-on) { opacity: calc(1 - var(--d, 0) * .14 - (1 - var(--e)) * .08); }
+.lx-dots .dot { transform: scale(calc(.8 + var(--b) * .5)); }

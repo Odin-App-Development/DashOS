@@ -45,6 +45,7 @@
     const center = opts.center ?? 0.4;
     const track = document.createElement('div');
     track.className = 'lx-track';
+    root.classList.add('lx-root');
     root.innerHTML = '';
     root.appendChild(track);
 
@@ -151,6 +152,7 @@
               const p = clamp((t - w.s) / Math.max(0.08, w.e - w.s), 0, 1);
               w.el.style.setProperty('--p', p.toFixed(3));
               w.el.classList.toggle('on', p > 0);
+              w.el.classList.toggle('done', p >= 1);
               if (w.held) {
                 // erst normal singen, dann beim Halten auseinanderziehen
                 const h = clamp((t - w.s - 0.3) / Math.max(0.2, w.e - w.s - 0.3), 0, 1);
@@ -172,6 +174,17 @@
       set, setTime, layout,
       relayout() { reserve(); layout(); },
       setOffset(o) { offset = +o || 0; },
+      // Musik-Energie: e = Lautstärke, b = Bass, k = Kick
+      setEnergy(lv) {
+        if (!lv) return;
+        root.style.setProperty('--e', lv.e);
+        root.style.setProperty('--b', lv.b);
+        if (lv.k) {
+          const el = els[active];
+          if (el) { el.classList.remove('kick'); void el.offsetWidth; el.classList.add('kick'); }
+          root.classList.remove('beat'); void root.offsetWidth; root.classList.add('beat');
+        }
+      },
       setTempo() { /* nicht mehr nötig: es wird nichts mehr geschätzt */ }
     };
   }

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'">
+<title>DashOS Audio</title>
+</head>
+<body>
+<script>
+  // DashOS hört mit, was aus den Lautsprechern kommt – nur Lautstärke und Bass, alles bleibt auf dem PC.
+  const api = window.dash;
+  let ctx, analyser, freq, time;
+  let level = 0, bass = 0, bassAvg = 0, peak = 0.05, lastKick = 0;
+
+  async function start() {
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      stream.getVideoTracks().forEach((t) => t.stop());
+      if (!stream.getAudioTracks().length) { api.send('audio:error', 'no-audio'); return; }
+      ctx = new AudioContext();
+      const src = ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.55;
+      src.connect(analyser);
+      freq = new Uint8Array(analyser.frequencyBinCount);
+      time = new Uint8Array(analyser.fftSize);
+      setInterval(tick, 25);
+    } catch (e) {
+      api.send('audio:error', String(e && e.message || e));
+    }
+  }
+
+  function tick() {
+    analyser.getByteFrequencyData(freq);
+    analyser.getByteTimeDomainData(time);
+    // Lautstärke (RMS)
+    let sum = 0;
+    for (let i = 0; i < time.length; i++) { const v = (time[i] - 128) / 128; sum += v * v; }
+    const rms = Math.sqrt(sum / time.length);
+    // automatische Anpassung an die Lautstärke des Songs
+    peak = Math.max(rms, peak * 0.9985, 0.02);
+    const e = Math.min(1, rms / peak);
+    // Bass (bis ca. 150 Hz)
+    const hz = ctx.sampleRate / analyser.fftSize;
+    const top = Math.max(2, Math.round(150 / hz));
+    let b = 0;
+    for (let i = 1; i <= top; i++) b += freq[i];
+    b = b / (top * 255);
+    // weich hoch, langsam runter
+    level += (e - level) * (e > level ? 0.5 : 0.12);
+    bass += (b - bass) * (b > bass ? 0.6 : 0.18);
+    bassAvg += (b - bassAvg) * 0.04;
+    const now = performance.now();
+    let kick = false;
+    if (b > bassAvg * 1.28 && b > 0.18 && now - lastKick > 180) { kick = true; lastKick = now; }
+    const quiet = rms < 0.004;
+    api.send('audio:level', { e: quiet ? 0 : +level.toFixed(3), b: quiet ? 0 : +bass.toFixed(3), k: kick && !quiet });
+  }
+
+  start();
+</script>
+</body>
+</html>
