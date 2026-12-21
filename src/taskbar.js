@@ -135,11 +135,45 @@ function drawCal() {
 $('calPrev').addEventListener('click', () => { calOffset--; drawCal(); });
 $('calNext').addEventListener('click', () => { calOffset++; drawCal(); });
 
+/* ---------- Mini-Widgets ---------- */
+const fmtRate = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB/s' : Math.round((b || 0) / 1024) + ' KB/s';
+const WI = {
+  sun: '<circle cx="32" cy="32" r="10"/><path d="M32 10v6M32 48v6M10 32h6M48 32h6"/>',
+  moon: '<path d="M40 14a18 18 0 1 0 10 30 15 15 0 0 1-10-30z"/>',
+  cloud: '<path d="M20 46h26a9 9 0 0 0 0-18 13 13 0 0 0-25-2 10 10 0 0 0-1 20z"/>',
+  cloudsun: '<path d="M20 46h26a9 9 0 0 0 0-18 13 13 0 0 0-25-2 10 10 0 0 0-1 20z"/>',
+  rain: '<path d="M20 38h26a9 9 0 0 0 0-18 13 13 0 0 0-25-2 10 10 0 0 0-1 20z"/><path d="M24 46l-2 6M34 46l-2 6M44 46l-2 6"/>',
+  snow: '<path d="M20 38h26a9 9 0 0 0 0-18 13 13 0 0 0-25-2 10 10 0 0 0-1 20z"/><path d="M24 48h.1M34 50h.1M44 48h.1"/>',
+  storm: '<path d="M20 38h26a9 9 0 0 0 0-18 13 13 0 0 0-25-2 10 10 0 0 0-1 20z"/><path d="M34 40l-5 8h7l-4 8"/>',
+  fog: '<path d="M14 26h36M10 34h44M16 42h32"/>'
+};
+function showWidgets(wg) {
+  wg = wg || {};
+  document.querySelectorAll('.wg').forEach((el) => el.classList.toggle('show', !!wg[el.dataset.w]));
+}
+api.on('settings', (st) => st && showWidgets(st.tbWidgets));
+api.on('sys', (x) => {
+  if (!x) return;
+  $('wgCpu').textContent = (x.cpu || 0) + '%';
+  $('wgCpuBar').style.width = (x.cpu || 0) + '%';
+  $('wgRam').textContent = (x.ram || 0) + '%';
+  $('wgRamBar').style.width = (x.ram || 0) + '%';
+  $('wgNet').textContent = fmtRate(x.down);
+});
+const showW = (w) => {
+  if (!w) return;
+  $('wgW').textContent = w.temp + '°';
+  $('wgWIc').innerHTML = `<svg class="wi" viewBox="0 0 64 64">${WI[w.icon] || WI.cloud}</svg>`;
+};
+api.on('weather', showW);
+
 api.on('taskbar:size', (h) => document.documentElement.style.setProperty('--barH', h + 'px'));
 api.invoke('app:info').then((i) => {
   if (!i) return;
   if (i.music && typeof i.music.volume === 'number' && i.music.volume >= 0) { volume = i.music.volume; showVol(volume); }
   if (i.net) netHandler(i.net);
+  if (i.settings) showWidgets(i.settings.tbWidgets);
+  if (i.weather) showW(i.weather);
 });
 
 /* ---------- Vorschau außerhalb der App ---------- */
@@ -149,6 +183,9 @@ function mockApi() {
   setTimeout(() => {
     emit('music:state', { volume: 0.64 });
     emit('net', { online: true, type: 'wifi', ssid: 'Zuhause-WLAN', signal: 82 });
+    emit('settings', { tbWidgets: { cpu: true, ram: true, net: true, weather: true } });
+    emit('sys', { cpu: 23, ram: 61, down: 1830000 });
+    emit('weather', { temp: 4, icon: 'cloudsun' });
     const q = location.search;
     if (q.includes('sound')) openPop('sound');
     if (q.includes('clock')) openPop('clock');

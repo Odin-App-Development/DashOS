@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>DashOS Hintergrund</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0c0c0e; }
+  canvas { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+  // DashOS – flüssiger Live-Hintergrund (WebGL, sparsam: halbe Auflösung, 30 Bilder/s)
+  const api = window.dash || { on() {}, invoke: async () => ({}) };
+  const q = new URLSearchParams(location.search);
+  let style = q.get('style') || 'dark';
+  let paused = false;
+  const STYLES = {
+    // a = Grundfarbe, b = Glanzfarbe, base = wie viel Fläche aufhellt, hi = Glanzstärke, pw = Schärfe der Falten
+    dark:  { a: [0.025, 0.025, 0.03], b: [0.62, 0.63, 0.68], base: 0.10, hi: 0.75, pw: 7.0,  speed: 0.03 },
+    light: { a: [0.80, 0.80, 0.83],   b: [1.00, 1.00, 1.00], base: 0.45, hi: 0.60, pw: 3.0,  speed: 0.03 },
+    fog:   { a: [0.10, 0.10, 0.12],   b: [0.55, 0.56, 0.60], base: 0.35, hi: 0.35, pw: 2.0,  speed: 0.022 },
+    ink:   { a: [0.00, 0.00, 0.00],   b: [0.95, 0.95, 0.97], base: 0.05, hi: 1.00, pw: 14.0, speed: 0.04 }
+  };
+
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
+
+  const vs = `attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+  const fs = `
+    precision mediump float;
+    uniform vec2 r; uniform float t; uniform vec3 ca; uniform vec3 cb; uniform float base; uniform float hi; uniform float pw;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+    float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+      return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+    float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<5;i++){ v+=a*n(p); p=p*2.02+vec2(1.7,9.2); a*=.5; } return v; }
+    void main(){
+      vec2 uv = gl_FragCoord.xy / r.y * .75;
+      vec2 q = vec2(fbm(uv + t*.5), fbm(uv + vec2(5.2,1.3) - t*.4));
+      vec2 w = vec2(fbm(uv + 1.8*q + vec2(1.7,9.2) + t*.3), fbm(uv + 1.8*q + vec2(8.3,2.8) - t*.25));
+      float f = fbm(uv + 2.2*w);
+      // Seidenfalten: weiche Bänder entlang des verwirbelten Feldes
+      float band = .5 + .5 * sin(f * 9.0 + w.x * 4.0 + t * 2.0);
+      float sheen = pow(band, pw);
+      float body = smoothstep(.2, .9, f);
+      vec3 col = mix(ca, cb, clamp(body * base + sheen * hi, 0., 1.));
+      vec2 c = gl_FragCoord.xy / r - .5;
+      col *= 1. - dot(c, c) * .3;
+      gl_FragColor = vec4(col, 1.);
+    }`;
+  function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = (n) => gl.getUniformLocation(prog, n);
+
+  function resize() {
+    const scale = 0.5; // halbe Auflösung reicht, weil alles weich ist
+    canvas.width = Math.max(2, Math.round(innerWidth * devicePixelRatio * scale));
+    canvas.height = Math.max(2, Math.round(innerHeight * devicePixelRatio * scale));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  const seed = Math.random() * 100;
+  let last = 0, t0 = performance.now();
+  function draw(now) {
+    requestAnimationFrame(draw);
+    if (paused || now - last < 33) return;
+    last = now;
+    const st = STYLES[style] || STYLES.dark;
+    gl.uniform2f(U('r'), canvas.width, canvas.height);
+    gl.uniform1f(U('t'), seed + (now - t0) / 1000 * st.speed);
+    gl.uniform3fv(U('ca'), st.a);
+    gl.uniform3fv(U('cb'), st.b);
+    gl.uniform1f(U('base'), st.base);
+    gl.uniform1f(U('hi'), st.hi);
+    gl.uniform1f(U('pw'), st.pw);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  requestAnimationFrame(draw);
+
+  api.on('wall:style', (s) => { style = s; });
+  api.on('wall:pause', (p) => { paused = !!p; });
+</script>
+</body>
+</html>

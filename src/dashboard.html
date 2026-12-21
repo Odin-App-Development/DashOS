@@ -59,6 +59,14 @@
           <svg viewBox="0 0 24 24"><path d="M9 18.5a3 3 0 1 1-2-2.83V6l12-2.5v11a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>
           <span>Musik</span>
         </button>
+        <button class="nav-item" data-page="pc">
+          <svg viewBox="0 0 24 24"><path d="M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-6v2h3v2H7v-2h3v-2H4a1 1 0 0 1-1-1zm2 1v9h14V6z"/></svg>
+          <span>PC</span>
+        </button>
+        <button class="nav-item" data-page="clips">
+          <svg viewBox="0 0 24 24"><path d="M9 3h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2V4a1 1 0 0 1 1-1zm1 2v2h4V5zM8 11v2h8v-2zm0 4v2h6v-2z"/></svg>
+          <span>Zwischenablage</span>
+        </button>
         <button class="nav-item" data-page="settings">
           <svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.6 4.9-1.7 1 .2 2-1.8 1.8-2-.2-1 1.7h-2.6l-1-1.7-2 .2-1.8-1.8.2-2-1.7-1v-2.6l1.7-1-.2-2 1.8-1.8 2 .2 1-1.7h2.6l1 1.7 2-.2 1.8 1.8-.2 2 1.7 1z"/></svg>
           <span>Einstellungen</span>
@@ -195,6 +203,47 @@
         </div>
       </section>
 
+      <!-- PC-STATUS -->
+      <section class="page" data-page="pc">
+        <h1 class="page-title">PC-Status</h1>
+        <div class="pc-grid">
+          <div class="card pc-card">
+            <div class="eyebrow">Prozessor</div>
+            <div class="pc-big"><span id="pcCpu">0</span><sup>%</sup></div>
+            <canvas class="spark" id="sparkCpu" width="600" height="120"></canvas>
+            <div class="pc-sub" id="pcCpuName">–</div>
+          </div>
+          <div class="card pc-card">
+            <div class="eyebrow">Arbeitsspeicher</div>
+            <div class="pc-big"><span id="pcRam">0</span><sup>%</sup></div>
+            <canvas class="spark" id="sparkRam" width="600" height="120"></canvas>
+            <div class="pc-sub" id="pcRamTxt">–</div>
+          </div>
+          <div class="card pc-card">
+            <div class="eyebrow">Internet</div>
+            <div class="pc-net"><div><span class="pc-l">↓ Download</span><b id="pcDown">0 KB/s</b></div><div><span class="pc-l">↑ Upload</span><b id="pcUp">0 KB/s</b></div></div>
+            <canvas class="spark" id="sparkNet" width="600" height="120"></canvas>
+            <div class="pc-sub" id="pcNetName">–</div>
+          </div>
+          <div class="card pc-card">
+            <div class="eyebrow">Festplatte C:</div>
+            <div class="pc-big"><span id="pcDisk">0</span><sup>%</sup></div>
+            <div class="pc-meter"><i id="pcDiskBar"></i></div>
+            <div class="pc-sub" id="pcDiskTxt">–</div>
+            <div class="pc-sub" id="pcUptime">–</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ZWISCHENABLAGE -->
+      <section class="page" data-page="clips">
+        <div class="clips-head">
+          <h1 class="page-title">Zwischenablage</h1>
+          <button class="btn" id="clipsClear">Verlauf leeren</button>
+        </div>
+        <div class="clips" id="clips"></div>
+      </section>
+
       <!-- EINSTELLUNGEN -->
       <section class="page" data-page="settings">
         <h1 class="page-title">Einstellungen</h1>
@@ -222,6 +271,64 @@
           </div>
           <button class="switch" id="voiceSw"><span class="knob"></span></button>
         </div>
+
+        <div class="s-group">Desktop</div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Live-Hintergrund</div>
+            <div class="s-sub">Fließt ganz langsam hinter deinen Desktop-Symbolen. Pausiert bei Spielen und Videos.</div>
+          </div>
+          <div class="seg" id="segWall">
+            <button data-v="off">Aus</button><button data-v="dark">Schwarz</button><button data-v="ink">Tinte</button><button data-v="fog">Nebel</button><button data-v="light">Weiß</button>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Dock auf Bildschirm</div>
+            <div class="s-sub">Auf welchem Bildschirm das Dock am rechten Rand sitzt.</div>
+          </div>
+          <select class="field" id="dockDisp"></select>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Taskleiste</div>
+            <div class="s-sub">Stil der Windows-Taskleiste – geht auch unter Windows 10.</div>
+          </div>
+          <div class="seg" id="segTb">
+            <button data-v="0">Normal</button><button data-v="1">Klar</button><button data-v="2">Unscharf</button><button data-v="3">Acryl</button><button data-v="4">Schwarz</button>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Widgets in der Taskleiste</div>
+            <div class="s-sub">Erscheinen links neben WLAN, Lautstärke und Uhr.</div>
+          </div>
+          <div class="chips" id="tbChips">
+            <button data-w="weather">Wetter</button><button data-w="cpu">CPU</button><button data-w="ram">RAM</button><button data-w="net">Internet</button>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Runde Ecken am Dashboard</div>
+            <div class="s-sub">Das Dashboard-Fenster bekommt weiche, runde Ecken.</div>
+          </div>
+          <button class="switch" id="roundSw"><span class="knob"></span></button>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Zwischenablage-Verlauf</div>
+            <div class="s-sub">Merkt sich die letzten 30 kopierten Sachen – nur im Speicher, wird beim Beenden gelöscht.</div>
+          </div>
+          <button class="switch" id="clipSw"><span class="knob"></span></button>
+        </div>
+
+        <div class="s-group">Musik & Mehr</div>
 
         <div class="setting">
           <div>

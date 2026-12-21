@@ -1,5 +1,5 @@
 // DashOS – Hauptprozess
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer, protocol, net: enet } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer, protocol, net: enet, clipboard, nativeImage: NI } = require('electron');
 const { pathToFileURL } = require('url');
 
 // eigenes Protokoll, damit die Spracherkennung ihr Modell laden kann
@@ -10,6 +10,7 @@ const os = require('os');
 const { startMedia } = require('./media');
 const { startVoice, modelPath } = require('./voice');
 const { getWeather, getLyrics, getCover } = require('./services');
+const { startDesk } = require('./desk');
 
 /* ---------------- Protokoll + Absturzschutz ---------------- */
 const LOG = () => path.join(app.getPath('userData'), 'dashos.log');
@@ -34,6 +35,8 @@ let splashWin = null;
 let taskWin = null;
 let lyricsWin = null;
 let audioWin = null;
+let desk = null;
+let wallWins = [];
 let fullscreen = false;
 let media = null;
 let voice = null;
@@ -57,6 +60,12 @@ const DEFAULTS = {
   lyricsWidget: false,
   lyricsOffset: 0,
   musicLayout: 'compact',
+  wallpaper: 'off',
+  dockDisplay: null,
+  taskbarStyle: 0,
+  tbWidgets: { cpu: true, ram: true, net: false, weather: true },
+  clipboard: true,
+  roundDash: true,
   reactive: true,
   lyricsTempo: 1,
   lyricsMode: 's',
@@ -86,9 +95,14 @@ function saveSettings() {
 const DOCK_W = 380;
 const DOCK_H = 480;
 
+function dockDisplay() {
+  const all = screen.getAllDisplays();
+  return all.find((d) => String(d.id) === String(settings.dockDisplay)) || screen.getPrimaryDisplay();
+}
+
 function placeDock() {
   if (!dockWin) return;
-  const area = screen.getPrimaryDisplay().workArea;
+  const area = dockDisplay().workArea;
   dockWin.setBounds({
     x: area.x + area.width - DOCK_W,
     y: Math.round(area.y + area.height / 2 - DOCK_H / 2),
@@ -168,7 +182,9 @@ function taskbarRect() {
   const b = d.bounds, w = d.workArea;
   const barH = (b.y + b.height) - (w.y + w.height); // Taskleiste unten?
   if (barH < 24) return null;
-  const width = Math.max(140, Math.min(520, settings.taskbarWidth || 250));
+  const wg = settings.tbWidgets || {};
+  const extra = ['cpu', 'ram', 'net', 'weather'].filter((k) => wg[k]).length * 64;
+  const width = Math.max(140, Math.min(820, (settings.taskbarWidth || 250) + extra));
   return { x: b.x + b.width - width, y: b.y + b.height - barH - TASK_POP, width, height: barH + TASK_POP, barH };
 }
 
@@ -213,6 +229,7 @@ setInterval(() => {
 function setFullscreen(fs) {
   if (fs === fullscreen) return;
   fullscreen = fs;
+  wallWins.forEach((w) => { if (!w.isDestroyed()) w.webContents.send('wall:pause', fs); });
   for (const w of [dockWin, taskWin, lyricsWin]) {
     if (!w || w.isDestroyed()) continue;
     if (fs) w.hide(); else if (!splashWin) w.showInactive();
@@ -288,6 +305,146 @@ ipcMain.on('audio:level', (_e, lv) => {
 });
 ipcMain.on('audio:error', (_e, m) => log('Audio-Mithören:', m));
 
+/* ---------------- Live-Hintergrund ---------------- */
+
+const hwndOf = (w) => { const b = w.getNativeWindowHandle(); return b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0)); };
+
+function destroyWallpapers() {
+  wallWins.forEach((w) => { if (!w.isDestroyed()) w.destroy(); });
+  wallWins = [];
+}
+
+function createWallpapers() {
+  destroyWallpapers();
+  if (!desk || settings.wallpaper === 'off' || process.platform !== 'win32') return;
+  const displays = screen.getAllDisplays();
+  const phys = displays.map((d) => screen.dipToScreenRect(null, d.bounds));
+  const ox = Math.min(...phys.map((r) => r.x)), oy = Math.min(...phys.map((r) => r.y));
+  displays.forEach((d, i) => {
+    const w = new BrowserWindow({
+      x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height,
+      frame: false, show: false, skipTaskbar: true, focusable: false, resizable: false, movable: false,
+      hasShadow: false, backgroundColor: '#0c0c0e',
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false }
+    });
+    w.setIgnoreMouseEvents(true);
+    w.loadFile(path.join(__dirname, 'src', 'wallpaper.html'), { query: { style: settings.wallpaper } });
+    guard(w, 'Hintergrund');
+    w.once('ready-to-show', () => {
+      w.showInactive();
+      const r = phys[i];
+      desk.send('behind', hwndOf(w), r.x - ox, r.y - oy, r.width, r.height);
+    });
+    wallWins.push(w);
+  });
+}
+
+function setWallpaper(style) {
+  const wasOff = !wallWins.length;
+  if (style === 'off') { destroyWallpapers(); if (desk) desk.send('resetwall'); return; }
+  if (wasOff) createWallpapers();
+  else wallWins.forEach((w) => !w.isDestroyed() && w.webContents.send('wall:style', style));
+}
+
+/* ---------------- Runde Ecken fürs Dashboard ---------------- */
+
+let roundT = null;
+function roundDash() {
+  if (!desk || !dashWin || dashWin.isDestroyed()) return;
+  clearTimeout(roundT);
+  roundT = setTimeout(() => {
+    if (!dashWin || dashWin.isDestroyed()) return;
+    const flat = !settings.roundDash || dashWin.isMaximized() || dashWin.isFullScreen();
+    desk.send('round', hwndOf(dashWin), flat ? 0 : 14);
+  }, 80);
+}
+
+/* ---------------- PC-Status ---------------- */
+
+let sys = {};
+let prevCpu = null;
+function cpuTimes() {
+  return os.cpus().reduce((a, c) => { const t = c.times; a.idle += t.idle; a.total += t.user + t.nice + t.sys + t.idle + t.irq; return a; }, { idle: 0, total: 0 });
+}
+function pollSys() {
+  const now = cpuTimes();
+  let cpu = 0;
+  if (prevCpu) { const dt = now.total - prevCpu.total; cpu = dt > 0 ? Math.round((1 - (now.idle - prevCpu.idle) / dt) * 100) : 0; }
+  prevCpu = now;
+  const total = os.totalmem(), free = os.freemem();
+  let disk = null;
+  try {
+    const st = fs.statfsSync(process.platform === 'win32' ? 'C:\\' : '/');
+    disk = { total: st.blocks * st.bsize, free: st.bavail * st.bsize };
+  } catch (e) { /* egal */ }
+  sys = {
+    ...sys, cpu, ram: Math.round((1 - free / total) * 100), ramUsed: total - free, ramTotal: total,
+    disk, uptime: os.uptime(), cpuName: (os.cpus()[0] || {}).model, cores: os.cpus().length
+  };
+  broadcast('sys', sys);
+}
+
+/* ---------------- Zwischenablage-Verlauf ---------------- */
+
+let clips = [];
+let clipId = 0;
+let lastClip = '';
+let ignoreClip = '';
+function clipList() {
+  return clips.map((c) => ({ id: c.id, type: c.type, text: c.type === 'text' ? c.text.slice(0, 2000) : '', thumb: c.thumb || '', time: c.time, pinned: c.pinned, size: c.size || '' }));
+}
+function pushClips() { broadcast('clips', clipList()); }
+function pollClipboard() {
+  if (!settings.clipboard) return;
+  try {
+    const formats = clipboard.availableFormats();
+    if (formats.some((f) => f.startsWith('image/'))) {
+      const img = clipboard.readImage();
+      if (img.isEmpty()) return;
+      const sz = img.getSize();
+      const sig = 'img:' + sz.width + 'x' + sz.height + ':' + img.toBitmap().length;
+      if (sig === lastClip || sig === ignoreClip) { lastClip = sig; return; }
+      lastClip = sig;
+      const thumb = img.resize({ width: Math.min(360, sz.width) }).toDataURL();
+      addClip({ type: 'image', img, thumb, size: `${sz.width} × ${sz.height}` });
+    } else {
+      const text = clipboard.readText();
+      if (!text || !text.trim()) return;
+      const sig = 'txt:' + text;
+      if (sig === lastClip || sig === ignoreClip) { lastClip = sig; return; }
+      lastClip = sig;
+      addClip({ type: 'text', text });
+    }
+  } catch (e) { /* egal */ }
+}
+function addClip(c) {
+  if (c.type === 'text') clips = clips.filter((x) => !(x.type === 'text' && x.text === c.text));
+  clips.unshift({ ...c, id: ++clipId, time: Date.now(), pinned: false });
+  const pinned = clips.filter((x) => x.pinned);
+  const rest = clips.filter((x) => !x.pinned).slice(0, 30);
+  clips = [...rest, ...pinned].sort((a, b) => (b.pinned - a.pinned) || (b.time - a.time));
+  pushClips();
+}
+ipcMain.handle('clips:list', () => clipList());
+ipcMain.on('clips:copy', (_e, id) => {
+  const c = clips.find((x) => x.id === id);
+  if (!c) return;
+  if (c.type === 'text') { ignoreClip = 'txt:' + c.text; clipboard.writeText(c.text); }
+  else { const sz = c.img.getSize(); ignoreClip = 'img:' + sz.width + 'x' + sz.height + ':' + c.img.toBitmap().length; clipboard.writeImage(c.img); }
+  lastClip = ignoreClip;
+  c.time = Date.now();
+  clips.sort((a, b) => (b.pinned - a.pinned) || (b.time - a.time));
+  pushClips();
+});
+ipcMain.on('clips:pin', (_e, id) => { const c = clips.find((x) => x.id === id); if (c) { c.pinned = !c.pinned; clips.sort((a, b) => (b.pinned - a.pinned) || (b.time - a.time)); pushClips(); } });
+ipcMain.on('clips:delete', (_e, id) => { clips = clips.filter((x) => x.id !== id); pushClips(); });
+ipcMain.on('clips:clear', () => { clips = clips.filter((x) => x.pinned); pushClips(); });
+
+ipcMain.handle('displays:list', () => {
+  const prim = screen.getPrimaryDisplay().id;
+  return screen.getAllDisplays().map((d, i) => ({ id: String(d.id), name: `Bildschirm ${i + 1}${d.id === prim ? ' (Haupt)' : ''}`, size: `${Math.round(d.size.width * d.scaleFactor)} × ${Math.round(d.size.height * d.scaleFactor)}` }));
+});
+
 /* ---------------- Netzwerk ---------------- */
 
 const { exec } = require('child_process');
@@ -314,6 +471,9 @@ function createDashboard(show) {
   });
   dashWin.loadFile(path.join(__dirname, 'src', 'dashboard.html'));
   guard(dashWin, 'Dashboard');
+  ['show', 'resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach((ev) => dashWin.on(ev, roundDash));
+  dashWin.on('maximize', () => dashWin.webContents.send('win:max', true));
+  dashWin.on('unmaximize', () => dashWin.webContents.send('win:max', false));
   dashWin.once('ready-to-show', () => { if (show) openDashboard(); });
   dashWin.on('close', (e) => {
     if (!quitting) { e.preventDefault(); dashWin.webContents.send('dash:closing'); setTimeout(() => dashWin && dashWin.hide(), 260); }
@@ -513,7 +673,9 @@ ipcMain.handle('app:info', () => ({
   settings,
   weather,
   lyrics,
-  net
+  net,
+  sys,
+  clips: clipList()
 }));
 ipcMain.handle('app:autostart', (_e, on) => {
   app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] });
@@ -528,6 +690,12 @@ ipcMain.handle('settings:set', (_e, patch) => {
   if (patch && 'taskbar' in patch) { if (settings.taskbar) createTaskbar(); else destroyTaskbar(); }
   if (patch && 'taskbarWidth' in patch) placeTaskbar();
   if (patch && 'reactive' in patch) setReactive(!!settings.reactive);
+  if (patch && 'wallpaper' in patch) setWallpaper(settings.wallpaper);
+  if (patch && 'dockDisplay' in patch) placeDock();
+  if (patch && 'taskbarStyle' in patch && desk) desk.send('tb', settings.taskbarStyle | 0);
+  if (patch && 'roundDash' in patch) roundDash();
+  if (patch && 'clipboard' in patch && !settings.clipboard) { clips = []; pushClips(); }
+  if (patch && 'tbWidgets' in patch) placeTaskbar();
   if (patch && 'lyricsWidget' in patch) setLyricsWidget(!!settings.lyricsWidget);
   if (patch && 'lyricsMode' in patch && lyricsWin) { lyricsWin.webContents.send('lyricsWin:setMode', settings.lyricsMode); const b = lyricsWin.getBounds(); lyricsWin.setBounds(lyricsBounds(settings.lyricsMode, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), true); }
   return settings;
@@ -583,6 +751,18 @@ app.whenReady().then(() => {
   media = startMedia(app.getPath('userData'), onMusic);
   setVoice(!!settings.voice);
   setReactive(!!settings.reactive);
+  desk = startDesk(app.getPath('userData'), (d) => {
+    if (d.net) { sys = { ...sys, down: d.net.down, up: d.net.up }; }
+  });
+  if (settings.taskbarStyle) desk.send('tb', settings.taskbarStyle | 0);
+  createWallpapers();
+  const reWall = () => { if (wallWins.length) setTimeout(createWallpapers, 800); };
+  screen.on('display-added', reWall);
+  screen.on('display-removed', reWall);
+  screen.on('display-metrics-changed', (_e, _d, changed) => { if (changed.includes('bounds') || changed.includes('scaleFactor')) reWall(); });
+  pollSys();
+  setInterval(pollSys, 1000);
+  setInterval(pollClipboard, 800);
   refreshWeather();
   setInterval(refreshWeather, 20 * 60 * 1000);
 
@@ -595,6 +775,8 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
   log('DashOS wird beendet');
   quitting = true;
+  if (desk) { desk.send('tb', 0); if (wallWins.length) desk.send('resetwall'); setTimeout(() => desk && desk.stop(), 400); }
+  destroyWallpapers();
   if (media) media.stop();
   if (voice) voice.stop();
 });

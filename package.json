@@ -1,7 +1,7 @@
 {
   "name": "dashos",
   "productName": "DashOS",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "DashOS – dein eigenes Dashboard mit flüssigem Mini-Dock",
   "main": "main.js",
   "author": "DashOS",
@@ -22,13 +22,14 @@
     "appId": "de.dashos.app",
     "productName": "DashOS",
     "files": [
+      "build/icon.png",
+      "desk.js",
       "main.js",
-      "preload.js",
       "media.js",
-      "voice.js",
+      "preload.js",
       "services.js",
       "src/**/*",
-      "build/icon.png"
+      "voice.js"
     ],
     "win": {
       "target": "nsis",

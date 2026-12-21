@@ -11,7 +11,7 @@ $$('[data-win]').forEach((b) => b.addEventListener('click', () => {
 }));
 
 /* ---------- Motion-Graphics-Einstieg ---------- */
-['.logo', '.nav-item', '.side-foot', '.greet', '.bigclock', '.date', '.card', '.page-title', '.setting',
+['.logo', '.nav-item', '.side-foot', '.greet', '.bigclock', '.date', '.card', '.page-title', '.setting', '.s-group',
  '.pl-cover-wrap', '.pl-title', '.pl-artist', '.pl-progress', '.ctls.big', '.pl-actions']
   .forEach((sel) => $$(sel).forEach((el) => el.classList.add('reveal')));
 $$('.page, .side').forEach((g) => g.querySelectorAll('.reveal').forEach((el, n) => el.style.setProperty('--i', n)));
@@ -260,6 +260,12 @@ function applySettings(s) {
   if (document.activeElement !== $('setCity')) $('setCity').value = settings.city || '';
   $('voiceSw').classList.toggle('on', !!settings.voice);
   $('petSw').classList.toggle('on', settings.pet !== false);
+  segSet('segWall', settings.wallpaper || 'off');
+  segSet('segTb', settings.taskbarStyle || 0);
+  document.querySelectorAll('#tbChips button').forEach((b) => b.classList.toggle('on', !!(settings.tbWidgets || {})[b.dataset.w]));
+  $('roundSw').classList.toggle('on', settings.roundDash !== false);
+  $('clipSw').classList.toggle('on', settings.clipboard !== false);
+  $('app').classList.toggle('rounded', settings.roundDash !== false);
   $('reactSw').classList.toggle('on', settings.reactive !== false);
   $('taskSw').classList.toggle('on', settings.taskbar !== false);
   if (document.activeElement !== $('taskWidth')) $('taskWidth').value = settings.taskbarWidth || 250;
@@ -290,6 +296,122 @@ api.on('voice:status', (v) => {
   else if (v.ready) el.textContent = `Hört zu (offline) · ${v.apps} Programme · „Hey Dock, öffne …“`;
   else if (v.off) el.textContent = '„Hey Dock, öffne Discord“ · „Hey Dock, nächstes Lied“';
 });
+
+/* ---------- PC-Status ---------- */
+const hist = { cpu: [], ram: [], net: [] };
+const fmtB = (b) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; b = b || 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(1) : Math.round(b)) + ' ' + u[i]; };
+const fmtRate = (b) => fmtB(b) + '/s';
+function spark(id, data, max) {
+  const c = $(id);
+  if (!c || !c.offsetParent) return;
+  const x = c.getContext('2d');
+  const w = c.width, h = c.height;
+  x.clearRect(0, 0, w, h);
+  if (data.length < 2) return;
+  const m = max || Math.max(1, ...data);
+  const pts = data.map((v, i) => [(i / 59) * w, h - 6 - (v / m) * (h - 14)]);
+  x.beginPath();
+  x.moveTo(pts[0][0], h);
+  pts.forEach(([a, b], i) => {
+    if (!i) { x.lineTo(a, b); return; }
+    const [pa, pb] = pts[i - 1];
+    x.bezierCurveTo((pa + a) / 2, pb, (pa + a) / 2, b, a, b);
+  });
+  x.lineTo(pts[pts.length - 1][0], h);
+  x.closePath();
+  const g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, 'rgba(17,18,20,.16)'); g.addColorStop(1, 'rgba(17,18,20,0)');
+  x.fillStyle = g; x.fill();
+  x.beginPath();
+  pts.forEach(([a, b], i) => {
+    if (!i) { x.moveTo(a, b); return; }
+    const [pa, pb] = pts[i - 1];
+    x.bezierCurveTo((pa + a) / 2, pb, (pa + a) / 2, b, a, b);
+  });
+  x.strokeStyle = '#111214'; x.lineWidth = 3; x.lineJoin = 'round'; x.stroke();
+}
+function showSys(x) {
+  if (!x) return;
+  const push = (k, v) => { hist[k].push(v || 0); if (hist[k].length > 60) hist[k].shift(); };
+  push('cpu', x.cpu); push('ram', x.ram); push('net', x.down);
+  $('pcCpu').textContent = x.cpu || 0;
+  $('pcCpuName').textContent = `${(x.cpuName || '').trim()} · ${x.cores || ''} Kerne`;
+  $('pcRam').textContent = x.ram || 0;
+  $('pcRamTxt').textContent = `${fmtB(x.ramUsed)} von ${fmtB(x.ramTotal)} belegt`;
+  $('pcDown').textContent = fmtRate(x.down);
+  $('pcUp').textContent = fmtRate(x.up);
+  if (x.disk) {
+    const used = 1 - x.disk.free / x.disk.total;
+    $('pcDisk').textContent = Math.round(used * 100);
+    $('pcDiskBar').style.width = used * 100 + '%';
+    $('pcDiskTxt').textContent = `${fmtB(x.disk.free)} frei von ${fmtB(x.disk.total)}`;
+  }
+  const up = x.uptime || 0;
+  $('pcUptime').textContent = `PC läuft seit ${Math.floor(up / 86400) ? Math.floor(up / 86400) + ' T ' : ''}${Math.floor(up / 3600) % 24} Std ${Math.floor(up / 60) % 60} Min`;
+  spark('sparkCpu', hist.cpu, 100);
+  spark('sparkRam', hist.ram, 100);
+  spark('sparkNet', hist.net);
+}
+api.on('sys', showSys);
+api.on('net', (n) => { $('pcNetName').textContent = n && n.online ? (n.type === 'wifi' ? `WLAN · ${n.ssid}` : 'Kabel') : 'Nicht verbunden'; });
+
+/* ---------- Zwischenablage ---------- */
+const ICO_PIN = '<svg viewBox="0 0 24 24"><path d="M16 3l5 5-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z"/></svg>';
+const ICO_DEL = '<svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7zm3-3h6l1 2H8z"/></svg>';
+function ago(t) {
+  const s = Math.round((Date.now() - t) / 1000);
+  if (s < 60) return 'gerade eben';
+  if (s < 3600) return `vor ${Math.round(s / 60)} Min`;
+  return new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+}
+function showClips(list) {
+  const box = $('clips');
+  box.innerHTML = '';
+  if (!list || !list.length) { box.innerHTML = '<div class="clips-empty">Noch nichts kopiert. Alles, was du kopierst, landet hier.</div>'; return; }
+  list.forEach((c, i) => {
+    const el = document.createElement('div');
+    el.className = 'clip' + (c.pinned ? ' pinned' : '');
+    el.style.animationDelay = Math.min(i, 12) * 30 + 'ms';
+    if (c.type === 'image') { const img = document.createElement('img'); img.src = c.thumb; el.appendChild(img); }
+    else { const t = document.createElement('div'); t.className = 'clip-text'; t.textContent = c.text; el.appendChild(t); }
+    const foot = document.createElement('div');
+    foot.className = 'clip-foot';
+    foot.innerHTML = `<span>${c.type === 'image' ? 'Bild · ' + c.size : ago(c.time)}</span><button class="pin" title="Anheften">${ICO_PIN}</button><button class="del" title="Löschen">${ICO_DEL}</button>`;
+    el.appendChild(foot);
+    const done = document.createElement('div'); done.className = 'copied'; done.textContent = 'Kopiert ✓'; el.appendChild(done);
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.pin')) { api.send('clips:pin', c.id); return; }
+      if (e.target.closest('.del')) { api.send('clips:delete', c.id); return; }
+      api.send('clips:copy', c.id);
+      el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 700);
+    });
+    box.appendChild(el);
+  });
+}
+api.on('clips', showClips);
+$('clipsClear').addEventListener('click', () => api.send('clips:clear'));
+
+/* ---------- Desktop-Einstellungen ---------- */
+function segSet(id, val) { document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle('on', String(b.dataset.v) === String(val))); }
+document.querySelectorAll('#segWall button').forEach((b) => b.addEventListener('click', () => api.invoke('settings:set', { wallpaper: b.dataset.v }).then(applySettings)));
+document.querySelectorAll('#segTb button').forEach((b) => b.addEventListener('click', () => api.invoke('settings:set', { taskbarStyle: +b.dataset.v }).then(applySettings)));
+document.querySelectorAll('#tbChips button').forEach((b) => b.addEventListener('click', () => {
+  const wg = { ...(settings.tbWidgets || {}) };
+  wg[b.dataset.w] = !wg[b.dataset.w];
+  api.invoke('settings:set', { tbWidgets: wg }).then(applySettings);
+}));
+$('roundSw').addEventListener('click', () => api.invoke('settings:set', { roundDash: settings.roundDash === false }).then(applySettings));
+$('clipSw').addEventListener('click', () => api.invoke('settings:set', { clipboard: settings.clipboard === false }).then(applySettings));
+$('dockDisp').addEventListener('change', (e) => api.invoke('settings:set', { dockDisplay: e.target.value }).then(applySettings));
+async function loadDisplays() {
+  let list = await api.invoke('displays:list');
+  if (!Array.isArray(list)) list = [{ id: '1', name: 'Bildschirm 1 (Haupt)', size: '1920 × 1080' }, { id: '2', name: 'Bildschirm 2', size: '2560 × 1440' }];
+  const sel = $('dockDisp');
+  sel.innerHTML = list.map((d) => `<option value="${d.id}">${d.name} · ${d.size}</option>`).join('');
+  const cur = list.find((d) => d.id === String(settings.dockDisplay)) || list.find((d) => d.name.includes('Haupt')) || list[0];
+  if (cur) sel.value = cur.id;
+}
+api.on('win:max', (m) => $('app').classList.toggle('rounded', settings.roundDash !== false && !m));
 
 /* ---------- Updates ---------- */
 const UPDATE_TEXT = {
@@ -325,6 +447,9 @@ api.invoke('app:info').then((info) => {
   if (info.music) showMusic(info.music);
   if (info.weather) showWeather(info.weather);
   if (info.lyrics) renderLyrics(info.lyrics);
+  if (info.sys) showSys(info.sys);
+  if (info.clips) showClips(info.clips);
+  loadDisplays();
 });
 tick();
 setInterval(tick, 1000);
@@ -341,8 +466,11 @@ function mockApi() {
     emit('lyrics', { lines: lines.map((t, i) => ({ t: 12 + i * 4, text: t })) });
     if (location.search.includes('t=')) { demo.time = +new URLSearchParams(location.search).get('t'); demo.playing = false; emit('music:state', demo); }
     if (location.search.includes('music')) goTo('music');
+    if (location.search.includes('pc')) { goTo('pc'); let i = 0; const t = setInterval(() => { emit('sys', { cpu: 20 + Math.round(Math.sin(i / 3) * 12 + Math.random() * 8), ram: 58 + (i % 3), ramUsed: 9.4e9, ramTotal: 16e9, cores: 8, cpuName: 'Beispiel-CPU 8 Kerne', down: 400000 + Math.random() * 2e6, up: 80000, uptime: 18000 + i, disk: { total: 512e9, free: 190e9 } }); if (++i > 40) clearInterval(t); }, 20); }
+    if (location.search.includes('clips')) { goTo('clips'); emit('clips', [{ id: 1, type: 'text', text: 'Hallo, das ist ein kopierter Text aus dem Browser.', time: Date.now() - 30000, pinned: true }, { id: 2, type: 'text', text: 'npm run build', time: Date.now() - 300000 }, { id: 3, type: 'text', text: 'https://github.com/Odin-App-Development/DashOS', time: Date.now() - 900000 }]); }
+    if (location.search.includes('settings')) goTo('settings');
   }, 60);
-  const st = { name: 'Alex', city: '', voice: true, lyrics: location.search.includes('lyrics'), countdown: { label: 'Silvester', date: '' } };
+  const st = { name: 'Alex', city: '', voice: true, wallpaper: 'dark', taskbarStyle: 3, tbWidgets: { cpu: true, weather: true }, roundDash: true, clipboard: true, lyrics: location.search.includes('lyrics'), countdown: { label: 'Silvester', date: '' } };
   return {
     send: (ch, cmd) => { if (ch === 'music:cmd' && cmd === 'toggle') demo.playing = !demo.playing; },
     invoke: async (ch, a) => (ch === 'app:info' ? { version: '0.2.0', autostart: true, update: { status: 'latest' }, music: demo, settings: st } : ch === 'settings:set' ? Object.assign(st, a) : true),
