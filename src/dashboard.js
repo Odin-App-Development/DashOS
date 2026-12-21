@@ -8,10 +8,29 @@ $$('[data-win]').forEach((b) => b.addEventListener('click', () => {
   if (b.dataset.win === 'close') $('app').classList.add('closing');
   api.send('win:' + b.dataset.win);
 }));
-api.on('dash:opened', () => {
+/* ---------- Motion-Graphics-Einstieg ---------- */
+['.logo', '.nav-item', '.side-foot', '.greet', '.bigclock', '.date', '.card', '.page-title', '.setting',
+ '.pl-cover-wrap', '.pl-title', '.pl-artist', '.pl-progress', '.ctls.big', '.btn.glow']
+  .forEach((sel) => document.querySelectorAll(sel).forEach((el, n) => el.classList.add('reveal')));
+document.querySelectorAll('.page, .side').forEach((group) =>
+  group.querySelectorAll('.reveal').forEach((el, n) => el.style.setProperty('--i', n)));
+
+function playIntro() {
   const a = $('app');
-  a.classList.remove('closing');
-  a.style.animation = 'none'; void a.offsetWidth; a.style.animation = '';
+  a.classList.remove('closing', 'play');
+  void a.offsetWidth;
+  a.classList.add('play');
+}
+playIntro();
+api.on('dash:opened', playIntro);
+
+/* Lichtreflex auf dem Glas folgt der Maus */
+document.addEventListener('pointermove', (e) => {
+  document.querySelectorAll('.card, .setting').forEach((c) => {
+    const r = c.getBoundingClientRect();
+    c.style.setProperty('--mx', e.clientX - r.left + 'px');
+    c.style.setProperty('--my', e.clientY - r.top + 'px');
+  });
 });
 
 /* ---------- Navigation mit flüssigem Indikator ---------- */

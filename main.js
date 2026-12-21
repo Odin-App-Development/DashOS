@@ -75,7 +75,7 @@ function createDashboard(show) {
     minHeight: 600,
     frame: false,
     show: false,
-    backgroundColor: '#07080d',
+    backgroundColor: '#f3f5fa',
     icon: ICON,
     title: 'DashOS',
     webPreferences: { preload: path.join(__dirname, 'preload.js') }
