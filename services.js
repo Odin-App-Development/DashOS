@@ -1,0 +1,92 @@
+// DashOS – Wetter (Open-Meteo, ohne Schlüssel) und Lyrics (LRCLIB, ohne Schlüssel)
+
+const UA = { 'User-Agent': 'DashOS (https://github.com/Odin-App-Development/DashOS)' };
+
+async function json(url) {
+  const r = await fetch(url, { headers: UA });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+/* ---------- Wetter ---------- */
+
+const CODES = {
+  0: ['Klar', 'sun'], 1: ['Fast klar', 'sun'], 2: ['Teils bewölkt', 'cloudsun'], 3: ['Bewölkt', 'cloud'],
+  45: ['Nebel', 'fog'], 48: ['Nebel', 'fog'],
+  51: ['Nieselregen', 'rain'], 53: ['Nieselregen', 'rain'], 55: ['Nieselregen', 'rain'],
+  56: ['Gefrierender Niesel', 'rain'], 57: ['Gefrierender Niesel', 'rain'],
+  61: ['Leichter Regen', 'rain'], 63: ['Regen', 'rain'], 65: ['Starker Regen', 'rain'],
+  66: ['Eisregen', 'rain'], 67: ['Eisregen', 'rain'],
+  71: ['Leichter Schnee', 'snow'], 73: ['Schnee', 'snow'], 75: ['Starker Schnee', 'snow'], 77: ['Schneegriesel', 'snow'],
+  80: ['Schauer', 'rain'], 81: ['Schauer', 'rain'], 82: ['Starke Schauer', 'rain'],
+  85: ['Schneeschauer', 'snow'], 86: ['Schneeschauer', 'snow'],
+  95: ['Gewitter', 'storm'], 96: ['Gewitter', 'storm'], 99: ['Gewitter', 'storm']
+};
+
+async function locate(city) {
+  if (city && city.trim()) {
+    const g = await json(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city.trim())}&count=1&language=de`);
+    if (g.results && g.results.length) {
+      const r = g.results[0];
+      return { lat: r.latitude, lon: r.longitude, name: r.name };
+    }
+  }
+  const ip = await json('https://ipapi.co/json/');
+  return { lat: ip.latitude, lon: ip.longitude, name: ip.city };
+}
+
+async function getWeather(city) {
+  const loc = await locate(city);
+  const w = await json(
+    `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
+    '&current=temperature_2m,weather_code,is_day,apparent_temperature,wind_speed_10m' +
+    '&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=4&timezone=auto'
+  );
+  const code = w.current.weather_code;
+  const [text, icon] = CODES[code] || ['Wetter', 'cloud'];
+  return {
+    place: loc.name,
+    temp: Math.round(w.current.temperature_2m),
+    feels: Math.round(w.current.apparent_temperature),
+    wind: Math.round(w.current.wind_speed_10m),
+    text,
+    icon: icon === 'sun' && !w.current.is_day ? 'moon' : icon,
+    days: w.daily.time.slice(1, 4).map((d, i) => ({
+      day: new Date(d).toLocaleDateString('de-DE', { weekday: 'short' }),
+      max: Math.round(w.daily.temperature_2m_max[i + 1]),
+      min: Math.round(w.daily.temperature_2m_min[i + 1]),
+      icon: (CODES[w.daily.weather_code[i + 1]] || ['', 'cloud'])[1]
+    }))
+  };
+}
+
+/* ---------- Lyrics ---------- */
+
+function parseLrc(lrc) {
+  const lines = [];
+  for (const raw of (lrc || '').split('\n')) {
+    const m = raw.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
+    if (m) lines.push({ t: +m[1] * 60 + +m[2], text: m[3].trim() });
+  }
+  return lines.sort((a, b) => a.t - b.t);
+}
+
+async function getLyrics(artist, title, duration) {
+  if (!title) return null;
+  let hit = null;
+  if (artist) {
+    try {
+      const q = `artist_name=${encodeURIComponent(artist)}&track_name=${encodeURIComponent(title)}` +
+        (duration ? `&duration=${Math.round(duration)}` : '');
+      hit = await json(`https://lrclib.net/api/get?${q}`);
+    } catch (e) { hit = null; }
+  }
+  if (!hit) {
+    const list = await json(`https://lrclib.net/api/search?q=${encodeURIComponent(`${artist || ''} ${title}`.trim())}`);
+    hit = (list || []).find((x) => x.syncedLyrics) || (list || [])[0] || null;
+  }
+  if (!hit) return null;
+  return { lines: parseLrc(hit.syncedLyrics), plain: hit.plainLyrics || '' };
+}
+
+module.exports = { getWeather, getLyrics };

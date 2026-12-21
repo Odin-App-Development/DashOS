@@ -73,14 +73,13 @@
       <!-- START -->
       <section class="page active" data-page="home">
         <div class="hero">
-          <div class="greet" id="greet">Hallo</div>
+          <div class="greet"><span id="greet">Hallo</span><span id="greetName"></span></div>
           <div class="bigclock" id="bigclock">00:00</div>
           <div class="date" id="date"></div>
         </div>
 
         <div class="grid">
           <div class="card music-card">
-            <div class="mc-bg" id="mcBg"></div>
             <div class="mc-inner">
               <div class="mc-cover" id="mcCover"></div>
               <div class="mc-info">
@@ -103,46 +102,105 @@
             </div>
           </div>
 
-          <div class="card empty-card">
-            <div class="liquid-drop"></div>
-            <div class="empty-title">Hier ist noch Platz</div>
-            <div class="empty-sub">DashOS wächst mit jedem Update.<br>Neue Sachen kommen automatisch dazu.</div>
+          <div class="card weather-card" id="weatherCard">
+            <div class="w-top">
+              <div>
+                <div class="eyebrow" id="wPlace">Wetter</div>
+                <div class="w-temp"><span id="wTemp">--</span><sup>°</sup></div>
+                <div class="w-text" id="wText">Wird geladen …</div>
+              </div>
+              <div class="w-icon" id="wIcon"></div>
+            </div>
+            <div class="w-days" id="wDays"></div>
+          </div>
+
+          <div class="card countdown-card" id="cdCard">
+            <div class="cd-head">
+              <div class="eyebrow">Countdown</div>
+              <button class="cd-edit" id="cdEditBtn" title="Bearbeiten"><svg viewBox="0 0 24 24"><path d="M4 17.25V20h2.75L17.81 8.94l-2.75-2.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 2.75 2.75z"/></svg></button>
+            </div>
+            <div class="cd-label" id="cdLabel">Silvester</div>
+            <div class="cd-units" id="cdUnits">
+              <div><b id="cdD">0</b><span>Tage</span></div>
+              <div><b id="cdH">00</b><span>Std</span></div>
+              <div><b id="cdM">00</b><span>Min</span></div>
+              <div><b id="cdS">00</b><span>Sek</span></div>
+            </div>
+            <form class="cd-form" id="cdForm" hidden>
+              <input id="cdInLabel" placeholder="Name, z. B. Release" maxlength="40">
+              <input id="cdInDate" type="datetime-local">
+              <button class="btn small" type="submit">Speichern</button>
+            </form>
           </div>
         </div>
       </section>
 
       <!-- MUSIK -->
       <section class="page" data-page="music">
-        <div class="player">
-          <div class="pl-bg" id="plBg"></div>
-          <div class="pl-cover-wrap">
-            <div class="pl-glow" id="plGlow"></div>
-            <div class="pl-cover" id="plCover"></div>
+        <div class="player" id="player">
+          <div class="pl-left">
+            <div class="pl-cover-wrap">
+              <div class="pl-glow" id="plGlow"></div>
+              <div class="pl-cover" id="plCover"></div>
+            </div>
+            <div class="pl-title" id="plTitle">Nichts läuft</div>
+            <div class="pl-artist" id="plArtist">Gerade läuft nichts auf dem PC</div>
+            <div class="pl-progress">
+              <div class="bar big" data-seek><div class="fill"></div></div>
+              <div class="times split"><span class="tNow">0:00</span><span class="tDur">0:00</span></div>
+            </div>
+            <div class="ctls big">
+              <button class="ctl" data-cmd="prev"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+              <button class="ctl play" data-cmd="toggle">
+                <svg viewBox="0 0 24 24" class="i-play"><path d="M8 5.5v13l11-6.5z"/></svg>
+                <svg viewBox="0 0 24 24" class="i-pause" hidden><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+              </button>
+              <button class="ctl" data-cmd="next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+            </div>
+            <div class="pl-actions">
+              <button class="btn" id="lyricsBtn">
+                <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h10v2H4zm0 5h16v2H4z"/></svg>
+                Lyrics
+              </button>
+              <button class="btn" id="openYt">
+                <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm-2 13V8l6 4z"/></svg>
+                YouTube Music
+              </button>
+            </div>
           </div>
-          <div class="pl-title" id="plTitle">Nichts läuft</div>
-          <div class="pl-artist" id="plArtist">Gerade läuft nichts auf dem PC</div>
-          <div class="pl-progress">
-            <div class="bar big" data-seek><div class="fill"></div></div>
-            <div class="times split"><span class="tNow">0:00</span><span class="tDur">0:00</span></div>
+          <div class="lyrics" id="lyrics">
+            <div class="ly-scroll" id="lyScroll"></div>
           </div>
-          <div class="ctls big">
-            <button class="ctl" data-cmd="prev"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
-            <button class="ctl play" data-cmd="toggle">
-              <svg viewBox="0 0 24 24" class="i-play"><path d="M8 5.5v13l11-6.5z"/></svg>
-              <svg viewBox="0 0 24 24" class="i-pause" hidden><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
-            </button>
-            <button class="ctl" data-cmd="next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
-          </div>
-          <button class="btn glow" id="openYt">
-            <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm-2 13V8l6 4z"/></svg>
-            YouTube Music öffnen
-          </button>
         </div>
       </section>
 
       <!-- EINSTELLUNGEN -->
       <section class="page" data-page="settings">
         <h1 class="page-title">Einstellungen</h1>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Dein Name</div>
+            <div class="s-sub">So begrüßt dich DashOS.</div>
+          </div>
+          <input class="field" id="setName" maxlength="24" placeholder="Name">
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Ort fürs Wetter</div>
+            <div class="s-sub">Leer lassen = automatisch erkennen.</div>
+          </div>
+          <input class="field" id="setCity" maxlength="40" placeholder="Automatisch">
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Sprachbefehle</div>
+            <div class="s-sub" id="voiceStatus">„Hey Dock, öffne Discord“ · „Hey Dock, nächstes Lied“</div>
+          </div>
+          <button class="switch" id="voiceSw"><span class="knob"></span></button>
+        </div>
 
         <div class="setting">
           <div>

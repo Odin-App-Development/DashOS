@@ -1,12 +1,50 @@
-// DashOS – liest aus, was gerade auf dem PC läuft (Windows-Mediensteuerung)
+// DashOS – liest aus, was gerade auf dem PC läuft (Windows-Mediensteuerung) + Lautstärke
 // Funktioniert mit allem, was Windows kennt: Browser (YouTube Music, YouTube), Spotify, usw.
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
 const SCRIPT = String.raw`
-$ErrorActionPreference = 'SilentlyContinue'
+$ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$cmdFile = $args[0]
+$logFile = $args[1]
+function Log($m) { try { Add-Content -Path $logFile -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $m) } catch {} }
+
+# ---------- Lautstärke (Windows Core Audio) ----------
+try {
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+[Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioEndpointVolume {
+  int f(); int g(); int h(); int i();
+  int SetMasterVolumeLevelScalar(float fLevel, Guid pguidEventContext);
+  int j();
+  int GetMasterVolumeLevelScalar(out float pfLevel);
+  int k(); int l(); int m(); int n();
+  int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, Guid pguidEventContext);
+  int GetMute(out bool pbMute);
+}
+[Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice { int Activate(ref Guid id, int clsCtx, int activationParams, out IAudioEndpointVolume aev); }
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator { int f(); int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint); }
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorComObject { }
+public class DashAudio {
+  static IAudioEndpointVolume Vol() {
+    var en = new MMDeviceEnumeratorComObject() as IMMDeviceEnumerator;
+    IMMDevice dev = null; Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0, 1, out dev));
+    IAudioEndpointVolume v = null; var id = typeof(IAudioEndpointVolume).GUID;
+    Marshal.ThrowExceptionForHR(dev.Activate(ref id, 23, 0, out v)); return v;
+  }
+  public static float Get() { float v = -1; Vol().GetMasterVolumeLevelScalar(out v); return v; }
+  public static void Set(float v) { if (v < 0) v = 0; if (v > 1) v = 1; Vol().SetMasterVolumeLevelScalar(v, Guid.Empty); }
+}
+'@
+  $hasAudio = $true
+} catch { $hasAudio = $false; Log ("Audio: " + $_) }
+
+# ---------- Mediensteuerung (WinRT) ----------
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
   $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation` + '`' + String.raw`1'
@@ -15,34 +53,68 @@ function Await($op, [Type]$t) { $task = $asTask.MakeGenericMethod($t).Invoke($nu
 
 [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime] | Out-Null
 [Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime] | Out-Null
-$mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+[Windows.Storage.Streams.DataReader,Windows.Storage.Streams,ContentType=WindowsRuntime] | Out-Null
+try {
+  $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+} catch { Log ("Manager: " + $_) }
 
-$cmdFile = $args[0]
+function ReadArt($thumb) {
+  $st = Await ($thumb.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+  $type = 'image/png'
+  if ($st.ContentType) { $type = $st.ContentType }
+  $bytes = $null
+  try {
+    $size = [uint32]$st.Size
+    $rd = [Windows.Storage.Streams.DataReader]::new($st.GetInputStreamAt(0))
+    Await ($rd.LoadAsync($size)) ([uint32]) | Out-Null
+    $bytes = New-Object byte[] $size
+    $rd.ReadBytes($bytes)
+  } catch {
+    Log ("Cover (DataReader): " + $_)
+    $ns = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st)
+    $ms = New-Object System.IO.MemoryStream
+    $ns.CopyTo($ms)
+    $bytes = $ms.ToArray()
+  }
+  if ($bytes -and $bytes.Length -gt 0) { return "data:$type;base64," + [Convert]::ToBase64String($bytes) }
+  return ''
+}
+
 $lastKey = ''
+$artTries = 0
 $tick = 0
 while ($true) {
   $did = $false
   if (Test-Path $cmdFile) {
     $cmd = (Get-Content $cmdFile -Raw).Trim()
     Remove-Item $cmdFile -Force
-    $s = $mgr.GetCurrentSession()
-    if ($s) {
-      $parts = $cmd -split ' '
-      switch ($parts[0]) {
-        'toggle' { Await ($s.TryTogglePlayPauseAsync()) ([bool]) | Out-Null }
-        'next'   { Await ($s.TrySkipNextAsync()) ([bool]) | Out-Null }
-        'prev'   { Await ($s.TrySkipPreviousAsync()) ([bool]) | Out-Null }
-        'seek'   { Await ($s.TryChangePlaybackPositionAsync([long]([double]$parts[1] * 10000000))) ([bool]) | Out-Null }
+    $parts = $cmd -split ' '
+    try {
+      if ($parts[0] -eq 'vol' -and $hasAudio) { [DashAudio]::Set([float]$parts[1]) }
+      elseif ($parts[0] -eq 'volstep' -and $hasAudio) { [DashAudio]::Set([DashAudio]::Get() + [float]$parts[1]) }
+      else {
+        $s = $mgr.GetCurrentSession()
+        if ($s) {
+          switch ($parts[0]) {
+            'toggle' { Await ($s.TryTogglePlayPauseAsync()) ([bool]) | Out-Null }
+            'next'   { Await ($s.TrySkipNextAsync()) ([bool]) | Out-Null }
+            'prev'   { Await ($s.TrySkipPreviousAsync()) ([bool]) | Out-Null }
+            'seek'   { Await ($s.TryChangePlaybackPositionAsync([long]([double]$parts[1] * 10000000))) ([bool]) | Out-Null }
+          }
+          Start-Sleep -Milliseconds 150
+        }
       }
-      Start-Sleep -Milliseconds 150
-    }
+    } catch { Log ("Befehl " + $cmd + ": " + $_) }
     $did = $true
   }
 
   if ($did -or $tick % 5 -eq 0) {
+    $vol = -1
+    if ($hasAudio) { try { $vol = [math]::Round([DashAudio]::Get(), 3) } catch {} }
     try {
-      $s = $mgr.GetCurrentSession()
-      if (-not $s) { '{"ready":false}' }
+      $s = $null
+      if ($mgr) { $s = $mgr.GetCurrentSession() }
+      if (-not $s) { (@{ ready = $false; volume = $vol } | ConvertTo-Json -Compress) }
       else {
         $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
         $info = $s.GetPlaybackInfo()
@@ -50,29 +122,21 @@ while ($true) {
         $playing = ($info.PlaybackStatus -eq 'Playing')
         $key = "$($p.Title)|$($p.Artist)"
         $art = $null
-        if ($key -ne $lastKey) {
-          $lastKey = $key
-          $art = ''
-          if ($p.Thumbnail) {
-            try {
-              $st = Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-              $ns = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st)
-              $ms = New-Object System.IO.MemoryStream
-              $ns.CopyTo($ms)
-              $type = if ($st.ContentType) { $st.ContentType } else { 'image/png' }
-              $art = "data:$type;base64," + [Convert]::ToBase64String($ms.ToArray())
-            } catch { $art = '' }
-          }
-        }
+        if ($key -ne $lastKey) { $lastKey = $key; $artTries = 0; $art = '' }
+        # Cover kommt bei Browsern oft erst kurz nach dem Titel: ein paar Mal nachfragen
+        if ($artTries -lt 6 -and $p.Thumbnail) {
+          try { $a = ReadArt $p.Thumbnail; if ($a) { $art = $a; $artTries = 99 } else { $artTries++ } }
+          catch { $artTries++; Log ("Cover: " + $_) }
+        } elseif ($artTries -lt 6) { $artTries++ }
         $pos = $tl.Position.TotalSeconds
         $dur = ($tl.EndTime - $tl.StartTime).TotalSeconds
         if ($playing) { $pos += ([DateTimeOffset]::Now - $tl.LastUpdatedTime).TotalSeconds }
         if ($dur -gt 0 -and $pos -gt $dur) { $pos = $dur }
-        $o = [ordered]@{ ready = $true; title = $p.Title; artist = $p.Artist; album = $p.AlbumTitle; playing = $playing; time = $pos; duration = $dur; app = $s.SourceAppUserModelId }
+        $o = [ordered]@{ ready = $true; title = $p.Title; artist = $p.Artist; album = $p.AlbumTitle; playing = $playing; time = $pos; duration = $dur; app = $s.SourceAppUserModelId; volume = $vol }
         if ($art -ne $null) { $o.art = $art }
         $o | ConvertTo-Json -Compress
       }
-    } catch { '{"ready":false}' }
+    } catch { Log ("Status: " + $_); (@{ ready = $false; volume = $vol } | ConvertTo-Json -Compress) }
   }
   $tick++
   Start-Sleep -Milliseconds 200
@@ -80,18 +144,20 @@ while ($true) {
 `;
 
 function startMedia(dataDir, onState) {
-  if (process.platform !== 'win32') return { send: () => {} };
+  if (process.platform !== 'win32') return { send: () => {}, stop: () => {} };
 
   const scriptPath = path.join(dataDir, 'dashos-media.ps1');
   const cmdPath = path.join(dataDir, 'dashos-media.cmd.txt');
+  const logPath = path.join(dataDir, 'dashos-media.log');
   fs.writeFileSync(scriptPath, '\ufeff' + SCRIPT, 'utf8');
+  try { fs.writeFileSync(logPath, ''); } catch (e) { /* egal */ }
 
   let state = { ready: false };
   let art = '';
   let child = null;
 
   function run() {
-    child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath, cmdPath], { windowsHide: true });
+    child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath, cmdPath, logPath], { windowsHide: true });
     let buf = '';
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (d) => {
@@ -103,14 +169,16 @@ function startMedia(dataDir, onState) {
         if (!line.startsWith('{')) continue;
         try {
           const s = JSON.parse(line);
-          if (typeof s.art === 'string') art = s.art;
+          if (typeof s.art === 'string' && s.art) art = s.art;
+          if (s.art === '') art = '';
           if (!s.ready) art = '';
           state = { ...s, art };
           onState(state);
         } catch (e) { /* ignorieren */ }
       }
     });
-    child.on('exit', () => setTimeout(run, 2000)); // falls es abstürzt: neu starten
+    child.stderr.on('data', (d) => { try { fs.appendFileSync(logPath, String(d)); } catch (e) { /* egal */ } });
+    child.on('exit', () => setTimeout(run, 2000));
   }
   run();
 
