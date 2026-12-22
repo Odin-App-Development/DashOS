@@ -866,6 +866,7 @@ function setupUpdates() {
    und nicht, während jemand gerade tippt oder klickt. */
 let autoT = null;
 let updWin = null;
+let updProbe = false;
 function scheduleAutoInstall() {
   clearTimeout(autoT);
   if (updateState.status !== 'ready' || quitting) return;
@@ -875,9 +876,10 @@ function scheduleAutoInstall() {
   if (!fullscreen && (fresh || idle >= 20)) { showUpdateScreen(); return; }
   autoT = setTimeout(scheduleAutoInstall, 5000);
 }
-function showUpdateScreen() {
+function showUpdateScreen(probe) {
   if (alive(updWin)) return;
-  log('Update wird automatisch installiert:', updateState.version);
+  updProbe = probe === true;
+  if (!updProbe) log('Update wird automatisch installiert:', updateState.version);
   const area = screen.getPrimaryDisplay().bounds;
   updWin = new BrowserWindow({
     x: area.x, y: area.y, width: area.width, height: area.height,
@@ -887,12 +889,14 @@ function showUpdateScreen() {
   });
   updWin.setAlwaysOnTop(true, 'screen-saver');
   updWin.setIgnoreMouseEvents(true);
-  updWin.loadFile(path.join(__dirname, 'src', 'update.html'), { query: { v: updateState.version || '' } });
+  updWin.loadFile(path.join(__dirname, 'src', 'update.html'), { query: { v: updateState.version || app.getVersion() } });
   updWin.once('ready-to-show', () => { if (alive(updWin)) updWin.showInactive(); });
   // Sicherheitsnetz: installiert auch, wenn die Animation hängt
-  setTimeout(() => installUpdate(), 9000);
+  if (updProbe) setTimeout(endProbe, 9000); else setTimeout(() => installUpdate(), 9000);
 }
-ipcMain.on('update:go', () => installUpdate());
+// Vorschau aus dem Admin-Modus: nur ansehen, nichts installieren
+function endProbe() { if (updProbe && alive(updWin)) updWin.destroy(); updProbe = false; }
+ipcMain.on('update:go', () => { if (updProbe) setTimeout(endProbe, 900); else installUpdate(); });
 
 function neuStarten() {
   const offen = alive(dashWin) && dashWin.isVisible();
@@ -968,6 +972,12 @@ ipcMain.on('dev:devtools', (_e, name) => {
   if (!isDev()) return;
   const w = winByName(name);
   if (alive(w)) w.webContents.openDevTools({ mode: 'detach' });
+});
+ipcMain.on('admin:play', (_e, was) => {
+  if (!isDev() || !browser) return;
+  if (was === 'intro-lang' || was === 'intro-kurz') browser.playIntro(was === 'intro-lang');
+  else if (was === 'suche') browser.previewSearch();
+  else if (was === 'update') showUpdateScreen(true);
 });
 ipcMain.on('dev:reload', () => {
   if (!isDev()) return;

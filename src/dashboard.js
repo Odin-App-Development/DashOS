@@ -941,14 +941,25 @@ async function loadNotes() {
   renderNotes();
 }
 
-/* ---------- Entwicklermodus ---------- */
-let devTimer = null;
+/* ---------- Admin-Modus (versteckt: siebenmal auf die Versionsnummer in den Einstellungen klicken) ---------- */
+let devTimer = null, devFrei = false, devKlicks = 0, devKlickT = null;
+$('versionFull').addEventListener('click', () => {
+  if (settings.dev || devFrei) return;
+  clearTimeout(devKlickT); devKlickT = setTimeout(() => { devKlicks = 0; }, 1500);
+  if (++devKlicks < 7) return;
+  devKlicks = 0; devFrei = true;
+  applyDev();
+  $('devRow').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => $('devPw').focus({ preventScroll: true }), 450);
+});
+document.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', () => api.send('admin:play', b.dataset.play)));
 function applyDev() {
   const on = !!settings.dev;
   $('navDev').hidden = !on;
+  $('devGroup').hidden = $('devRow').hidden = !on && !devFrei;
   $('devForm').hidden = on;
   $('devOn').hidden = !on;
-  $('devSub').textContent = on ? 'Ist entsperrt. Die Seite „Entwickler“ ist in der Seitenleiste.' : 'Werkzeuge zum Testen und Fehlersuchen. Nur mit Passwort.';
+  $('devSub').textContent = on ? 'Ist entsperrt. Die Seite „Admin“ ist in der Seitenleiste.' : 'Werkzeuge zum Testen und Fehlersuchen. Nur mit Passwort.';
   setSwitch($('devStartSw'), !!settings.devStart);
   if (!on && activePage() === 'dev') goTo('settings');
   devPoll();
@@ -969,7 +980,7 @@ $('devForm').addEventListener('submit', async (e) => {
     const s = await api.invoke('app:info');
     if (s && s.settings) applySettings(s.settings);
     if (!settings.dev) applySettings({ ...settings, dev: true });
-    toast('Entwicklermodus ist aktiv');
+    toast('Admin-Modus ist aktiv');
   } else {
     $('devErr').textContent = 'Falsches Passwort';
     const row = $('devRow');
@@ -989,11 +1000,12 @@ $('dvUpdate').addEventListener('click', () => api.send('update:check'));
 $('devStartSw').addEventListener('click', () => set({ devStart: !settings.devStart }));
 async function devLogout() {
   const s = await api.invoke('dev:lock');
+  devFrei = false;
   goTo('settings');
   applySettings(s && typeof s === 'object' ? s : { ...settings, dev: false });
   if (settings.dev) applySettings({ ...settings, dev: false });
   $('devPw').value = '';
-  toast('Vom Entwicklermodus abgemeldet');
+  toast('Vom Admin-Modus abgemeldet');
 }
 ['dvLock', 'dvOut', 'devOut'].forEach((id) => $(id).addEventListener('click', devLogout));
 function devPoll() {

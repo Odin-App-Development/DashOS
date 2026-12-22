@@ -278,6 +278,22 @@ function createBrowser(d) {
     setTimeout(start, 500);
     view.webContents.loadFile(path.join(d.src, 'search.html'), { query: { q: text.slice(0, 120), host } });
   }
+  // Vorschau aus dem Admin-Modus, ohne etwas zu suchen
+  function previewSearch() {
+    const t = active(); if (!t || !t.view) return;
+    endSearch();
+    const view = new WebContentsView({ webPreferences: { preload: d.preload } });
+    view.setBackgroundColor('#00000000');
+    view.setBounds(t.view.getBounds());
+    const fx = searchFx = { view, id: t.id, t: 0 };
+    view.webContents.once('did-finish-load', () => {
+      if (searchFx !== fx) return;
+      win.contentView.addChildView(view);
+      fx.t = setTimeout(() => { if (searchFx === fx) view.webContents.send('search:leave'); }, 2200);
+      setTimeout(() => { if (searchFx === fx) endSearch(); }, 4500);
+    });
+    view.webContents.loadFile(path.join(d.src, 'search.html'), { query: { q: 'So sieht eine Suche aus', host: 'www.google.com' } });
+  }
   ipc.on('search:done', (e) => { if (searchFx && e.sender === searchFx.view.webContents) endSearch(); });
   const isSearch = (url) => url.startsWith(SEARCH[d.settings().searchEngine] || SEARCH.google);
 
@@ -929,6 +945,7 @@ function createBrowser(d) {
     dashTab,
     dashWC: () => dashTab.view && dashTab.view.webContents,
     playIntro,
+    previewSearch,
     // nach einem kurzen Neustart wieder denselben Tab zeigen
     showLastTab() { const i = saved.findIndex((s) => s && s.active); const t = i >= 0 && tabs.find((x) => x.kind === 'web' && x.url === saved[i].url); if (t) activate_(t.id); return !!t; },
     showDash() { activate_(dashTab.id); },

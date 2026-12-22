@@ -75,9 +75,9 @@
           <svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.6 4.9-1.7 1 .2 2-1.8 1.8-2-.2-1 1.7h-2.6l-1-1.7-2 .2-1.8-1.8.2-2-1.7-1v-2.6l1.7-1-.2-2 1.8-1.8 2 .2 1-1.7h2.6l1 1.7 2-.2 1.8 1.8-.2 2 1.7 1z"/></svg>
           <span>Einstellungen</span>
         </button>
-        <button class="nav-item" data-page="dev" id="navDev" hidden title="Entwickler">
+        <button class="nav-item" data-page="dev" id="navDev" hidden title="Admin">
           <svg viewBox="0 0 24 24"><path d="M8.6 6.4 3 12l5.6 5.6 1.4-1.4L5.8 12 10 7.8zm6.8 0L14 7.8l4.2 4.2-4.2 4.2 1.4 1.4L21 12zM13.1 4l-4 16h1.8l4-16z"/></svg>
-          <span>Entwickler</span>
+          <span>Admin</span>
         </button>
       </div>
 
@@ -533,14 +533,14 @@
           <button class="btn red" id="quit">Beenden</button>
         </div>
 
-        <div class="s-group">Entwickler</div>
-        <div class="setting" id="devRow">
+        <div class="s-group" id="devGroup" hidden>Admin</div>
+        <div class="setting" id="devRow" hidden>
           <div>
-            <div class="s-title">Entwicklermodus</div>
+            <div class="s-title">Admin-Modus</div>
             <div class="s-sub" id="devSub">Werkzeuge zum Testen und Fehlersuchen. Nur mit Passwort.</div>
           </div>
           <form class="dev-unlock" id="devForm" autocomplete="off">
-            <input class="field" id="devPw" type="password" placeholder="Passwort" aria-label="Passwort für den Entwicklermodus" autocomplete="off">
+            <input class="field" id="devPw" type="password" placeholder="Passwort" aria-label="Passwort für den Admin-Modus" autocomplete="off">
             <button class="btn" type="submit" id="devBtn">Entsperren</button>
           </form>
           <div class="dev-on" id="devOn" hidden><span class="dev-badge">Aktiv</span><button class="btn" type="button" id="devGo">Öffnen</button><button class="btn" type="button" id="devOut">Abmelden</button></div>
@@ -551,10 +551,25 @@
       <!-- ENTWICKLER -->
       <section class="page" data-page="dev">
         <div class="page-head">
-          <h1 class="page-title">Entwickler</h1>
+          <h1 class="page-title">Admin</h1>
           <div style="display:flex;align-items:center;gap:16px"><span class="dev-live" id="devLive"><i></i>Live</span>
           <button class="btn" type="button" id="dvOut">Abmelden</button></div>
         </div>
+        <div class="s-group">Animationen abspielen</div>
+        <div class="setting">
+          <div><div class="s-title">Intro beim Öffnen</div><div class="s-sub">Die lange Fassung mit „Introducing“ oder die kurze.</div></div>
+          <div class="dev-row"><button class="btn" data-play="intro-lang">Lang</button><button class="btn" data-play="intro-kurz">Kurz</button></div>
+        </div>
+        <div class="setting">
+          <div><div class="s-title">Suche</div><div class="s-sub">Wie beim Suchen, nur ohne eine Seite zu öffnen.</div></div>
+          <button class="btn" data-play="suche">Abspielen</button>
+        </div>
+        <div class="setting">
+          <div><div class="s-title">Update-Bildschirm</div><div class="s-sub">Nur zum Ansehen, es wird nichts installiert.</div></div>
+          <button class="btn" data-play="update">Abspielen</button>
+        </div>
+
+        <div class="s-group">Dieser PC</div>
         <div class="dev-grid" id="devGrid">
           <div class="card dev-card"><div class="eyebrow">Versionen</div><div class="dev-kv" id="dvVersions"></div></div>
           <div class="card dev-card"><div class="eyebrow">Laufzeit</div><div class="dev-big" id="dvUptime">–</div><div class="pc-sub" id="dvPlatform">–</div></div>
@@ -598,7 +613,7 @@
         </div>
 
         <div class="setting danger">
-          <div><div class="s-title">Vom Entwicklermodus abmelden</div><div class="s-sub">Blendet diese Seite wieder aus. Zum Zurückkommen braucht man wieder das Passwort.</div></div>
+          <div><div class="s-title">Vom Admin-Modus abmelden</div><div class="s-sub">Blendet diese Seite wieder aus. Zum Zurückkommen braucht man wieder das Passwort.</div></div>
           <button class="btn" id="dvLock">Abmelden</button>
         </div>
       </section>
