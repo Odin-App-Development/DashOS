@@ -3,7 +3,7 @@ const liveApp = require('./live-app');
 if (liveApp.boot()) return; // neuerer Live-Code läuft stattdessen
 const {
   app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer,
-  protocol, net: enet, clipboard, globalShortcut, crashReporter, powerMonitor
+  protocol, net: enet, clipboard, globalShortcut, crashReporter, powerMonitor, Notification
 } = require('electron');
 const { pathToFileURL } = require('url');
 const path = require('path');
@@ -156,7 +156,7 @@ function loadSettings() {
   // Wer DashOS schon benutzt hat, braucht keine Ersteinrichtung
   if (existed && raw && raw.onboarded === undefined) settings.onboarded = true;
   // Wer DashOS schon mit Dock benutzt, behält es
-  if (existed && raw && raw.extras === undefined) settings.extras = settings.onboarded;
+  if (existed && raw && raw.extras === undefined) settings.extras = settings.onboarded && !liveApp.zip();
   if (existed && raw && raw.voice === undefined) settings.voice = true;
   if (!settings.name) {
     const u = os.userInfo().username || '';
@@ -840,11 +840,13 @@ function setUpdate(status, extra) {
 }
 
 function checkUpdates() {
+  if (liveApp.zip()) { if (liveApp.jetzt) liveApp.jetzt(); return; }
   if (!autoUpdater || !app.isPackaged || updateState.status === 'ready') return;
   autoUpdater.checkForUpdates().catch((e) => { log('Update-Prüfung:', e && e.message); setUpdate('error'); });
 }
 
 function setupUpdates() {
+  if (liveApp.zip()) { setUpdate('latest'); return; } // ohne Installation: live-app.js holt neue Versionen
   if (!autoUpdater || !app.isPackaged) { setUpdate('dev'); return; }
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
@@ -890,9 +892,23 @@ function showUpdateScreen() {
 }
 ipcMain.on('update:go', () => installUpdate());
 
+function neuStarten() {
+  const offen = alive(dashWin) && dashWin.isVisible();
+  app.relaunch({ args: offen ? ['--live-show'] : ['--hidden'] });
+  quitting = true; app.quit();
+  setTimeout(() => app.exit(0), 5000); // bleibt beim Beenden etwas hängen, trotzdem neu starten
+}
+// Ohne Installer gibt es kein Symbol: beim ersten Start eins auf den Desktop legen
+function zipSymbol() {
+  if (process.platform !== 'win32' || !liveApp.zip() || settings.zipSymbol === process.execPath) return;
+  try { shell.writeShortcutLink(path.join(app.getPath('desktop'), 'DashOS.lnk'), { target: process.execPath, cwd: path.dirname(process.execPath), description: 'DashOS' }); settings.zipSymbol = process.execPath; saveSettings(); } catch (e) { log('Desktop-Symbol:', e); }
+}
+
 function installUpdate() {
-  if (!autoUpdater || updateState.status !== 'ready' || quitting) return;
+  if (updateState.status !== 'ready' || quitting) return;
   log('Installiere Update', updateState.version);
+  if (liveApp.zip()) { neuStarten(); return; }
+  if (!autoUpdater) return;
   quitting = true;
   try { autoUpdater.quitAndInstall(true, true); } catch (e) { log('Update-Installation:', e); quitting = false; }
 }
@@ -1524,12 +1540,12 @@ if (gotLock) {
     if (process.platform !== 'win32') setInterval(() => { if (settings.extras) readClipboard(); }, 1500);
     refreshWeather();
     setInterval(refreshWeather, 20 * 60 * 1000);
-    liveApp.start({ log, neuladen: reloadUi, neustart: () => {
-      const offen = alive(dashWin) && dashWin.isVisible();
-      app.relaunch({ args: offen ? ['--live-show'] : ['--hidden'] });
-      quitting = true; app.quit();
-      setTimeout(() => app.exit(0), 5000); // bleibt beim Beenden etwas hängen, trotzdem neu starten
-    } });
+    liveApp.start({
+      log, neuladen: reloadUi, neustart: neuStarten,
+      bereit: (version) => { setUpdate('ready', { version, percent: 100 }); scheduleAutoInstall(); },
+      zuAlt: (version) => { const n = new Notification({ title: `DashOS ${version} ist da`, body: 'Für diese Version brauchst du eine neue ZIP-Datei von der Webseite.' }); n.on('click', () => shell.openExternal('https://odin-app-development.github.io/DashOS/')); n.show(); }
+    });
+    zipSymbol();
     if (process.argv.includes('--live-show')) setTimeout(() => { openDashboard(); browser.showLastTab(); }, 300);
     if (!app.isPackaged && process.env.DASHOS_LIVE) startLive(process.env.DASHOS_LIVE);
   });

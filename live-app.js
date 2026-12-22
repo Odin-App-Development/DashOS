@@ -1,6 +1,8 @@
 // Live-Modus in der installierten App: schaut alle 20 Sekunden auf GitHub nach neuem Code
 // und übernimmt ihn sofort, ohne Installation. Gilt nur bis ENDE, danach läuft wieder alles
 // ganz normal über die richtigen Updates.
+// Ausnahme: die Fassung ohne Installation (ZIP). Sie hat keinen Installer für Updates und holt sich
+// deshalb auf demselben Weg dauerhaft jede veröffentlichte Version (v1.2.3), nicht den Zwischenstand.
 const { app, net } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -18,7 +20,12 @@ const BASE = () => path.join(app.getPath('userData'), 'live');
 const CODE = () => path.join(BASE(), 'code');
 const INFO = () => path.join(BASE(), 'info.json');
 const MARK = () => path.join(BASE(), 'startet');
-const aktiv = () => app.isPackaged && Date.now() < ENDE;
+const NEU = () => path.join(BASE(), 'neu');
+const zip = () => { try { return app.isPackaged && fs.existsSync(path.join(process.resourcesPath, 'ohne-installation.txt')); } catch (e) { return false; } };
+const aktiv = () => app.isPackaged && (Date.now() < ENDE || zip());
+const PAKET = () => JSON.parse(fs.readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8'));
+const neuer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+exports.zip = zip;
 const lesen = () => { try { return JSON.parse(fs.readFileSync(INFO(), 'utf8')); } catch (e) { return {}; } };
 const merken = (x) => { fs.mkdirSync(BASE(), { recursive: true }); fs.writeFileSync(INFO(), JSON.stringify({ ...lesen(), ...x })); };
 const laufzeit = (f) => (/^[\w-]+\.js$/.test(f) && f !== 'live.js') || (/^src\/[\w./-]+$/.test(f) && !f.includes('..')) || f === 'build/icon.png';
@@ -31,16 +38,27 @@ exports.boot = () => {
   if (global.__dashosLive) return false;
   try {
     if (!aktiv()) { fs.rmSync(BASE(), { recursive: true, force: true }); return false; }
-    const i = lesen();
-    if (!i.sha || i.basis !== app.getVersion() || !fs.existsSync(path.join(CODE(), 'main.js'))) return false;
+    // Läuft DashOS schon, hier nichts anfassen: main.js beendet diesen zweiten Start gleich
+    if (!app.requestSingleInstanceLock()) return false;
+    let i = lesen();
+    if (i.basis && i.basis !== PAKET().version) { fs.rmSync(BASE(), { recursive: true, force: true }); return false; }
+    if (i.neu && fs.existsSync(path.join(NEU(), 'main.js'))) { // fertig geladene Version übernehmen
+      fs.rmSync(CODE(), { recursive: true, force: true });
+      fs.renameSync(NEU(), CODE());
+      try { fs.unlinkSync(MARK()); } catch (e) { /* gab keine */ }
+      merken({ sha: i.neu.sha, version: i.neu.version, neu: null });
+      i = lesen();
+    }
+    if (!i.sha || !fs.existsSync(path.join(CODE(), 'main.js'))) return false;
     if (fs.existsSync(MARK())) { // letzter Start mit diesem Code ging schief: weglassen
       fs.rmSync(CODE(), { recursive: true, force: true });
       fs.unlinkSync(MARK());
-      merken({ sha: '', kaputt: i.sha });
+      merken({ sha: '', version: '', kaputt: i.sha });
       return false;
     }
     fs.writeFileSync(MARK(), i.sha);
     global.__dashosLive = i.sha;
+    if (i.version && app.setVersion) app.setVersion(i.version); // sonst zeigt die ZIP-Fassung ihre alte Nummer
     process.env.NODE_PATH = path.join(app.getAppPath(), 'node_modules');
     require('module').Module._initPaths();
     require(path.join(CODE(), 'main.js'));
@@ -58,27 +76,41 @@ const hol = async (url) => {
   return Buffer.from(await r.arrayBuffer());
 };
 
-exports.start = ({ log, neuladen, neustart }) => {
+exports.start = ({ log, neuladen, neustart, bereit, zuAlt }) => {
   if (!aktiv()) return;
-  if (global.__dashosLive) setTimeout(() => { try { fs.unlinkSync(MARK()); } catch (e) { /* egal */ } }, 6000);
+  const laeuftGut = () => { try { fs.unlinkSync(MARK()); } catch (e) { /* egal */ } };
+  if (global.__dashosLive) { setTimeout(laeuftGut, 6000); app.on('will-quit', laeuftGut); }
   let fertig = global.__dashosLive || '';
   let laeuft = false;
-  const pruefen = async () => {
+  let zuletzt = 0;
+  const pruefen = async (sofort) => {
     if (laeuft) return;
-    if (Date.now() >= ENDE) { clearInterval(uhr); return; }
+    const fest = Date.now() >= ENDE; // nach dem Live-Tag nur noch veröffentlichte Versionen
+    if (fest && !zip()) { clearInterval(uhr); return; }
+    if (fest && sofort !== true && Date.now() - zuletzt < 600000) return; // alle 10 Minuten reicht
+    zuletzt = Date.now();
     laeuft = true;
     try {
-      const m = (await hol(GIT)).toString('latin1').match(/([0-9a-f]{40}) refs\/heads\/main\b/);
-      const sha = m && m[1];
+      const refs = (await hol(GIT)).toString('latin1');
+      let sha = '', version = '';
+      if (fest) {
+        version = lesen().neu ? lesen().neu.version : lesen().version || PAKET().version;
+        for (const t of refs.matchAll(/([0-9a-f]{40}) refs\/tags\/v(\d+\.\d+\.\d+)(\^\{\})?(?=\n|$)/g)) if (neuer(t[2], version) || (t[2] === version && sha)) { sha = t[1]; version = t[2]; }
+      } else { const m = refs.match(/([0-9a-f]{40}) refs\/heads\/main\b/); sha = m && m[1]; }
       if (!sha || sha === fertig || sha === lesen().kaputt) return;
       const baum = JSON.parse(await hol(TREE(sha))).tree.filter((x) => x.type === 'blob' && laufzeit(x.path));
       if (!baum.some((x) => x.path === 'main.js') || !baum.some((x) => x.path === 'live-app.js')) return;
+      if (fest) { // neue Bausteine stecken nur in einer neuen ZIP
+        const p = JSON.parse(await hol(RAW(sha, 'package.json'))), alt = PAKET();
+        const el = String((p.build || {}).electronVersion || '').split('+')[0];
+        if (JSON.stringify(p.dependencies) !== JSON.stringify(alt.dependencies) || (el && el !== process.versions.electron.split('+')[0])) { fertig = sha; log('ZIP zu alt für', version); zuAlt(version); return; }
+      }
       const geaendert = [];
       for (const x of baum) {
         let alt = null; try { alt = fs.readFileSync(path.join(__dirname, x.path)); } catch (e) { /* neu */ }
         if (!alt || !gleich(alt, x.sha)) geaendert.push(x);
       }
-      if (!geaendert.length) { fertig = sha; if (global.__dashosLive) merken({ sha }); return; }
+      if (!geaendert.length && !fest) { fertig = sha; if (global.__dashosLive) merken({ sha }); return; }
       const neu = new Map();
       for (const x of geaendert) {
         const buf = await hol(RAW(sha, x.path));
@@ -87,13 +119,23 @@ exports.start = ({ log, neuladen, neustart }) => {
         neu.set(x.path, buf);
       }
       const schreib = (dir, f, buf) => { const p = path.join(dir, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, buf); };
+      if (fest) { // vollständig daneben legen, übernommen wird beim nächsten Start
+        fs.rmSync(NEU(), { recursive: true, force: true });
+        for (const x of baum) if (x.path !== 'main.js') schreib(NEU(), x.path, neu.get(x.path) || fs.readFileSync(path.join(__dirname, x.path)));
+        schreib(NEU(), 'main.js', neu.get('main.js') || fs.readFileSync(path.join(__dirname, 'main.js')));
+        merken({ neu: { sha, version }, basis: PAKET().version });
+        fertig = sha;
+        log('Neue Version geladen:', version);
+        bereit(version);
+        return;
+      }
       const nurOberflaeche = geaendert.every((x) => x.path.startsWith('src/'));
       if (!global.__dashosLive) {
         // erster Live-Stand: alles einmal vollständig neben die App legen
         fs.rmSync(CODE(), { recursive: true, force: true });
         for (const x of baum) schreib(CODE(), x.path, neu.get(x.path) || fs.readFileSync(path.join(__dirname, x.path)));
       } else for (const [f, buf] of neu) schreib(CODE(), f, buf);
-      merken({ sha, basis: app.getVersion() });
+      merken({ sha, basis: PAKET().version });
       fertig = sha;
       log('Live: neu', sha.slice(0, 7), geaendert.map((x) => x.path).join(', '));
       if (global.__dashosLive && nurOberflaeche) neuladen(); else neustart();
@@ -101,4 +143,5 @@ exports.start = ({ log, neuladen, neustart }) => {
   };
   const uhr = setInterval(pruefen, TAKT);
   setTimeout(pruefen, 5000);
+  exports.jetzt = () => pruefen(true);
 };
