@@ -1,7 +1,7 @@
 // DashOS – Hauptprozess
 const {
   app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer,
-  protocol, net: enet, clipboard, globalShortcut, crashReporter
+  protocol, net: enet, clipboard, globalShortcut, crashReporter, powerMonitor
 } = require('electron');
 const { pathToFileURL } = require('url');
 const path = require('path');
@@ -96,7 +96,8 @@ const DEFAULTS = {
   dev: false,
   devStart: false,
   taskbarMode: 'windows', // 'windows' | 'win11' | 'own'
-  barPins: []
+  barPins: [],
+  startPins: null // null = noch nie angepasst -> Vorschläge
 };
 let settings = { ...DEFAULTS };
 
@@ -326,6 +327,7 @@ function setFullscreen(fs) {
     for (const w of [dockWin, taskWin, lyricsWin, barWin]) if (alive(w)) w.hide();
   } else if (splashDone) {
     showAll();
+    if (updateState.status === 'ready') scheduleAutoInstall();
   }
 }
 // Hängt der Musik-Helfer, darf das Dock nicht für immer versteckt bleiben
@@ -799,14 +801,46 @@ function setupUpdates() {
   autoUpdater.on('update-available', (i) => setUpdate('downloading', { version: i.version, percent: 0 }));
   autoUpdater.on('download-progress', (p) => setUpdate('downloading', { percent: Math.round(p.percent || 0) }));
   autoUpdater.on('update-not-available', () => setUpdate('latest'));
-  autoUpdater.on('update-downloaded', (i) => setUpdate('ready', { version: i.version, percent: 100 }));
+  autoUpdater.on('update-downloaded', (i) => { setUpdate('ready', { version: i.version, percent: 100 }); scheduleAutoInstall(); });
   autoUpdater.on('error', (e) => { log('Update-Fehler:', e && e.message); quitting = false; setUpdate('error'); });
   setTimeout(checkUpdates, 4000);
-  setInterval(checkUpdates, 30 * 60 * 1000);
+  setInterval(checkUpdates, 10 * 60 * 1000); // alle 10 Minuten nachsehen
 }
 
+/* Update installiert sich von selbst – aber nie mitten im Spiel/Video
+   und nicht, während jemand gerade tippt oder klickt. */
+let autoT = null;
+let updWin = null;
+function scheduleAutoInstall() {
+  clearTimeout(autoT);
+  if (updateState.status !== 'ready' || quitting) return;
+  let idle = 999;
+  try { idle = powerMonitor.getSystemIdleTime(); } catch (e) { /* egal */ }
+  const fresh = process.uptime() < 90;           // gerade erst gestartet: sofort
+  if (!fullscreen && (fresh || idle >= 20)) { showUpdateScreen(); return; }
+  autoT = setTimeout(scheduleAutoInstall, 5000);
+}
+function showUpdateScreen() {
+  if (alive(updWin)) return;
+  log('Update wird automatisch installiert:', updateState.version);
+  const area = screen.getPrimaryDisplay().bounds;
+  updWin = new BrowserWindow({
+    x: area.x, y: area.y, width: area.width, height: area.height,
+    frame: false, transparent: true, resizable: false, movable: false, skipTaskbar: true,
+    hasShadow: false, alwaysOnTop: true, focusable: false, show: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js') }
+  });
+  updWin.setAlwaysOnTop(true, 'screen-saver');
+  updWin.setIgnoreMouseEvents(true);
+  updWin.loadFile(path.join(__dirname, 'src', 'update.html'), { query: { v: updateState.version || '' } });
+  updWin.once('ready-to-show', () => { if (alive(updWin)) updWin.showInactive(); });
+  // Sicherheitsnetz: installiert auch, wenn die Animation hängt
+  setTimeout(() => installUpdate(), 9000);
+}
+ipcMain.on('update:go', () => installUpdate());
+
 function installUpdate() {
-  if (!autoUpdater || updateState.status !== 'ready') return;
+  if (!autoUpdater || updateState.status !== 'ready' || quitting) return;
   log('Installiere Update', updateState.version);
   quitting = true;
   try { autoUpdater.quitAndInstall(true, true); } catch (e) { log('Update-Installation:', e); quitting = false; }
@@ -904,11 +938,32 @@ const BAR_POP = 440;   // Platz nach oben für Popups (durchklickbar)
 let barWinsRaw = [];
 const icons = new Map(); // exe -> dataURL
 
+// Bei Verknüpfungen (.lnk/.url) das Symbol des echten Programms holen – sonst kommt nur ein leeres Blatt
+function iconSources(p) {
+  const out = [];
+  try {
+    if (/\.lnk$/i.test(p) && process.platform === 'win32') {
+      const l = shell.readShortcutLink(p);
+      if (l.icon && fs.existsSync(l.icon)) out.push(l.icon);
+      if (l.target && fs.existsSync(l.target)) out.push(l.target);
+    } else if (/\.url$/i.test(p)) {
+      const m = fs.readFileSync(p, 'utf8').match(/^IconFile=(.+)$/mi);
+      if (m && fs.existsSync(m[1].trim())) out.push(m[1].trim());
+    }
+  } catch (e) { /* weiter mit der Datei selbst */ }
+  out.push(p);
+  return out;
+}
 async function iconFor(p) {
   if (!p) return '';
   if (icons.has(p)) return icons.get(p);
   let url = '';
-  try { url = (await app.getFileIcon(p, { size: 'large' })).toDataURL(); } catch (e) { url = ''; }
+  for (const src of iconSources(p)) {
+    try {
+      const img = await app.getFileIcon(src, { size: 'large' });
+      if (img && !img.isEmpty()) { url = img.toDataURL(); break; }
+    } catch (e) { /* nächste Quelle */ }
+  }
   icons.set(p, url);
   return url;
 }
@@ -1034,13 +1089,14 @@ function collectStartApps() {
     path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'Desktop')
   ];
   const seen = new Map();
-  const skip = /uninstall|deinstall|readme|hilfe|help|setup|website|handbuch|manual|license|lizenz/i;
+  const skip = /uninstall|deinstall|readme|hilfe|help|setup|website|handbuch|manual|license|lizenz|release notes|changelog/i;
+  const skipDir = /^(startup|autostart|administrative tools|windows-verwaltungsprogramme|accessibility|eingabehilfen|system tools|systemprogramme|maintenance|wartung)$/i;
   const walk = (dir, depth) => {
     let list = [];
     try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
     for (const d of list) {
       const full = path.join(dir, d.name);
-      if (d.isDirectory() && depth < 3) walk(full, depth + 1);
+      if (d.isDirectory() && depth < 3) { if (!skipDir.test(d.name)) walk(full, depth + 1); }
       else if (/\.(lnk|url)$/i.test(d.name)) {
         const name = d.name.replace(/\.(lnk|url)$/i, '');
         const key = name.toLowerCase();
@@ -1050,7 +1106,7 @@ function collectStartApps() {
     }
   };
   dirs.forEach((d) => walk(d, 0));
-  startApps = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  startApps = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }));
   setTimeout(() => { startApps = null; }, 5 * 60 * 1000); // nach 5 Minuten neu einlesen
   return startApps;
 }
@@ -1085,6 +1141,8 @@ function toggleStart() {
 }
 function applyStartShortcut() {
   const want = startAllowed();
+  // Windows-Taste öffnet dann das DashOS-Startmenü
+  if (desk) desk.send('winkey', want ? 'on' : 'off');
   const has = globalShortcut.isRegistered('Control+Space');
   if (want && !has) {
     if (!globalShortcut.register('Control+Space', toggleStart)) log('Strg+Leertaste ist schon von einem anderen Programm belegt');
@@ -1108,7 +1166,20 @@ ipcMain.on('start:web', (_e, text) => {
   shell.openExternal('https://www.google.com/search?q=' + encodeURIComponent(text.trim().slice(0, 500)));
   if (alive(startWin)) startWin.hide();
 });
-ipcMain.on('start:hide', () => { if (alive(startWin)) startWin.hide(); });
+ipcMain.on('start:hide', () => { if (alive(startWin)) startWin.hide(); if (alive(barWin)) barWin.webContents.send('bar:start', false); });
+ipcMain.handle('start:pins', () => {
+  if (Array.isArray(settings.startPins)) return settings.startPins;
+  // Vorschlag beim ersten Mal: bekannte Programme, die es auf dem PC gibt
+  const want = ['google chrome', 'microsoft edge', 'firefox', 'discord', 'spotify', 'steam', 'roblox player', 'roblox studio', 'minecraft launcher', 'visual studio code', 'obs studio', 'claude', 'word', 'excel', 'whatsapp'];
+  const apps = collectStartApps();
+  return want.map((w) => apps.find((a) => a.key === w)).filter(Boolean).slice(0, 12).map((a) => a.path);
+});
+ipcMain.on('start:setPins', (_e, list) => {
+  if (!Array.isArray(list)) return;
+  const apps = collectStartApps();
+  settings.startPins = list.filter((p) => typeof p === 'string' && apps.some((a) => a.path === p)).slice(0, 30);
+  saveSettings();
+});
 ipcMain.on('start:action', (_e, name) => {
   if (!startAllowed()) return;
   if (alive(startWin)) startWin.hide();
@@ -1147,7 +1218,7 @@ ipcMain.on('music:cmd', (_e, cmd, arg) => media && media.send(cmd, arg));
 ipcMain.on('music:open', () => shell.openExternal(YT_URL));
 ipcMain.on('explorer:open', () => shell.openPath(os.homedir()));
 ipcMain.on('app:quit', () => { quitting = true; app.quit(); });
-ipcMain.on('update:install', installUpdate);
+ipcMain.on('update:install', () => { if (updateState.status === 'ready') showUpdateScreen(); });
 ipcMain.on('update:check', checkUpdates);
 ipcMain.on('weather:refresh', refreshWeather);
 ipcMain.handle('app:info', () => ({
@@ -1272,6 +1343,7 @@ if (gotLock) {
       if (d.net) sys = { ...sys, down: Math.max(0, d.net.down || 0), up: Math.max(0, d.net.up || 0) };
       if (d.behind) onBehind(d.behind);
       if (d.wins) onWins(d.wins);
+      if (d.winkey) toggleStart();
       if (typeof d.clip === 'number' && d.clip !== clipSeq) { clipSeq = d.clip; readClipboard(); }
       if (d.explorer) { log('Explorer neu gestartet'); placeTaskbar(); placeBar(); if (settings.wallpaper !== 'off') setTimeout(createWallpapers, 1500); }
     });

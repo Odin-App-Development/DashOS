@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>DashOS Update</title>
+<style>
+  :root { --ink: #0b0b0d; --white: #f5f5f7; --muted: #8b8d94; --open: cubic-bezier(.2, 1.12, .3, 1); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; user-select: none;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: var(--white); }
+  /* leichtes Abdunkeln des Bildschirms */
+  .veil { position: absolute; inset: 0; background: rgba(8, 8, 10, .0); transition: background 1s ease; }
+  body.on .veil { background: rgba(8, 8, 10, .42); }
+  .wrap { position: absolute; left: 50%; top: 50%; width: 320px; margin-left: -160px; margin-top: -150px; display: flex; flex-direction: column; align-items: center; }
+  /* Tropfen mit Wasser darin */
+  .drop {
+    position: relative; width: 148px; height: 148px; border-radius: 50%; overflow: hidden;
+    background: radial-gradient(70% 50% at 35% 20%, rgba(255,255,255,.12), transparent 70%), var(--ink);
+    box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px rgba(0,0,0,.45);
+    transform: scale(0);
+  }
+  body.on .drop { animation: pop .9s var(--open) forwards, breathe 3.2s ease-in-out .9s infinite; }
+  @keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.08, .93); } 80% { transform: scale(.97, 1.04); } 100% { transform: scale(1); } }
+  @keyframes breathe { 0%, 100% { border-radius: 50%; } 50% { border-radius: 47% 53% 51% 49% / 52% 47% 53% 48%; } }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .logo { position: absolute; left: 50%; top: 50%; width: 40px; height: 46px; margin: -23px 0 0 -20px; fill: var(--white); mix-blend-mode: difference; }
+  .logo .wave { fill: none; stroke: var(--ink); stroke-width: 44; stroke-linecap: round; }
+  .t { margin-top: 26px; font-size: 20px; font-weight: 650; letter-spacing: .2px; opacity: 0; transform: translateY(10px); transition: opacity .5s .5s, transform .8s .5s var(--open); text-shadow: 0 2px 20px rgba(0,0,0,.5); }
+  .s { margin-top: 6px; font-size: 13px; color: #c9cad0; opacity: 0; transform: translateY(8px); transition: opacity .5s .65s, transform .8s .65s var(--open); font-variant-numeric: tabular-nums; text-shadow: 0 2px 20px rgba(0,0,0,.5); }
+  body.on .t, body.on .s { opacity: 1; transform: none; }
+  body.out .wrap { animation: out .5s cubic-bezier(.55, 0, .25, 1) forwards; }
+  body.out .veil { background: rgba(8, 8, 10, 0); }
+  @keyframes out { to { transform: scale(.85); opacity: 0; } }
+</style>
+</head>
+<body>
+  <div class="veil"></div>
+  <div class="wrap">
+    <div class="drop">
+      <canvas id="c" width="296" height="296"></canvas>
+      <svg class="logo" viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="lgc"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#lgc)"><path class="wave" d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262"/></g></svg>
+    </div>
+    <div class="t" id="title">DashOS wird aktualisiert</div>
+    <div class="s" id="sub">Einen Moment …</div>
+  </div>
+<script>
+  const api = window.dash || { send() {}, on() {} };
+  const q = new URLSearchParams(location.search);
+  const version = q.get('v') || '';
+  const cv = document.getElementById('c');
+  const g = cv.getContext('2d');
+  let level = 0, target = 0, t0 = performance.now(), done = false;
+
+  // Wasser: zwei Wellen, die sich gegeneinander bewegen
+  function draw(now) {
+    const t = (now - t0) / 1000;
+    level += (target - level) * 0.045;
+    const W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H);
+    const y0 = H - level * (H + 24) + 12;
+    const wave = (amp, len, speed, phase, alpha) => {
+      g.beginPath();
+      g.moveTo(0, H);
+      for (let x = 0; x <= W; x += 4) g.lineTo(x, y0 + Math.sin(x / len + t * speed + phase) * amp * (1 - level * .6));
+      g.lineTo(W, H);
+      g.closePath();
+      g.fillStyle = `rgba(245,245,247,${alpha})`;
+      g.fill();
+    };
+    wave(9, 34, 2.2, 0, .35);
+    wave(7, 26, -1.7, 1.5, 1);
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  const sub = document.getElementById('sub');
+  const title = document.getElementById('title');
+  title.textContent = version ? `Update auf Version ${version}` : 'DashOS wird aktualisiert';
+  requestAnimationFrame(() => document.body.classList.add('on'));
+
+  // Ablauf: Wasser steigt bis voll, dann wird installiert
+  const steps = [[0.35, 'Update ist geladen'], [0.7, 'Alles wird vorbereitet'], [1, 'Wird installiert – gleich geht’s weiter']];
+  let i = 0;
+  setTimeout(function next() {
+    if (i >= steps.length) {
+      if (!done) { done = true; setTimeout(() => { document.body.classList.add('out'); api.send('update:go'); }, 900); }
+      return;
+    }
+    target = steps[i][0];
+    sub.textContent = steps[i][1];
+    i++;
+    setTimeout(next, 1100);
+  }, 900);
+</script>
+</body>
+</html>

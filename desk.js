@@ -295,6 +295,73 @@ public class DashDesk {
     SetWindowPos(list, IntPtr.Zero, x, 0, 0, 0, 0x0001 | 0x0004 | 0x0010 | 0x0400); // NOSIZE|NOZORDER|NOACTIVATE|NOSENDCHANGING
   }
 }
+
+/* Windows-Taste abfangen: allein gedrückt -> DashOS-Startmenü statt Windows-Start.
+   Kombinationen (Win+E, Win+D, Win+Shift+S …) funktionieren weiter. */
+public static class DashKeys {
+  delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, HookProc fn, IntPtr mod, uint tid);
+  [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint a, uint b);
+  [DllImport("user32.dll")] static extern bool PostThreadMessage(uint tid, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
+  [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr h; public uint msg; public IntPtr w; public IntPtr l; public uint time; public int x; public int y; }
+  [StructLayout(LayoutKind.Sequential)] struct KB { public uint vk; public uint scan; public uint flags; public uint time; public IntPtr extra; }
+
+  static HookProc proc;           // festhalten, sonst räumt .NET den Rückruf weg
+  static IntPtr hook = IntPtr.Zero;
+  static System.Threading.Thread th;
+  static uint tid;
+  static volatile bool winDown = false, other = false;
+  static int pressed = 0;
+  public static bool Pressed() { return System.Threading.Interlocked.Exchange(ref pressed, 0) > 0; }
+
+  public static void Enable(bool on) {
+    if (on && th == null) {
+      th = new System.Threading.Thread(Run);
+      th.IsBackground = true;
+      th.Start();
+    } else if (!on && th != null) {
+      PostThreadMessage(tid, 0x0012, IntPtr.Zero, IntPtr.Zero); // WM_QUIT
+      th = null;
+    }
+  }
+  static void Run() {
+    tid = GetCurrentThreadId();
+    proc = Callback;
+    hook = SetWindowsHookEx(13, proc, GetModuleHandle(null), 0); // WH_KEYBOARD_LL
+    MSG m;
+    while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { }
+    if (hook != IntPtr.Zero) { UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
+    winDown = false;
+  }
+  static IntPtr Callback(int code, IntPtr w, IntPtr l) {
+    if (code >= 0) {
+      KB k = (KB)Marshal.PtrToStructure(l, typeof(KB));
+      bool injected = (k.flags & 0x10) != 0;
+      int msg = w.ToInt32();
+      bool down = msg == 0x0100 || msg == 0x0104, up = msg == 0x0101 || msg == 0x0105;
+      bool isWin = k.vk == 0x5B || k.vk == 0x5C;
+      if (!injected) {
+        if (isWin && down) { if (!winDown) { winDown = true; other = false; } }
+        else if (down && winDown) other = true;
+        else if (isWin && up && winDown) {
+          winDown = false;
+          if (!other) {
+            // eine "leere" Taste dazwischen: Windows denkt an eine Kombination und öffnet sein Startmenü nicht
+            keybd_event(0xFF, 0, 0, UIntPtr.Zero);
+            keybd_event(0xFF, 0, 2, UIntPtr.Zero);
+            System.Threading.Interlocked.Exchange(ref pressed, 1);
+          }
+        }
+      }
+    }
+    return CallNextHookEx(hook, code, w, l);
+  }
+}
 `;
 
 const SCRIPT = String.raw`
@@ -352,6 +419,7 @@ $clip = [DashDesk]::Clip()
 (@{ clip = $clip } | ConvertTo-Json -Compress)
 
 function Cleanup() {
+  try { [DashKeys]::Enable($false) } catch {}
   try { SetMode 'windows' } catch { Log ("Aufräumen Taskleisten-Modus: " + $_) }
   try { [DashDesk]::Taskbar(0) } catch { Log ("Aufräumen Taskleiste: " + $_) }
   if ($script:placed) { try { [void][DashDesk]::ResetWallpaper() } catch { Log ("Aufräumen Hintergrund: " + $_) } }
@@ -382,6 +450,7 @@ while (-not $quit) {
         'tb' { $tb = [int]$p[1]; [DashDesk]::Taskbar($tb); $nextTb = $now + 1500 }
         'round' { [DashDesk]::Round([long]$p[1], [int]$p[2]) }
         'tbmode' { SetMode $p[1] }
+        'winkey' { [DashKeys]::Enable($p[1] -eq 'on') }
         'appbar' { [void][DashDesk]::AppBar([long]$p[1], [int]$p[2], [int]$p[3], [int]$p[4], [int]$p[5], [int]$p[6]) }
         'activate' { [DashDesk]::Activate([long]$p[1], $p[2] -eq '1') }
         'closewin' { [DashDesk]::CloseWin([long]$p[1]) }
@@ -392,6 +461,9 @@ while (-not $quit) {
     if ($quit) { break }
   }
   if ($quit) { break }
+
+  # Windows-Taste allein gedrückt?
+  if ([DashKeys]::Pressed()) { [Console]::Out.WriteLine('{"winkey":true}'); [Console]::Out.Flush() }
 
   # Zwischenablage geändert? (billig, jede Runde)
   $c = [DashDesk]::Clip()
@@ -458,6 +530,7 @@ function startDesk(dataDir, onData) {
   }
   let lastTb = null;
   let lastMode = null;
+  let lastWinkey = null;
   const h = runHelper({
     name: 'desk', dataDir, script: SCRIPT,
     staleFiles: ['dashos-desk.cmd.txt', 'dashos-desk.cmd.txt.run'],
@@ -466,6 +539,7 @@ function startDesk(dataDir, onData) {
     onStart() {
       if (lastTb != null && lastTb !== '0') h && h.write('tb ' + lastTb);
       if (lastMode && lastMode !== 'windows') h && h.write('tbmode ' + lastMode);
+      if (lastWinkey === 'on') h && h.write('winkey on');
     }
   });
   return {
@@ -473,6 +547,7 @@ function startDesk(dataDir, onData) {
       const line = parts.map((p) => String(p)).join(' ');
       if (parts[0] === 'tb') lastTb = String(parts[1]);
       if (parts[0] === 'tbmode') lastMode = String(parts[1]);
+      if (parts[0] === 'winkey') lastWinkey = String(parts[1]);
       h.write(line);
     },
     stop() { return h.shutdown(); },

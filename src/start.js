@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const q = $('q'), grid = $('grid'), extra = $('extra');
 
 let apps = [];
+let pins = [];      // Pfade der angehefteten Programme
 let shown = [];     // sichtbare Einträge (Zeilen oben + Programme)
 let sel = 0;
 const iconCache = new Map();
@@ -16,14 +17,18 @@ function show() {
   void document.body.offsetWidth;
   document.body.classList.add('open');
   setTimeout(() => q.focus(), 30);
-  api.invoke('start:apps').then((list) => { if (Array.isArray(list)) { apps = list; render(); } }).catch(() => {});
+  Promise.all([api.invoke('start:apps'), api.invoke('start:pins')]).then(([list, p]) => {
+    if (Array.isArray(list)) apps = list;
+    if (Array.isArray(p)) pins = p;
+    render();
+  }).catch(() => {});
   api.invoke('app:info').then((i) => { if (i && i.settings && i.settings.name) $('hello').textContent = i.settings.name; }).catch(() => {});
 }
-function hide() { document.body.classList.remove('open'); setTimeout(() => api.send('start:hide'), 180); }
+function hide() { closeCtx(); document.body.classList.remove('open'); setTimeout(() => api.send('start:hide'), 180); }
 api.on('start:show', show);
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { e.preventDefault(); hide(); }
-  else if (e.key === 'Enter') { e.preventDefault(); run(shown[sel]); }
+  if (e.key === 'Escape') { e.preventDefault(); if (ctx.classList.contains('show')) closeCtx(); else hide(); }
+  else if (e.key === 'Enter') { e.preventDefault(); run(shown[Math.max(0, sel)]); }
   else if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
     if (document.activeElement === q && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && q.value) return;
     e.preventDefault();
@@ -31,7 +36,7 @@ document.addEventListener('keydown', (e) => {
     let step = (e.key === 'ArrowDown' || e.key === 'ArrowUp') ? 6 : 1;
     if (sel < rowsN) step = 1;
     const d = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? step : -step;
-    sel = Math.max(0, Math.min(shown.length - 1, sel + d));
+    sel = Math.max(0, Math.min(shown.length - 1, (sel < 0 ? -1 : sel) + d));
     mark();
   }
 });
@@ -119,7 +124,49 @@ function render() {
     r.el = b;
     extra.appendChild(b);
   });
-  appItems.forEach((it, idx) => {
+  // Ohne Suche: erst Angeheftet, dann alle Programme von A bis Z mit Buchstaben
+  if (!text) {
+    const pinned = pins.map((p) => apps.find((a) => a.path === p)).filter(Boolean);
+    const items = [];
+    if (pinned.length) {
+      items.push({ head: 'Angeheftet' });
+      pinned.forEach((a) => items.push({ app: a, pinned: true }));
+    }
+    items.push({ head: 'Alle Programme' });
+    let letterNow = '';
+    apps.forEach((a) => {
+      let L = a.name.charAt(0).toUpperCase();
+      if (!/[A-ZÄÖÜ]/.test(L)) L = '#';
+      // Buchstabe nur beim ersten Programm mit diesem Anfangsbuchstaben (kompakt, trotzdem geordnet)
+      items.push({ app: a, mark: L !== letterNow ? L : '' });
+      letterNow = L;
+    });
+    shown = rows.concat(items.filter((x) => x.app));
+    sel = -1;
+    let idx = 0;
+    items.forEach((x) => {
+      if (x.head) { const h = document.createElement('div'); h.className = 'sec'; h.textContent = x.head; grid.appendChild(h); return; }
+      if (x.letter) { const h = document.createElement('div'); h.className = 'letterhead'; h.textContent = x.letter; grid.appendChild(h); return; }
+      const t = tile(x, idx++);
+      if (!x.pinned) { t.classList.add('li'); const m = document.createElement('i'); m.className = 'lm'; m.textContent = x.mark; t.prepend(m); }
+      grid.appendChild(t);
+    });
+    $('label').textContent = '';
+    $('label').hidden = true;
+    $('empty').hidden = apps.length > 0;
+    $('empty').textContent = 'Programme werden geladen …';
+    mark();
+    return;
+  }
+  $('label').hidden = false;
+  appItems.forEach((it, idx) => grid.appendChild(tile(it, idx)));
+  $('label').textContent = appItems.length ? 'Programme' : '';
+  $('empty').hidden = !(!appItems.length && !rows.length);
+  $('empty').textContent = 'Nichts gefunden';
+  mark();
+}
+
+function tile(it, idx) {
     const a = it.app;
     const b = document.createElement('button');
     b.className = 'app';
@@ -141,14 +188,32 @@ function render() {
     b.title = a.name;
     b.addEventListener('click', () => run(it));
     b.addEventListener('mousemove', () => { if (shown[sel] !== it) { sel = shown.indexOf(it); mark(); } });
+    b.addEventListener('contextmenu', (e) => { e.preventDefault(); openCtx(a, e.clientX, e.clientY); });
     it.el = b;
-    grid.appendChild(b);
-  });
-  $('label').textContent = text ? (appItems.length ? 'Programme' : '') : 'Alle Programme';
-  $('empty').hidden = !(text && !appItems.length && !rows.length) && !(apps.length === 0 && !text);
-  $('empty').textContent = apps.length === 0 && !text ? 'Programme werden geladen …' : 'Nichts gefunden';
-  mark();
+    return b;
 }
+
+/* ---------- Rechtsklick: Anheften / Lösen ---------- */
+const ctx = document.createElement('div');
+ctx.className = 'ctx';
+document.body.appendChild(ctx);
+function closeCtx() { ctx.classList.remove('show'); }
+function openCtx(a, x, y) {
+  const isPinned = pins.includes(a.path);
+  ctx.textContent = '';
+  const add = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.addEventListener('click', () => { closeCtx(); fn(); }); ctx.appendChild(b); };
+  add('Öffnen', () => run({ app: a }));
+  add(isPinned ? 'Lösen' : 'Anheften', () => {
+    pins = isPinned ? pins.filter((p) => p !== a.path) : pins.concat(a.path);
+    api.send('start:setPins', pins);
+    render();
+  });
+  if (isPinned && pins.indexOf(a.path) > 0) add('Nach vorne', () => { pins = [a.path].concat(pins.filter((p) => p !== a.path)); api.send('start:setPins', pins); render(); });
+  ctx.style.left = Math.min(x, innerWidth - 170) + 'px';
+  ctx.style.top = Math.min(y, innerHeight - 130) + 'px';
+  ctx.classList.add('show');
+}
+document.addEventListener('mousedown', (e) => { if (!ctx.contains(e.target)) closeCtx(); });
 function mark() {
   shown.forEach((s, i) => s.el && s.el.classList.toggle('sel', i === sel));
   const cur = shown[sel];
@@ -176,6 +241,6 @@ function mockApi() {
   return {
     send() {},
     on: (c, f) => { (handlers[c] = handlers[c] || []).push(f); },
-    invoke: (c) => Promise.resolve(c === 'start:apps' ? names.map((n) => ({ key: n.toLowerCase(), name: n, path: n })) : c === 'app:info' ? { settings: { name: 'Alex' } } : '')
+    invoke: (c) => Promise.resolve(c === 'start:apps' ? names.map((n) => ({ key: n.toLowerCase(), name: n, path: n })) : c === 'start:pins' ? ['Google Chrome', 'Discord', 'Spotify', 'Steam', 'Roblox Studio', 'Visual Studio Code'] : c === 'app:info' ? { settings: { name: 'Alex' } } : '')
   };
 }
