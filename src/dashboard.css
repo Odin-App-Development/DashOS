@@ -430,3 +430,5 @@ select.field { appearance: none; cursor: pointer; padding-right: 30px; backgroun
 .wg-item.on { background: var(--text); color: #fff; }
 .wg-item.dragging { opacity: .35; transform: scale(.94); }
 .wg-item.over { transform: translateX(6px); }
+
+.logo-mark { width: 22px; height: 25px; fill: var(--text); flex: none; }
