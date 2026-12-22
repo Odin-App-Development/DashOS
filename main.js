@@ -1480,7 +1480,7 @@ if (gotLock) {
   // Sicherheit: keine fremden Seiten in DashOS-Fenstern, keine neuen Fenster
   app.on('web-contents-created', (_e, wc) => {
     // Webseiten im Browser dürfen natürlich navigieren – nur DashOS-eigene Fenster nicht
-    const isWeb = () => wc.session === session.fromPartition('persist:web');
+    const isWeb = () => wc.session === session.fromPartition('persist:web') || wc.session.dashosPrivat === true;
     wc.on('will-navigate', (e) => { if (!isWeb()) e.preventDefault(); });
     if (!isWeb()) wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   });

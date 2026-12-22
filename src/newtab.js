@@ -31,9 +31,13 @@
     return e;
   };
 
+  const privat = new URLSearchParams(location.search).has('privat');
+  if (privat) { document.documentElement.classList.add('privat-tab'); document.title = 'Inkognito'; $('privat').hidden = false; $('clock').textContent = 'Inkognito'; $('q').placeholder = 'Suchen oder Adresse eingeben'; }
+
   let name = '';
   let timer;
   function tick() {
+    if (privat) return;
     const now = new Date();
     const h = now.getHours();
     const hello = h >= 5 && h < 11 ? 'Guten Morgen' : h >= 11 && h < 18 ? 'Guten Tag' : h >= 18 && h < 22 ? 'Guten Abend' : 'Gute Nacht';
@@ -60,13 +64,13 @@
   }
   $('mClaude').addEventListener('click', () => setMode(true));
   $('mSearch').addEventListener('click', () => setMode(false));
-  putIcon('clIco', 'claude.ai');
+  if (!privat) putIcon('clIco', 'claude.ai');
   const go = (other) => { const t = q.value.trim(); if (!t) { q.focus(); return; } if (claude !== !!other) nt.claude(t); else nt.go(t); };
   $('form').addEventListener('submit', (e) => { e.preventDefault(); go(); });
   q.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
-    if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); go(true); }
-    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && q.value.trim()) { e.preventDefault(); setMode(!claude); }
+    if (e.key === 'Enter' && e.shiftKey && !privat) { e.preventDefault(); go(true); }
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !privat && q.value.trim()) { e.preventDefault(); setMode(!claude); }
   });
   q.addEventListener('input', () => $('form').classList.toggle('full', !!q.value.trim()));
   q.focus();

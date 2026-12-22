@@ -11,6 +11,7 @@
   <svg class="lines" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="800" cy="470" r="330"/><circle cx="800" cy="470" r="560"/><path d="M0 470H1600M1290 0V1000"/><path class="star" d="M1290 432C1294 464 1296 466 1328 470C1296 474 1294 476 1290 508C1286 476 1284 474 1252 470C1284 466 1286 464 1290 432Z"/></svg>
   <main>
     <header class="head">
+      <svg class="maske" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5h17M6.5 11.5l1.7-5.6a1.5 1.5 0 0 1 1.9-1l1.3.4a2 2 0 0 0 1.2 0l1.3-.4a1.5 1.5 0 0 1 1.9 1l1.7 5.6"/><circle cx="7.5" cy="16.5" r="2.8"/><circle cx="16.5" cy="16.5" r="2.8"/><path d="M10.3 16.2c1-.8 2.4-.8 3.4 0"/></svg>
       <p id="greet" class="greet in" style="--d:0"></p>
       <h1 id="clock" class="in" style="--d:1"></h1>
       <p id="weather" class="weather" hidden></p>
@@ -25,6 +26,11 @@
         <button id="send" aria-label="Los"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500 12 5l6.500 6.500"/></svg></button>
       </div>
     </form>
+    <section id="privat" class="privat" hidden>
+      <p><b>Wird gelöscht:</b> Verlauf, Cookies und Anmeldungen, sobald du den letzten Inkognito-Tab schließt.</p>
+      <p><b>Bleibt:</b> heruntergeladene Dateien und Lesezeichen.</p>
+      <p><b>Nicht unsichtbar:</b> Webseiten, dein Internetanbieter und der WLAN-Betreiber können trotzdem etwas mitbekommen.</p>
+    </section>
     <ul id="tiles" class="tiles"></ul>
     <section id="artifacts" class="artifacts" aria-labelledby="artLabel" hidden>
       <h2 id="artLabel">Deine Artifacts</h2>

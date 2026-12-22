@@ -8,6 +8,7 @@ const els = new Map();
 const LOGO = '<svg class="logo" viewBox="104 88 296 336"><defs><clipPath id="lgcT"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#lgcT)"><path class="wave" d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262"/></g></svg>';
 const SND_ON = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/></svg>';
 const SND_OFF = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+const MASK = '<svg class="mask" viewBox="0 0 24 24"><path d="M3.5 11.5h17M6.5 11.5l1.7-5.6a1.5 1.5 0 0 1 1.9-1l1.3.4a2 2 0 0 0 1.2 0l1.3-.4a1.5 1.5 0 0 1 1.9 1l1.7 5.6"/><circle cx="7.5" cy="16.5" r="2.8"/><circle cx="16.5" cy="16.5" r="2.8"/><path d="M10.3 16.2c1-.8 2.4-.8 3.4 0"/></svg>';
 const X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
 
 /* ---------- Tabs zeichnen (nur Änderungen, keine Flacker-Neuaufbauten) ---------- */
@@ -45,6 +46,7 @@ function render() {
   $('dl').hidden = !dl.total;
   $('dl').classList.toggle('busy', dl.active > 0);
   $('dlRing').style.strokeDashoffset = dl.active ? 97.4 * (1 - dl.progress / dl.active) : 97.4;
+  document.body.classList.toggle('priv', !!st.priv);
   omni.classList.toggle('inner', st.kind !== 'web');
   if (document.activeElement !== addr) showUrl();
   document.title = a.title ? `${a.title} – DashOS` : 'DashOS';
@@ -77,16 +79,18 @@ function update(el, t) {
   el.classList.toggle('loading', !!t.loading);
   el.classList.toggle('sleeping', !!t.sleeping);
   el.classList.toggle('dash', t.kind === 'dash');
+  el.classList.toggle('priv', !!t.priv);
   const title = t.kind === 'dash' ? 'DashOS' : (t.title || t.url || 'Neuer Tab');
   const ttl = el.querySelector('.ttl');
   if (ttl.textContent !== title) ttl.textContent = title;
   el.title = t.sleeping ? `${title} (schläft – spart Energie)` : title;
   const ico = el.querySelector('.ico');
-  const key = t.kind === 'dash' ? 'dash' : t.favicon || ('L' + (title || '?').charAt(0));
+  const key = t.kind === 'dash' ? 'dash' : t.priv ? 'priv' : t.favicon || ('L' + (title || '?').charAt(0));
   if (ico.dataset.key !== key) {
     ico.dataset.key = key;
     ico.querySelectorAll('img, .ltr, svg').forEach((n) => n.remove());
     if (t.kind === 'dash') ico.insertAdjacentHTML('beforeend', LOGO);
+    else if (t.priv) ico.insertAdjacentHTML('beforeend', MASK);
     else if (t.favicon) {
       const img = new Image();
       img.alt = '';

@@ -72,6 +72,16 @@ h1 { font-size: 104px; line-height: 1; font-weight: 650; letter-spacing: -.05em;
 .track { min-width: 0; font-size: 14px; color: rgba(255,255,255,.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .track b { color: #fff; font-weight: 600; }
 
+/* Inkognito: gleiche Seite bei Nacht */
+.maske { display: none; }
+.privat-tab body { background: radial-gradient(48% 52% at 88% 4%, rgba(78,120,214,.2), transparent 70%), radial-gradient(60% 40% at 50% 108%, rgba(70,100,170,.32), transparent 72%), linear-gradient(180deg, #07090f 0%, #0d1322 50%, #18233f 100%) fixed; }
+.privat-tab .lines { stroke: rgba(255,255,255,.09); }
+.privat-tab .maske { display: block; width: 84px; height: 84px; margin: 0 auto 4px; stroke-width: 1.3; animation: spring .95s var(--spring) backwards; }
+.privat-tab h1 { font-size: 68px; }
+.privat-tab .greet, .privat-tab #mClaude, .privat-tab .tiles { display: none; }
+.privat { width: 100%; max-width: 620px; margin-top: 28px; display: grid; gap: 10px; font-size: 15px; line-height: 1.5; color: rgba(255,255,255,.72); animation: rise .75s var(--spring) .25s backwards; }
+.privat b { color: #fff; font-weight: 600; }
+
 .in, .weather { animation: rise .7s var(--spring) backwards; animation-delay: calc(var(--d, 2) * 70ms); }
 @keyframes rise { from { opacity: 0; transform: translateY(22px); filter: blur(8px); } }
 @keyframes spring { 0% { opacity: 0; transform: translateY(-26px) scale(.55, .5); filter: blur(10px); } 45% { opacity: 1; filter: none; } }

@@ -131,6 +131,13 @@ body.full { display: none; }
 @keyframes starPop { 0% { transform: scale(.4) rotate(-40deg); } 100% { transform: none; } }
 .omni.empty .in, .omni.inner .in { display: none; }
 
+/* Inkognito */
+.tab .ico .mask { width: 17px; height: 17px; }
+.tab.priv:not(.act) { color: #a9aab2; }
+.privat { display: none; align-items: center; gap: 6px; height: 24px; margin-left: -5px; padding: 0 10px 0 7px; border-radius: 8px; background: var(--white); color: var(--ink); font-size: 12px; font-weight: 650; flex: none; animation: tabIn .5s var(--open); }
+.privat svg { width: 16px; height: 16px; stroke: var(--ink); }
+.priv .privat { display: flex; }
+
 /* flüssiger Ladebalken: eine Welle läuft am unteren Rand der Adressleiste */
 .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; opacity: 0; transition: opacity .3s;
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent); background-size: 40% 100%; background-repeat: no-repeat; }

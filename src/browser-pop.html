@@ -180,6 +180,7 @@ const P = {
   download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>',
   shield: '<path d="M12 3 5 6v5.500c0 4.500 2.800 7.700 7 9.500 4.200-1.800 7-5 7-9.500V6z"/>',
+  mask: '<path d="M3.5 11.5h17M6.5 11.5l1.7-5.6a1.5 1.5 0 0 1 1.9-1l1.3.4a2 2 0 0 0 1.2 0l1.3-.4a1.5 1.5 0 0 1 1.9 1l1.7 5.6"/><circle cx="7.5" cy="16.5" r="2.8"/><circle cx="16.5" cy="16.5" r="2.8"/><path d="M10.3 16.2c1-.8 2.4-.8 3.4 0"/>',
   moon: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
@@ -391,7 +392,7 @@ const views = {
     ad.setAttribute('aria-checked', String(!!d.adblock));
 
     list.append(
-      row('plus', 'Neuer Tab', 'newtab'), row('claude', 'Claude öffnen', 'claude'), row('lines', 'Seite zusammenfassen', 'summarize'), row('claude', 'Meine Claude-Artifacts', 'artifacts'),
+      row('plus', 'Neuer Tab', 'newtab'), row('mask', 'Neuer Inkognito-Tab', 'privat'), row('claude', 'Claude öffnen', 'claude'), row('lines', 'Seite zusammenfassen', 'summarize'), row('claude', 'Meine Claude-Artifacts', 'artifacts'),
       sep(), zoomRow, sep(),
       el('div', { class: 'tiles' }, tile('search', 'Suchen', 'find'), tile('history', 'Verlauf', 'history'), tile('download', 'Downloads', 'downloads'), tile('print', 'Drucken', 'print')),
       sep(), ad, row('moon', 'Alle Tabs schlafen legen', 'sleepall'), row('trash', 'Browserdaten löschen', 'clear'),
