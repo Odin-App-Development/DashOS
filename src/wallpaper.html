@@ -91,6 +91,9 @@
   }
   requestAnimationFrame(draw);
 
+  // Grafiktreiber neu gestartet: Bild einfach neu aufbauen
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; });
+  canvas.addEventListener('webglcontextrestored', () => location.reload());
   api.on('wall:style', (s) => { style = s; });
   api.on('wall:pause', (p) => { paused = !!p; });
 </script>

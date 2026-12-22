@@ -58,30 +58,38 @@
   }
 
   /* ---------- Befehle verstehen ---------- */
-  const WAKE = ['dock', 'doc', 'doch', 'dog', 'dash', 'tock', 'dok'];
+  // „doch“ ist absichtlich nicht dabei: das sagt man ständig
+  const WAKE = ['dock', 'doc', 'dog', 'dash', 'tock', 'dok'];
+  const HEY = /^(hey|hei|he|hallo|ey|eh|okay|ok)$/;
   let awakeUntil = 0;
 
+  // Weckwort nur direkt nach „hey/hallo/okay“, z. B. „hey dock“
   function hasWake(words) {
-    for (let i = 0; i < words.length; i++) {
-      if (WAKE.includes(words[i]) || (words[i].length >= 3 && similar(words[i], 'dock') > 0.75)) {
-        const before = words[i - 1] || '';
-        if (!before || /^(hey|hei|he|hallo|ey|eh|okay|ok)$/.test(before) || i <= 1) return i + 1;
-      }
+    for (let i = 1; i < words.length; i++) {
+      if (HEY.test(words[i - 1]) && (WAKE.includes(words[i]) || (words[i].length >= 3 && words[i] !== 'doch' && similar(words[i], 'dock') > 0.8))) return i + 1;
     }
     return -1;
   }
 
+  // Alle Ziele in einer Liste; Wertung = beste aus ganzer Phrase oder Mittel der Wort-Treffer
+  function matchScore(phrase, key) {
+    const whole = similar(phrase, key);
+    const pw = phrase.split(' '), kw = key.split(' ');
+    const mean = pw.reduce((a, w) => a + Math.max(...kw.map((k) => similar(w, k))), 0) / pw.length;
+    return Math.max(whole, mean * (pw.length <= kw.length ? 1 : 0.9));
+  }
   function findApp(phrase) {
-    phrase = phrase.trim();
+    phrase = phrase.trim().replace(/\s+(bitte|mal)$/g, '');
     if (!phrase) return null;
-    if (similar(phrase, 'explorer') > 0.7) return { target: 'explorer' };
-    if (similar(phrase, 'dashboard') > 0.7) return { target: 'dashboard' };
+    const cands = [{ key: 'explorer', target: 'explorer' }, { key: 'datei explorer', target: 'explorer' }, { key: 'dashboard', target: 'dashboard' }]
+      .concat(apps.map((a) => ({ key: a.key, path: a.path, name: a.name })));
     let best = null, score = 0;
-    for (const a of apps) {
-      const sc = Math.max(similar(phrase, a.key), similar(phrase.split(' ')[0], a.key.split(' ')[0]) * 0.95);
-      if (sc > score) { score = sc; best = a; }
+    for (const c of cands) {
+      const sc = matchScore(phrase, c.key);
+      if (sc > score) { score = sc; best = c; }
     }
-    return score >= 0.62 ? { path: best.path, name: best.name } : null;
+    if (!best || score < 0.75) return null;
+    return best.target ? { target: best.target } : { path: best.path, name: best.name };
   }
 
   function understand(text) {
@@ -98,8 +106,8 @@
     const has = (re) => re.test(rest);
     if (has(/nächst|weiter.*(lied|song)|skip|überspring/)) return send({ cmd: 'next' }, rest);
     if (has(/vorherig|letzte[sn]? (lied|song)|zurück/)) return send({ cmd: 'prev' }, rest);
-    if (has(/^(pause|stopp?|halt|anhalten)|mach.*(pause|stopp)/)) return send({ cmd: 'toggle' }, rest);
-    if (has(/^(play|abspielen|weiter|spiel)/)) return send({ cmd: 'toggle' }, rest);
+    if (has(/^(pause|stopp?|halt|anhalten)$|mach.*(pause|stopp)/)) return send({ cmd: 'pause' }, rest);
+    if (has(/^(play|abspielen|weiter|weiter spielen|weiterspielen|spiel weiter|musik an)$/)) return send({ cmd: 'play' }, rest);
     if (has(/lauter/)) return send({ cmd: 'volup' }, rest);
     if (has(/leiser/)) return send({ cmd: 'voldown' }, rest);
     const m = rest.match(/^(öffne|öffnen|offen|starte|starten|start|mach|mache|zeig|zeige|öffne mal)\s+(mal\s+)?(das\s+|den\s+|die\s+)?(.+?)(\s+auf)?$/);
@@ -114,7 +122,11 @@
   async function start() {
     try {
       apps = (await api.invoke('voice:apps')) || [];
-      const model = await Vosk.createModel('dashos://model/vosk-de.tar.gz');
+      // Modell laden – mit Zeitlimit, damit ein Fehler nicht still hängen bleibt
+      const model = await Promise.race([
+        Vosk.createModel('dashos://model/vosk-de.tar.gz?v=1'),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('Sprachmodell lädt nicht (Zeitlimit)')), 25000))
+      ]);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
       const ctx = new AudioContext();
       const rec = new model.KaldiRecognizer(ctx.sampleRate);
@@ -131,7 +143,8 @@
       api.send('voice:event', { ready: true, apps: apps.length });
     } catch (e) {
       const m = String((e && e.message) || e);
-      api.send('voice:event', { error: /Permission|NotAllowed|NotFound|device/i.test(m) ? 'no-mic' : 'model', detail: m });
+      const name = (e && e.name) || '';
+      api.send('voice:event', { error: /NotAllowed|NotFound|NotReadable|Overconstrained|Security/.test(name) || /Permission|device/i.test(m) ? 'no-mic' : 'model', detail: m });
     }
   }
   start();

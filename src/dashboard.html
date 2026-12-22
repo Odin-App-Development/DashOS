@@ -51,25 +51,33 @@
 
       <div class="nav" id="nav">
         <div class="nav-goo"><div class="indicator" id="indicator"></div></div>
-        <button class="nav-item active" data-page="home">
+        <button class="nav-item active" data-page="home" title="Start">
           <svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>
           <span>Start</span>
         </button>
-        <button class="nav-item" data-page="music">
+        <button class="nav-item" data-page="music" title="Musik">
           <svg viewBox="0 0 24 24"><path d="M9 18.5a3 3 0 1 1-2-2.83V6l12-2.5v11a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>
           <span>Musik</span>
         </button>
-        <button class="nav-item" data-page="pc">
+        <button class="nav-item" data-page="pc" title="PC">
           <svg viewBox="0 0 24 24"><path d="M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-6v2h3v2H7v-2h3v-2H4a1 1 0 0 1-1-1zm2 1v9h14V6z"/></svg>
           <span>PC</span>
         </button>
-        <button class="nav-item" data-page="clips">
+        <button class="nav-item" data-page="notes" title="Notizen">
+          <svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v12h11V9h-3V6zm2 5h7v1.6H8zm0 3h5v1.6H8z"/></svg>
+          <span>Notizen</span>
+        </button>
+        <button class="nav-item" data-page="clips" title="Zwischenablage">
           <svg viewBox="0 0 24 24"><path d="M9 3h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2V4a1 1 0 0 1 1-1zm1 2v2h4V5zM8 11v2h8v-2zm0 4v2h6v-2z"/></svg>
           <span>Zwischenablage</span>
         </button>
-        <button class="nav-item" data-page="settings">
+        <button class="nav-item" data-page="settings" title="Einstellungen">
           <svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.6 4.9-1.7 1 .2 2-1.8 1.8-2-.2-1 1.7h-2.6l-1-1.7-2 .2-1.8-1.8.2-2-1.7-1v-2.6l1.7-1-.2-2 1.8-1.8 2 .2 1-1.7h2.6l1 1.7 2-.2 1.8 1.8-.2 2 1.7 1z"/></svg>
           <span>Einstellungen</span>
+        </button>
+        <button class="nav-item" data-page="dev" id="navDev" hidden title="Entwickler">
+          <svg viewBox="0 0 24 24"><path d="M8.6 6.4 3 12l5.6 5.6 1.4-1.4L5.8 12 10 7.8zm6.8 0L14 7.8l4.2 4.2-4.2 4.2 1.4 1.4L21 12zM13.1 4l-4 16h1.8l4-16z"/></svg>
+          <span>Entwickler</span>
         </button>
       </div>
 
@@ -135,9 +143,10 @@
               <div><b id="cdM">00</b><span>Min</span></div>
               <div><b id="cdS">00</b><span>Sek</span></div>
             </div>
+            <div class="cd-done" id="cdDone" hidden><b>Erreicht</b><span id="cdDoneTxt">Der Countdown ist abgelaufen.</span></div>
             <form class="cd-form" id="cdForm" hidden>
-              <input id="cdInLabel" placeholder="Name, z. B. Release" maxlength="40">
-              <input id="cdInDate" type="datetime-local">
+              <input id="cdInLabel" placeholder="Name, z. B. Release" maxlength="40" aria-label="Name des Countdowns">
+              <input id="cdInDate" type="datetime-local" aria-label="Zieldatum">
               <button class="btn small" type="submit">Speichern</button>
             </form>
           </div>
@@ -177,26 +186,27 @@
               <button class="ctl" data-cmd="next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
             </div>
             <div class="pl-actions">
-              <button class="btn" id="lyricsBtn">
+              <button class="btn" id="lyricsBtn" title="Lyrics" aria-pressed="false">
                 <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h10v2H4zm0 5h16v2H4z"/></svg>
-                Lyrics
+                <span>Lyrics</span>
               </button>
-              <button class="btn" id="floatBtn">
+              <button class="btn" id="floatBtn" title="Schwebende Lyrics" aria-pressed="false">
                 <svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm8 7h7v5h-7z"/></svg>
-                Schweben
+                <span>Schweben</span>
               </button>
-              <button class="btn" id="openYt">
+              <button class="btn" id="openYt" title="YT Music öffnen">
                 <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm-2 13V8l6 4z"/></svg>
-                YT Music
+                <span>YT Music</span>
               </button>
             </div>
           </div>
           <div class="ly-wrap">
             <div class="lyrics" id="lyrics"></div>
-            <div class="ly-sync">
-              <button data-off="-0.1" title="Lyrics kommen zu früh">−</button>
-              <span id="lyOff">Zeit 0.0 s</span>
-              <button data-off="0.1" title="Lyrics kommen zu spät">+</button>
+            <div class="ly-plain" id="lyPlain" hidden></div>
+            <div class="ly-sync" id="lySync">
+              <button data-off="-0.1" title="Lyrics kommen zu früh" aria-label="Lyrics früher">−</button>
+              <span id="lyOff">Zeit 0,0 s</span>
+              <button data-off="0.1" title="Lyrics kommen zu spät" aria-label="Lyrics später">+</button>
               <span class="ly-src" id="lySrc"></span>
             </div>
           </div>
@@ -235,9 +245,35 @@
         </div>
       </section>
 
+      <!-- NOTIZEN -->
+      <section class="page" data-page="notes">
+        <div class="page-head">
+          <h1 class="page-title">Notizen</h1>
+          <label class="search">
+            <svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>
+            <input id="noteSearch" placeholder="Suchen" aria-label="Notizen durchsuchen">
+          </label>
+        </div>
+        <form class="quick" id="quickForm" autocomplete="off">
+          <div class="seg quick-kind" id="quickKind" role="radiogroup" aria-label="Art">
+            <button type="button" data-v="note" role="radio" aria-checked="true" class="on">Notiz</button>
+            <button type="button" data-v="todo" role="radio" aria-checked="false">Aufgabe</button>
+          </div>
+          <input id="quickIn" placeholder="Notiz oder Aufgabe …" aria-label="Neue Notiz oder Aufgabe" maxlength="2000">
+          <button class="quick-add" type="submit" aria-label="Hinzufügen"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
+        </form>
+        <div class="quick-hint">Enter fügt hinzu · mit <b>[]</b> am Anfang wird es eine Aufgabe</div>
+        <div class="notes-wrap" id="notesWrap">
+          <div class="n-group" id="todoGroup"><div class="s-group">Aufgaben <span class="n-count" id="todoCount"></span></div><div class="todos" id="todoList"></div></div>
+          <div class="n-group" id="noteGroup"><div class="s-group">Notizen <span class="n-count" id="noteCount"></span></div><div class="notes" id="noteList"></div></div>
+          <div class="n-group" id="doneGroup"><div class="s-group">Erledigt <span class="n-count" id="doneCount"></span></div><div class="todos done-list" id="doneList"></div></div>
+          <div class="notes-empty" id="notesEmpty" hidden></div>
+        </div>
+      </section>
+
       <!-- ZWISCHENABLAGE -->
       <section class="page" data-page="clips">
-        <div class="clips-head">
+        <div class="page-head">
           <h1 class="page-title">Zwischenablage</h1>
           <button class="btn" id="clipsClear">Verlauf leeren</button>
         </div>
@@ -253,7 +289,7 @@
             <div class="s-title">Dein Name</div>
             <div class="s-sub">So begrüßt dich DashOS.</div>
           </div>
-          <input class="field" id="setName" maxlength="24" placeholder="Name">
+          <input class="field" id="setName" maxlength="24" placeholder="Name" aria-label="Dein Name">
         </div>
 
         <div class="setting">
@@ -261,7 +297,7 @@
             <div class="s-title">Ort fürs Wetter</div>
             <div class="s-sub">Leer lassen = automatisch erkennen.</div>
           </div>
-          <input class="field" id="setCity" maxlength="40" placeholder="Automatisch">
+          <input class="field" id="setCity" maxlength="40" placeholder="Automatisch" aria-label="Ort fürs Wetter">
         </div>
 
         <div class="setting">
@@ -269,7 +305,7 @@
             <div class="s-title">Sprachbefehle</div>
             <div class="s-sub" id="voiceStatus">„Hey Dock, öffne Discord“ · „Hey Dock, nächstes Lied“</div>
           </div>
-          <button class="switch" id="voiceSw"><span class="knob"></span></button>
+          <button class="switch" id="voiceSw" role="switch" aria-checked="false" aria-label="Sprachbefehle"><span class="knob"></span></button>
         </div>
 
         <div class="s-group">Desktop</div>
@@ -279,7 +315,7 @@
             <div class="s-title">Live-Hintergrund</div>
             <div class="s-sub">Fließt ganz langsam hinter deinen Desktop-Symbolen. Pausiert bei Spielen und Videos.</div>
           </div>
-          <div class="seg" id="segWall">
+          <div class="seg" id="segWall" aria-label="Live-Hintergrund">
             <button data-v="off">Aus</button><button data-v="dark">Schwarz</button><button data-v="ink">Tinte</button><button data-v="fog">Nebel</button><button data-v="light">Weiß</button>
           </div>
         </div>
@@ -289,15 +325,27 @@
             <div class="s-title">Dock auf Bildschirm</div>
             <div class="s-sub">Auf welchem Bildschirm das Dock am rechten Rand sitzt.</div>
           </div>
-          <select class="field" id="dockDisp"></select>
+          <select class="field" id="dockDisp" aria-label="Bildschirm fürs Dock"></select>
         </div>
 
-        <div class="setting">
+        <div class="setting tbm-row">
           <div>
             <div class="s-title">Taskleiste</div>
+            <div class="s-sub" id="tbmHint">Welche Taskleiste unten am Bildschirm sitzt.</div>
+          </div>
+          <div class="tbm" id="tbMode" role="radiogroup" aria-label="Taskleiste">
+            <button type="button" role="radio" data-v="windows"><i class="tbp tbp-win"><b></b><s></s><s></s><s></s><u></u></i><span>Windows</span><em>Normale Windows-Taskleiste</em></button>
+            <button type="button" role="radio" data-v="win11"><i class="tbp tbp-11"><b></b><s></s><s></s><s></s><u></u></i><span>Windows-11-Look</span><em>Symbole in der Mitte, für Windows 10</em></button>
+            <button type="button" role="radio" data-v="own"><i class="tbp tbp-own"><b></b><s></s><s></s><s></s><u></u></i><span>Eigene DashOS-Leiste</span><em>Ersetzt die Windows-Taskleiste komplett</em></button>
+          </div>
+        </div>
+
+        <div class="setting" id="tbStyleRow">
+          <div>
+            <div class="s-title">Taskleisten-Stil</div>
             <div class="s-sub">Stil der Windows-Taskleiste – geht auch unter Windows 10.</div>
           </div>
-          <div class="seg" id="segTb">
+          <div class="seg" id="segTb" aria-label="Taskleisten-Stil">
             <button data-v="0">Normal</button><button data-v="1">Klar</button><button data-v="2">Unscharf</button><button data-v="3">Acryl</button><button data-v="4">Schwarz</button>
           </div>
         </div>
@@ -307,7 +355,7 @@
             <div class="s-title">Widgets in der Taskleiste</div>
             <div class="s-sub">Einschalten per Klick, Reihenfolge per Ziehen. Erscheinen links neben WLAN, Lautstärke und Uhr.</div>
           </div>
-          <div class="wg-list" id="wgList"></div>
+          <div class="wg-list" id="wgList" aria-label="Widgets"></div>
         </div>
 
         <div class="setting">
@@ -315,7 +363,7 @@
             <div class="s-title">Runde Ecken am Dashboard</div>
             <div class="s-sub">Das Dashboard-Fenster bekommt weiche, runde Ecken.</div>
           </div>
-          <button class="switch" id="roundSw"><span class="knob"></span></button>
+          <button class="switch" id="roundSw" role="switch" aria-checked="false" aria-label="Runde Ecken am Dashboard"><span class="knob"></span></button>
         </div>
 
         <div class="setting">
@@ -323,7 +371,7 @@
             <div class="s-title">Zwischenablage-Verlauf</div>
             <div class="s-sub">Merkt sich die letzten 30 kopierten Sachen – nur im Speicher, wird beim Beenden gelöscht.</div>
           </div>
-          <button class="switch" id="clipSw"><span class="knob"></span></button>
+          <button class="switch" id="clipSw" role="switch" aria-checked="false" aria-label="Zwischenablage-Verlauf"><span class="knob"></span></button>
         </div>
 
         <div class="s-group">Musik & Mehr</div>
@@ -333,7 +381,7 @@
             <div class="s-title">Lyrics reagieren auf die Musik</div>
             <div class="s-sub">Beat, Bass und Lautstärke geben den Lyrics Energie. Nur die Lautstärke wird ausgewertet, alles bleibt auf deinem PC.</div>
           </div>
-          <button class="switch" id="reactSw"><span class="knob"></span></button>
+          <button class="switch" id="reactSw" role="switch" aria-checked="false" aria-label="Lyrics reagieren auf die Musik"><span class="knob"></span></button>
         </div>
 
         <div class="setting">
@@ -341,7 +389,7 @@
             <div class="s-title">Haustier am Dock</div>
             <div class="s-sub">Der kleine Tropfen, der auf dem Dock sitzt.</div>
           </div>
-          <button class="switch" id="petSw"><span class="knob"></span></button>
+          <button class="switch" id="petSw" role="switch" aria-checked="false" aria-label="Haustier am Dock"><span class="knob"></span></button>
         </div>
 
         <div class="setting">
@@ -349,7 +397,7 @@
             <div class="s-title">Eigene Anzeige unten rechts</div>
             <div class="s-sub">WLAN, Lautstärke und Uhr im DashOS-Stil über der Taskleiste.</div>
           </div>
-          <button class="switch" id="taskSw"><span class="knob"></span></button>
+          <button class="switch" id="taskSw" role="switch" aria-checked="false" aria-label="Eigene Anzeige unten rechts"><span class="knob"></span></button>
         </div>
 
         <div class="setting">
@@ -357,7 +405,7 @@
             <div class="s-title">Breite der Anzeige</div>
             <div class="s-sub">So einstellen, dass sie alles rechts vom Pfeil verdeckt.</div>
           </div>
-          <div class="range-wrap"><input type="range" id="taskWidth" min="140" max="520" step="2"><span id="taskWidthNum">250</span></div>
+          <div class="range-wrap"><input type="range" id="taskWidth" min="140" max="520" step="2" aria-label="Breite der Anzeige"><span id="taskWidthNum">250</span></div>
         </div>
 
         <div class="setting">
@@ -365,7 +413,7 @@
             <div class="s-title">Mit Windows starten</div>
             <div class="s-sub">DashOS startet leise im Hintergrund, das Dock ist sofort da.</div>
           </div>
-          <button class="switch" id="autostart"><span class="knob"></span></button>
+          <button class="switch" id="autostart" role="switch" aria-checked="false" aria-label="Mit Windows starten"><span class="knob"></span></button>
         </div>
 
         <div class="setting">
@@ -398,8 +446,141 @@
           </div>
           <button class="btn red" id="quit">Beenden</button>
         </div>
+
+        <div class="s-group">Entwickler</div>
+        <div class="setting" id="devRow">
+          <div>
+            <div class="s-title">Entwicklermodus</div>
+            <div class="s-sub" id="devSub">Werkzeuge zum Testen und Fehlersuchen. Nur mit Passwort.</div>
+          </div>
+          <form class="dev-unlock" id="devForm" autocomplete="off">
+            <input class="field" id="devPw" type="password" placeholder="Passwort" aria-label="Passwort für den Entwicklermodus" autocomplete="off">
+            <button class="btn" type="submit" id="devBtn">Entsperren</button>
+          </form>
+          <div class="dev-on" id="devOn" hidden><span class="dev-badge">Aktiv</span><button class="btn" type="button" id="devGo">Öffnen</button></div>
+        </div>
+        <div class="dev-err" id="devErr" aria-live="polite"></div>
+      </section>
+
+      <!-- ENTWICKLER -->
+      <section class="page" data-page="dev">
+        <div class="page-head">
+          <h1 class="page-title">Entwickler</h1>
+          <span class="dev-live" id="devLive"><i></i>Live</span>
+        </div>
+        <div class="dev-grid" id="devGrid">
+          <div class="card dev-card"><div class="eyebrow">Versionen</div><div class="dev-kv" id="dvVersions"></div></div>
+          <div class="card dev-card"><div class="eyebrow">Laufzeit</div><div class="dev-big" id="dvUptime">–</div><div class="pc-sub" id="dvPlatform">–</div></div>
+          <div class="card dev-card"><div class="eyebrow">Speicher</div><div class="dev-big"><span id="dvMem">–</span><sup>MB</sup></div><div class="pc-meter"><i id="dvMemBar"></i></div></div>
+          <div class="card dev-card"><div class="eyebrow">Hilfsprogramme</div><div class="dev-list" id="dvHelpers"></div></div>
+          <div class="card dev-card wide"><div class="eyebrow">Fenster</div><div class="dev-wins" id="dvWins"></div></div>
+        </div>
+
+        <div class="s-group">Werkzeuge</div>
+        <div class="setting">
+          <div><div class="s-title">DevTools öffnen</div><div class="s-sub">Konsole und Elemente für ein Fenster.</div></div>
+          <div class="dev-row">
+            <select class="field small" id="dvTarget" aria-label="Fenster für DevTools">
+              <option value="dashboard">Dashboard</option><option value="dock">Dock</option><option value="taskbar">Taskleiste</option>
+              <option value="lyrics">Lyrics</option><option value="start">Startmenü</option><option value="voice">Sprache</option><option value="audio">Audio</option>
+            </select>
+            <button class="btn" id="dvTools">Öffnen</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div><div class="s-title">Alle Fenster neu laden</div><div class="s-sub">Lädt Dashboard, Dock und Overlays neu.</div></div>
+          <button class="btn" id="dvReload">Neu laden</button>
+        </div>
+        <div class="setting">
+          <div><div class="s-title">Hilfsprogramme neu starten</div><div class="s-sub">Musik-, Desktop- und Sprachhelfer.</div></div>
+          <button class="btn" id="dvHelpersBtn">Neu starten</button>
+        </div>
+        <div class="setting">
+          <div><div class="s-title">Datenordner</div><div class="s-sub">Einstellungen, Notizen und Protokolle.</div></div>
+          <div class="dev-row"><button class="btn" id="dvFolder">Ordner öffnen</button><button class="btn" id="dvLog">Protokoll</button></div>
+        </div>
+        <div class="setting">
+          <div><div class="s-title">Updates</div><div class="s-sub" id="dvUpd">Sucht sofort nach einer neuen Version.</div></div>
+          <button class="btn" id="dvUpdate">Jetzt suchen</button>
+        </div>
+
+        <div class="s-group">Experimente</div>
+        <div class="setting">
+          <div><div class="s-title">Eigenes Startmenü</div><div class="s-sub">Öffnet sich mit Strg + Leertaste. Noch in Arbeit.</div></div>
+          <button class="switch" id="devStartSw" role="switch" aria-checked="false" aria-label="Eigenes Startmenü"><span class="knob"></span></button>
+        </div>
+
+        <div class="setting danger">
+          <div><div class="s-title">Entwicklermodus sperren</div><div class="s-sub">Blendet diese Seite wieder aus.</div></div>
+          <button class="btn" id="dvLock">Sperren</button>
+        </div>
       </section>
     </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastTxt"></span><button id="toastUndo">Rückgängig</button></div>
+
+  <!-- WILLKOMMEN -->
+  <div class="onb" id="onb" hidden>
+    <button class="onb-skip" id="onbSkip">Überspringen</button>
+    <div class="onb-steps" id="onbSteps">
+      <section class="onb-step" data-step="0">
+        <svg class="onb-logo" viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="onbClip"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path class="ol-d" d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#onbClip)"><path class="ol-w" pathLength="1" d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262" fill="none" stroke-width="44" stroke-linecap="round"/></g></svg>
+        <h1>Willkommen bei DashOS</h1>
+        <p>Dein Desktop – ruhig, aufgeräumt und flüssig. In einer Minute ist alles eingerichtet.</p>
+      </section>
+      <section class="onb-step" data-step="1">
+        <div class="onb-eyebrow">1 von 4</div>
+        <h1>Wie heißt du?</h1>
+        <p>So begrüßt dich DashOS jeden Tag.</p>
+        <input class="onb-input" id="onbName" maxlength="24" placeholder="Dein Name" aria-label="Dein Name" autocomplete="off">
+      </section>
+      <section class="onb-step" data-step="2">
+        <div class="onb-eyebrow">2 von 4</div>
+        <h1>Live-Hintergrund</h1>
+        <p>Fließt ganz langsam hinter deinen Desktop-Symbolen. Pausiert bei Spielen und Videos.</p>
+        <div class="onb-walls" id="onbWalls" role="radiogroup" aria-label="Live-Hintergrund">
+          <button data-v="off" role="radio"><i class="sw sw-off"></i>Aus</button>
+          <button data-v="dark" role="radio"><i class="sw sw-dark"></i>Schwarz</button>
+          <button data-v="ink" role="radio"><i class="sw sw-ink"></i>Tinte</button>
+          <button data-v="fog" role="radio"><i class="sw sw-fog"></i>Nebel</button>
+          <button data-v="light" role="radio"><i class="sw sw-light"></i>Weiß</button>
+        </div>
+      </section>
+      <section class="onb-step" data-step="3">
+        <div class="onb-eyebrow">3 von 4</div>
+        <h1>Sprachbefehle</h1>
+        <p>„Hey Dock, öffne Discord“ oder „Hey Dock, nächstes Lied“.</p>
+        <div class="onb-choice">
+          <div><b>Sprachbefehle</b><span>Das Mikrofon wird nur auf deinem PC ausgewertet. Nichts wird hochgeladen.</span></div>
+          <button class="switch big" id="onbVoice" role="switch" aria-checked="false" aria-label="Sprachbefehle"><span class="knob"></span></button>
+        </div>
+      </section>
+      <section class="onb-step" data-step="4">
+        <div class="onb-eyebrow">4 von 4</div>
+        <h1>Deine Taskleiste</h1>
+        <p>Wähle, wie die Leiste unten aussieht. Geht alles auch unter Windows 10.</p>
+        <div class="tbm onb-tbm" id="onbTbMode" role="radiogroup" aria-label="Taskleiste">
+            <button type="button" role="radio" data-v="windows"><i class="tbp tbp-win"><b></b><s></s><s></s><s></s><u></u></i><span>Windows</span><em>Normale Windows-Taskleiste</em></button>
+            <button type="button" role="radio" data-v="win11"><i class="tbp tbp-11"><b></b><s></s><s></s><s></s><u></u></i><span>Windows-11-Look</span><em>Symbole in der Mitte, für Windows 10</em></button>
+            <button type="button" role="radio" data-v="own"><i class="tbp tbp-own"><b></b><s></s><s></s><s></s><u></u></i><span>Eigene DashOS-Leiste</span><em>Ersetzt die Windows-Taskleiste komplett</em></button>
+          </div>
+        <div class="onb-choice small">
+          <div><b>Eigene Anzeige unten rechts</b><span>WLAN, Lautstärke und Uhr im DashOS-Stil.</span></div>
+          <button class="switch big" id="onbTask" role="switch" aria-checked="true" aria-label="Taskleisten-Anzeige"><span class="knob"></span></button>
+        </div>
+      </section>
+      <section class="onb-step" data-step="5">
+        <div class="onb-screen" aria-hidden="true"><i class="os-dock"></i><i class="os-hand"></i></div>
+        <h1 id="onbDoneTitle">Alles bereit</h1>
+        <p>Dein Dock wartet am rechten Bildschirmrand. Fahr mit der Maus ganz nach rechts, dann gleitet es heraus.</p>
+      </section>
+    </div>
+    <div class="onb-foot">
+      <button class="btn ghost" id="onbBack">Zurück</button>
+      <div class="onb-dots" id="onbDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <button class="btn dark" id="onbNext">Los geht’s</button>
+    </div>
   </div>
 
 <script src="lyrics-engine.js"></script>

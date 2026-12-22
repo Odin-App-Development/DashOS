@@ -1,33 +1,50 @@
 // DashOS – Hauptprozess
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer, protocol, net: enet, clipboard, nativeImage: NI } = require('electron');
+const {
+  app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer,
+  protocol, net: enet, clipboard, globalShortcut, crashReporter
+} = require('electron');
 const { pathToFileURL } = require('url');
-
-// eigenes Protokoll, damit die Spracherkennung ihr Modell laden kann
-protocol.registerSchemesAsPrivileged([{ scheme: 'dashos', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const crypto = require('crypto');
+const { exec } = require('child_process');
+
+// eigenes Protokoll, damit die Spracherkennung ihr Modell laden kann
+protocol.registerSchemesAsPrivileged([{ scheme: 'dashos', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
+
+/* ---------------- Nur eine DashOS gleichzeitig ---------------- */
+// Muss ganz oben stehen: eine zweite Instanz startet NICHTS, sondern beendet sich sofort.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.exit(0);
+
 const { startMedia } = require('./media');
 const { startVoice, modelPath } = require('./voice');
 const { getWeather, getLyrics, getCover } = require('./services');
 const { startDesk } = require('./desk');
 
 /* ---------------- Protokoll + Absturzschutz ---------------- */
-const LOG = () => path.join(app.getPath('userData'), 'dashos.log');
+const DATA = () => app.getPath('userData');
+const LOG = () => path.join(DATA(), 'dashos.log');
 function log(...a) {
   try {
     const line = `[${new Date().toLocaleString('de-DE')}] ${a.map((x) => (x && x.stack) || String(x)).join(' ')}\n`;
+    // Protokoll klein halten
+    try { if (fs.statSync(LOG()).size > 2 * 1024 * 1024) fs.renameSync(LOG(), LOG() + '.alt'); } catch (e) { /* neu */ }
     fs.appendFileSync(LOG(), line);
   } catch (e) { /* egal */ }
 }
 process.on('uncaughtException', (e) => log('Fehler:', e));
 process.on('unhandledRejection', (e) => log('Fehler (async):', e));
+try { crashReporter.start({ uploadToServer: false }); } catch (e) { /* egal */ }
 
 let autoUpdater = null;
 try { autoUpdater = require('electron-updater').autoUpdater; } catch (e) { /* im Dev-Modus egal */ }
 
 const ICON = path.join(__dirname, 'build', 'icon.png');
 const YT_URL = 'https://music.youtube.com/';
+const DEV_HASH = '695354485072ddd2937262b3a930df70c8e5e487fe07183d11f173241ca4385c';
+const AUTOSTART = { args: ['--hidden'] };
 
 let dockWin = null;
 let dashWin = null;
@@ -35,24 +52,23 @@ let splashWin = null;
 let taskWin = null;
 let lyricsWin = null;
 let audioWin = null;
+let startWin = null;
+let barWin = null;
 let desk = null;
 let wallWins = [];
 let fullscreen = false;
+let splashDone = false;
 let media = null;
 let voice = null;
 let tray = null;
 let quitting = false;
 let updateState = { status: 'idle', version: null, percent: 0 };
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-} else {
-  app.on('second-instance', () => openDashboard());
-}
+if (gotLock) app.on('second-instance', () => openDashboard());
 
-/* ---------------- Einstellungen ---------------- */
+/* ---------------- Einstellungen (sicher gespeichert) ---------------- */
 
-const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
+const SETTINGS_FILE = () => path.join(DATA(), 'settings.json');
 const DEFAULTS = {
   pet: true,
   taskbar: true,
@@ -73,25 +89,80 @@ const DEFAULTS = {
   lyricsPos: null,
   name: '',
   city: '',
-  voice: true,
+  voice: false,          // Mikrofon nur nach Zustimmung
   countdown: { label: 'Silvester', date: '' },
-  lyrics: false
+  lyrics: false,
+  onboarded: false,
+  dev: false,
+  devStart: false,
+  taskbarMode: 'windows', // 'windows' | 'win11' | 'own'
+  barPins: []
 };
 let settings = { ...DEFAULTS };
 
+function readJson(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
+
+// Datei erst unter neuem Namen schreiben, dann austauschen: ein Absturz mittendrin zerstört nichts
+function writeAtomic(file, text) {
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, text);
+  try { if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak'); } catch (e) { /* egal */ }
+  fs.renameSync(tmp, file);
+}
+
+function cleanSettings(s) {
+  const out = { ...DEFAULTS, ...s };
+  out.tbWidgets = { ...DEFAULTS.tbWidgets, ...(s.tbWidgets && typeof s.tbWidgets === 'object' ? s.tbWidgets : {}) };
+  out.countdown = { ...DEFAULTS.countdown, ...(s.countdown && typeof s.countdown === 'object' ? s.countdown : {}) };
+  if (!Array.isArray(out.tbOrder)) out.tbOrder = DEFAULTS.tbOrder.slice();
+  if (!['windows', 'win11', 'own'].includes(out.taskbarMode)) out.taskbarMode = 'windows';
+  if (!Array.isArray(out.barPins)) out.barPins = [];
+  if (typeof out.taskbarWidth !== 'number') out.taskbarWidth = DEFAULTS.taskbarWidth;
+  out.taskbarWidth = Math.max(200, Math.min(520, out.taskbarWidth));
+  return out;
+}
+
 function loadSettings() {
-  try { settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE(), 'utf8')) }; } catch (e) { settings = { ...DEFAULTS }; }
+  let raw = null;
+  let existed = false;
+  try { raw = readJson(SETTINGS_FILE()); existed = true; } catch (e) {
+    if (fs.existsSync(SETTINGS_FILE())) {
+      log('Einstellungen beschädigt, nehme Sicherung');
+      try { fs.renameSync(SETTINGS_FILE(), SETTINGS_FILE() + '.kaputt-' + Date.now()); } catch (x) { /* egal */ }
+      try { raw = readJson(SETTINGS_FILE() + '.bak'); existed = true; } catch (x) { raw = null; }
+    }
+  }
+  settings = cleanSettings(raw || {});
+  // Wer DashOS schon benutzt hat, braucht keine Ersteinrichtung
+  if (existed && raw && raw.onboarded === undefined) settings.onboarded = true;
+  if (existed && raw && raw.voice === undefined) settings.voice = true;
   if (!settings.name) {
     const u = os.userInfo().username || '';
     settings.name = u.charAt(0).toUpperCase() + u.slice(1);
   }
 }
 function saveSettings() {
-  try { fs.writeFileSync(SETTINGS_FILE(), JSON.stringify(settings, null, 2)); } catch (e) { /* egal */ }
-  broadcast('settings', settings);
+  try { writeAtomic(SETTINGS_FILE(), JSON.stringify(settings, null, 2)); } catch (e) { log('Einstellungen speichern:', e); }
+  broadcast('settings', publicSettings());
+  updateTrayMenu();
+}
+const publicSettings = () => ({ ...settings });
+
+/* ---------------- Fenster: gemeinsame Helfer ---------------- */
+
+const alive = (w) => !!(w && !w.isDestroyed());
+
+// Falls ein Fenster abstürzt: neu laden statt beenden
+function guard(win, name, onLoad) {
+  win.webContents.on('render-process-gone', (_e, d) => {
+    log(`${name} abgestürzt:`, d.reason);
+    setTimeout(() => { if (alive(win)) win.reload(); }, 500);
+  });
+  win.on('unresponsive', () => log(`${name} reagiert nicht`));
+  if (onLoad) win.webContents.on('did-finish-load', () => { if (alive(win)) onLoad(); });
 }
 
-/* ---------------- Fenster ---------------- */
+/* ---------------- Dock ---------------- */
 
 const DOCK_W = 380;
 const DOCK_H = 480;
@@ -102,7 +173,7 @@ function dockDisplay() {
 }
 
 function placeDock() {
-  if (!dockWin) return;
+  if (!alive(dockWin)) return;
   const area = dockDisplay().workArea;
   dockWin.setBounds({
     x: area.x + area.width - DOCK_W,
@@ -116,7 +187,7 @@ function createDock() {
   dockWin = new BrowserWindow({
     width: DOCK_W, height: DOCK_H,
     frame: false, transparent: true, resizable: false, movable: false,
-    minimizable: false, maximizable: false, skipTaskbar: true, hasShadow: false,
+    minimizable: false, maximizable: false, closable: false, skipTaskbar: true, hasShadow: false,
     show: false, alwaysOnTop: true, focusable: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js') }
   });
@@ -124,24 +195,29 @@ function createDock() {
   dockWin.setVisibleOnAllWorkspaces(true);
   dockWin.setIgnoreMouseEvents(true, { forward: true });
   dockWin.loadFile(path.join(__dirname, 'src', 'dock.html'));
-  guard(dockWin, 'Dock');
+  // nach jedem (Neu-)Laden wieder sichtbar machen und durchklickbar starten
+  guard(dockWin, 'Dock', () => {
+    dockWin.setIgnoreMouseEvents(true, { forward: true });
+    if (splashDone && !fullscreen) dockWin.webContents.send('dock:appear');
+  });
+  // Das Dock darf nie zugehen (Alt+F4, Strg+W …)
+  dockWin.on('close', (e) => { if (!quitting) e.preventDefault(); });
+  dockWin.on('closed', () => { dockWin = null; if (!quitting) { createDock(); if (splashDone) showDock(); } });
   placeDock();
-
-  screen.on('display-metrics-changed', placeDock);
-  screen.on('display-added', placeDock);
-  screen.on('display-removed', placeDock);
 }
 
 function showDock() {
-  if (!dockWin) return;
+  if (!alive(dockWin)) return;
   placeDock();
   dockWin.showInactive();
   dockWin.webContents.send('dock:appear');
 }
 
-// Schwarzer Kreis in der Mitte, der flüssig zum Dock schwebt
+/* ---------------- Start-Animation ---------------- */
+
+// Schwarzer Tropfen in der Mitte, der flüssig zum Dock schwebt
 function createSplash(text) {
-  const area = screen.getPrimaryDisplay().workArea;
+  const area = dockDisplay().workArea;
   splashWin = new BrowserWindow({
     x: area.x, y: area.y, width: area.width, height: area.height,
     frame: false, transparent: true, resizable: false, movable: false, skipTaskbar: true,
@@ -150,28 +226,34 @@ function createSplash(text) {
   });
   splashWin.setAlwaysOnTop(true, 'screen-saver');
   splashWin.setIgnoreMouseEvents(true);
-  splashWin.loadFile(path.join(__dirname, 'src', 'splash.html'), { query: { text } });
-  splashWin.once('ready-to-show', () => splashWin.showInactive());
-  // Sicherheitsnetz, falls etwas hängt
-  setTimeout(finishSplash, 6000);
+  // Ziel = Knubbel des Docks: rechter Rand, Mitte des Arbeitsbereichs
+  splashWin.loadFile(path.join(__dirname, 'src', 'splash.html'), { query: { text, tx: String(area.width), ty: String(Math.round(area.height / 2)) } });
+  splashWin.once('ready-to-show', () => { if (alive(splashWin) && !fullscreen) splashWin.showInactive(); });
+  setTimeout(finishSplash, 6000); // Sicherheitsnetz
 }
 
 function finishSplash() {
-  if (splashWin && !splashWin.isDestroyed()) splashWin.destroy();
+  if (splashDone) return;
+  splashDone = true;
+  // erst das Dock zeigen, dann den Tropfen entfernen: kein Blinken
+  if (!fullscreen) showAll();
+  const s = splashWin;
   splashWin = null;
-  if (fullscreen) return;
-  if (dockWin && !dockWin.isVisible()) showDock();
-  createTaskbar();
-  if (settings.lyricsWidget) createLyricsWin();
+  setTimeout(() => { if (alive(s)) s.destroy(); }, 320);
 }
 
-// Falls ein Fenster abstürzt: neu laden statt beenden
-function guard(win, name) {
-  win.webContents.on('render-process-gone', (_e, d) => {
-    log(`${name} abgestürzt:`, d.reason);
-    if (!win.isDestroyed()) setTimeout(() => win.reload(), 500);
-  });
-  win.on('unresponsive', () => log(`${name} reagiert nicht`));
+// Alles sichtbar machen, was zum Desktop gehört
+function showAll() {
+  if (!alive(dockWin)) createDock();
+  showDock();
+  if (settings.taskbarMode === 'own') {
+    createBar();
+    if (alive(barWin) && !barWin.isVisible()) barWin.showInactive();
+  } else {
+    createTaskbar();
+    if (alive(taskWin) && taskbarRect() && !taskWin.isVisible()) taskWin.showInactive();
+  }
+  if (settings.lyricsWidget) { createLyricsWin(); if (alive(lyricsWin) && !lyricsWin.isVisible()) lyricsWin.showInactive(); }
 }
 
 /* ---------------- Eigene Anzeige unten rechts ---------------- */
@@ -186,20 +268,21 @@ function taskbarRect() {
   const wg = settings.tbWidgets || {};
   const W = { weather: 64, cpu: 64, ram: 64, net: 76, disk: 64, music: 168, countdown: 92 };
   const extra = Object.keys(W).filter((k) => wg[k]).reduce((a, k) => a + W[k], 0);
-  const width = Math.max(140, Math.min(820, (settings.taskbarWidth || 250) + extra));
+  const width = Math.max(200, Math.min(820, (settings.taskbarWidth || 250) + extra));
   return { x: b.x + b.width - width, y: b.y + b.height - barH - TASK_POP, width, height: barH + TASK_POP, barH };
 }
 
 function placeTaskbar() {
-  if (!taskWin || taskWin.isDestroyed()) return;
+  if (!alive(taskWin)) return;
   const r = taskbarRect();
   if (!r) { taskWin.hide(); return; }
   taskWin.setBounds({ x: r.x, y: r.y, width: r.width, height: r.height });
   taskWin.webContents.send('taskbar:size', r.barH);
+  if (splashDone && !fullscreen && !taskWin.isVisible()) taskWin.showInactive();
 }
 
 function createTaskbar() {
-  if (taskWin || !settings.taskbar || process.platform !== 'win32') return;
+  if (alive(taskWin) || !settings.taskbar || settings.taskbarMode === 'own' || process.platform !== 'win32') return;
   taskWin = new BrowserWindow({
     width: 250, height: 380, frame: false, transparent: true, resizable: false, movable: false,
     minimizable: false, maximizable: false, skipTaskbar: true, hasShadow: false, show: false,
@@ -209,34 +292,50 @@ function createTaskbar() {
   taskWin.setAlwaysOnTop(true, 'screen-saver');
   taskWin.setIgnoreMouseEvents(true, { forward: true });
   taskWin.loadFile(path.join(__dirname, 'src', 'taskbar.html'));
-  guard(taskWin, 'Leiste');
-  taskWin.once('ready-to-show', () => { placeTaskbar(); if (!fullscreen && taskbarRect()) taskWin.showInactive(); });
+  guard(taskWin, 'Leiste', () => {
+    taskWin.setIgnoreMouseEvents(true, { forward: true });
+    const r = taskbarRect();
+    if (r) taskWin.webContents.send('taskbar:size', r.barH);
+  });
+  taskWin.once('ready-to-show', placeTaskbar);
+  taskWin.on('close', (e) => { if (!quitting) e.preventDefault(); });
   taskWin.on('closed', () => { taskWin = null; });
 }
 
 function destroyTaskbar() {
-  if (taskWin && !taskWin.isDestroyed()) taskWin.destroy();
+  if (alive(taskWin)) taskWin.destroy();
   taskWin = null;
 }
 
 // Windows holt die Taskleiste manchmal nach vorne: wir bleiben drüber
 setInterval(() => {
-  if (taskWin && !taskWin.isDestroyed() && taskWin.isVisible()) {
+  if (alive(taskWin) && taskWin.isVisible()) {
     taskWin.setAlwaysOnTop(true, 'screen-saver');
     taskWin.moveTop();
   }
 }, 1500);
 
-// Bei Vollbild (Spiele, Videos) Dock und Anzeige ausblenden
+/* ---------------- Vollbild (Spiele, Videos) ---------------- */
+
+let lastMediaAt = Date.now();
 function setFullscreen(fs) {
   if (fs === fullscreen) return;
   fullscreen = fs;
-  wallWins.forEach((w) => { if (!w.isDestroyed()) w.webContents.send('wall:pause', fs); });
-  for (const w of [dockWin, taskWin, lyricsWin]) {
-    if (!w || w.isDestroyed()) continue;
-    if (fs) w.hide(); else if (!splashWin) w.showInactive();
+  wallWins.forEach((w) => { if (alive(w)) w.webContents.send('wall:pause', fs); });
+  if (fs) {
+    for (const w of [dockWin, taskWin, lyricsWin, barWin]) if (alive(w)) w.hide();
+  } else if (splashDone) {
+    showAll();
   }
 }
+// Hängt der Musik-Helfer, darf das Dock nicht für immer versteckt bleiben
+setInterval(() => {
+  if (fullscreen && Date.now() - lastMediaAt > 10000) {
+    log('Vollbild-Signal veraltet, zeige Dock wieder');
+    setFullscreen(false);
+    if (media && media.restart) media.restart();
+  }
+}, 3000);
 
 /* ---------------- Lyrics als schwebendes Fenster ---------------- */
 
@@ -244,18 +343,19 @@ const LYRIC_SIZES = { s: [360, 56], m: [440, 150], l: [620, 280], xl: [1100, 148
 
 function lyricsBounds(mode, center) {
   const [w, h] = LYRIC_SIZES[mode] || LYRIC_SIZES.s;
-  const area = screen.getPrimaryDisplay().workArea;
   let cx, cy;
   if (center) { cx = center.x; cy = center.y; }
   else if (settings.lyricsPos) { cx = settings.lyricsPos.x; cy = settings.lyricsPos.y; }
-  else { cx = area.x + area.width / 2; cy = area.y + area.height - 120; }
+  else { const a = screen.getPrimaryDisplay().workArea; cx = a.x + a.width / 2; cy = a.y + a.height - 120; }
+  // auf dem Bildschirm bleiben, auf dem das Fenster gerade ist
+  const area = screen.getDisplayNearestPoint({ x: Math.round(cx), y: Math.round(cy) }).workArea;
   const x = Math.round(Math.max(area.x, Math.min(area.x + area.width - w, cx - w / 2)));
   const y = Math.round(Math.max(area.y, Math.min(area.y + area.height - h, cy - h / 2)));
   return { x, y, width: w, height: h };
 }
 
 function createLyricsWin() {
-  if (lyricsWin) return;
+  if (alive(lyricsWin)) return;
   const mode = settings.lyricsMode || 's';
   lyricsWin = new BrowserWindow({
     ...lyricsBounds(mode), frame: false, transparent: true, resizable: false, maximizable: false,
@@ -265,29 +365,32 @@ function createLyricsWin() {
   lyricsWin.setAlwaysOnTop(true, 'floating');
   lyricsWin.loadFile(path.join(__dirname, 'src', 'lyrics.html'), { query: { mode } });
   guard(lyricsWin, 'Lyrics');
-  lyricsWin.once('ready-to-show', () => { if (!fullscreen) lyricsWin.showInactive(); });
+  lyricsWin.once('ready-to-show', () => { if (alive(lyricsWin) && !fullscreen && splashDone) lyricsWin.showInactive(); });
   let saveT = null;
   lyricsWin.on('moved', () => {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
-      if (!lyricsWin) return;
+      if (!alive(lyricsWin)) return;
       const b = lyricsWin.getBounds();
       settings.lyricsPos = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
       saveSettings();
     }, 300);
   });
-  lyricsWin.on('closed', () => { lyricsWin = null; });
+  lyricsWin.on('closed', () => {
+    lyricsWin = null;
+    if (!quitting && settings.lyricsWidget) { settings.lyricsWidget = false; saveSettings(); }
+  });
 }
 
 function setLyricsWidget(on) {
   if (on) createLyricsWin();
-  else if (lyricsWin) { lyricsWin.destroy(); lyricsWin = null; }
+  else if (alive(lyricsWin)) { lyricsWin.destroy(); lyricsWin = null; }
 }
 
 /* ---------------- Musik mithören (für lebendige Lyrics) ---------------- */
 
 function createAudio() {
-  if (audioWin || process.platform !== 'win32') return;
+  if (alive(audioWin) || process.platform !== 'win32') return;
   audioWin = new BrowserWindow({
     show: false, width: 200, height: 100, skipTaskbar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false }
@@ -298,11 +401,11 @@ function createAudio() {
 }
 function setReactive(on) {
   if (on) createAudio();
-  else if (audioWin) { audioWin.destroy(); audioWin = null; }
+  else if (alive(audioWin)) { audioWin.destroy(); audioWin = null; }
 }
 ipcMain.on('audio:level', (_e, lv) => {
   for (const w of [dashWin, lyricsWin]) {
-    if (w && !w.isDestroyed() && w.isVisible()) w.webContents.send('audio:level', lv);
+    if (alive(w) && w.isVisible()) w.webContents.send('audio:level', lv);
   }
 });
 ipcMain.on('audio:error', (_e, m) => log('Audio-Mithören:', m));
@@ -310,10 +413,13 @@ ipcMain.on('audio:error', (_e, m) => log('Audio-Mithören:', m));
 /* ---------------- Live-Hintergrund ---------------- */
 
 const hwndOf = (w) => { const b = w.getNativeWindowHandle(); return b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0)); };
+const wallPending = new Map(); // hwnd -> { win, timer }
 
 function destroyWallpapers() {
-  wallWins.forEach((w) => { if (!w.isDestroyed()) w.destroy(); });
+  wallWins.forEach((w) => { if (alive(w)) w.destroy(); });
   wallWins = [];
+  wallPending.forEach((p) => clearTimeout(p.timer));
+  wallPending.clear();
 }
 
 function createWallpapers() {
@@ -330,32 +436,52 @@ function createWallpapers() {
       webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false }
     });
     w.setIgnoreMouseEvents(true);
+    w.setOpacity(0); // unsichtbar, bis es sicher hinter den Desktop-Symbolen sitzt
     w.loadFile(path.join(__dirname, 'src', 'wallpaper.html'), { query: { style: settings.wallpaper } });
     guard(w, 'Hintergrund');
+    w.on('closed', () => { wallWins = wallWins.filter((x) => x !== w); });
     w.once('ready-to-show', () => {
+      if (!alive(w) || !desk) return;
       w.showInactive();
       const r = phys[i];
-      desk.send('behind', hwndOf(w), r.x - ox, r.y - oy, r.width, r.height);
+      const hwnd = hwndOf(w);
+      const timer = setTimeout(() => { // keine Antwort: lieber weg als den Desktop verdecken
+        wallPending.delete(hwnd);
+        log('Hintergrund: keine Antwort vom Helfer');
+        if (alive(w)) w.destroy();
+      }, 8000);
+      wallPending.set(hwnd, { win: w, timer });
+      desk.send('behind', hwnd, r.x - ox, r.y - oy, r.width, r.height);
     });
     wallWins.push(w);
   });
 }
 
+function onBehind(b) {
+  const p = wallPending.get(String(b.hwnd));
+  if (!p) return;
+  clearTimeout(p.timer);
+  wallPending.delete(String(b.hwnd));
+  if (!alive(p.win)) return;
+  if (b.ok) p.win.setOpacity(1);
+  else { log('Hintergrund konnte nicht hinter die Symbole gesetzt werden'); p.win.destroy(); }
+}
+
 function setWallpaper(style) {
-  const wasOff = !wallWins.length;
   if (style === 'off') { destroyWallpapers(); if (desk) desk.send('resetwall'); return; }
-  if (wasOff) createWallpapers();
-  else wallWins.forEach((w) => !w.isDestroyed() && w.webContents.send('wall:style', style));
+  const live = wallWins.filter(alive);
+  if (!live.length) createWallpapers();
+  else live.forEach((w) => w.webContents.send('wall:style', style));
 }
 
 /* ---------------- Runde Ecken fürs Dashboard ---------------- */
 
 let roundT = null;
 function roundDash() {
-  if (!desk || !dashWin || dashWin.isDestroyed()) return;
+  if (!desk || !alive(dashWin)) return;
   clearTimeout(roundT);
   roundT = setTimeout(() => {
-    if (!dashWin || dashWin.isDestroyed()) return;
+    if (!alive(dashWin)) return;
     const flat = !settings.roundDash || dashWin.isMaximized() || dashWin.isFullScreen();
     desk.send('round', hwndOf(dashWin), flat ? 0 : 14);
   }, 80);
@@ -388,57 +514,70 @@ function pollSys() {
 
 /* ---------------- Zwischenablage-Verlauf ---------------- */
 
+const CLIP_MAX = 30;
+const CLIP_BYTES = 120 * 1024 * 1024;
 let clips = [];
 let clipId = 0;
-let lastClip = '';
-let ignoreClip = '';
+let lastSig = '';
+let clipSeq = -1;
+
 function clipList() {
   return clips.map((c) => ({ id: c.id, type: c.type, text: c.type === 'text' ? c.text.slice(0, 2000) : '', thumb: c.thumb || '', time: c.time, pinned: c.pinned, size: c.size || '' }));
 }
 function pushClips() { broadcast('clips', clipList()); }
-function pollClipboard() {
+const sortClips = () => clips.sort((a, b) => (b.pinned - a.pinned) || (b.time - a.time));
+
+// Liest die Zwischenablage nur, wenn sie sich wirklich geändert hat (Windows meldet das über den Helfer)
+function readClipboard() {
   if (!settings.clipboard) return;
   try {
     const formats = clipboard.availableFormats();
+    const text = formats.some((f) => f.startsWith('text/')) ? clipboard.readText() : '';
+    if (text && text.trim()) {
+      const sig = 'txt:' + crypto.createHash('sha1').update(text).digest('hex');
+      if (sig === lastSig) return;
+      lastSig = sig;
+      addClip({ type: 'text', text, sig });
+      return;
+    }
     if (formats.some((f) => f.startsWith('image/'))) {
       const img = clipboard.readImage();
       if (img.isEmpty()) return;
       const sz = img.getSize();
-      const sig = 'img:' + sz.width + 'x' + sz.height + ':' + img.toBitmap().length;
-      if (sig === lastClip || sig === ignoreClip) { lastClip = sig; return; }
-      lastClip = sig;
-      const thumb = img.resize({ width: Math.min(360, sz.width) }).toDataURL();
-      addClip({ type: 'image', img, thumb, size: `${sz.width} × ${sz.height}` });
-    } else {
-      const text = clipboard.readText();
-      if (!text || !text.trim()) return;
-      const sig = 'txt:' + text;
-      if (sig === lastClip || sig === ignoreClip) { lastClip = sig; return; }
-      lastClip = sig;
-      addClip({ type: 'text', text });
+      const small = img.resize({ width: Math.min(360, sz.width) });
+      const sig = 'img:' + sz.width + 'x' + sz.height + ':' + crypto.createHash('sha1').update(small.toBitmap()).digest('hex');
+      if (sig === lastSig) return;
+      lastSig = sig;
+      const png = img.toPNG();
+      addClip({ type: 'image', png, bytes: png.length, thumb: small.toDataURL(), size: `${sz.width} × ${sz.height}`, sig });
     }
-  } catch (e) { /* egal */ }
+  } catch (e) { log('Zwischenablage:', e.message); }
 }
 function addClip(c) {
-  if (c.type === 'text') clips = clips.filter((x) => !(x.type === 'text' && x.text === c.text));
+  clips = clips.filter((x) => x.sig !== c.sig);
   clips.unshift({ ...c, id: ++clipId, time: Date.now(), pinned: false });
-  const pinned = clips.filter((x) => x.pinned);
-  const rest = clips.filter((x) => !x.pinned).slice(0, 30);
-  clips = [...rest, ...pinned].sort((a, b) => (b.pinned - a.pinned) || (b.time - a.time));
+  sortClips();
+  // Anzahl und Speicher begrenzen (angeheftete bleiben)
+  let unpinned = 0, bytes = 0;
+  clips = clips.filter((x) => {
+    if (x.pinned) return true;
+    unpinned++; bytes += x.bytes || 0;
+    return unpinned <= CLIP_MAX && bytes <= CLIP_BYTES;
+  });
   pushClips();
 }
 ipcMain.handle('clips:list', () => clipList());
 ipcMain.on('clips:copy', (_e, id) => {
   const c = clips.find((x) => x.id === id);
   if (!c) return;
-  if (c.type === 'text') { ignoreClip = 'txt:' + c.text; clipboard.writeText(c.text); }
-  else { const sz = c.img.getSize(); ignoreClip = 'img:' + sz.width + 'x' + sz.height + ':' + c.img.toBitmap().length; clipboard.writeImage(c.img); }
-  lastClip = ignoreClip;
+  lastSig = c.sig; // nicht als neuen Eintrag zählen
+  if (c.type === 'text') clipboard.writeText(c.text);
+  else clipboard.writeImage(nativeImage.createFromBuffer(c.png));
   c.time = Date.now();
-  clips.sort((a, b) => (b.pinned - a.pinned) || (b.time - a.time));
+  sortClips();
   pushClips();
 });
-ipcMain.on('clips:pin', (_e, id) => { const c = clips.find((x) => x.id === id); if (c) { c.pinned = !c.pinned; clips.sort((a, b) => (b.pinned - a.pinned) || (b.time - a.time)); pushClips(); } });
+ipcMain.on('clips:pin', (_e, id) => { const c = clips.find((x) => x.id === id); if (c) { c.pinned = !c.pinned; sortClips(); pushClips(); } });
 ipcMain.on('clips:delete', (_e, id) => { clips = clips.filter((x) => x.id !== id); pushClips(); });
 ipcMain.on('clips:clear', () => { clips = clips.filter((x) => x.pinned); pushClips(); });
 
@@ -449,15 +588,16 @@ ipcMain.handle('displays:list', () => {
 
 /* ---------------- Netzwerk ---------------- */
 
-const { exec } = require('child_process');
 let net = null;
+const VIRTUAL = /virtual|vpn|vethernet|hyper-v|vmware|virtualbox|tap|tun|loopback|bluetooth|wsl|docker/i;
 function pollNet() {
   if (process.platform !== 'win32') return;
-  exec('chcp 65001 >nul & netsh wlan show interfaces', { windowsHide: true, encoding: 'utf8' }, (err, out) => {
+  exec('chcp 65001 >nul & netsh wlan show interfaces', { windowsHide: true, encoding: 'utf8', timeout: 8000 }, (err, out) => {
     const txt = out || '';
     const ssid = (txt.match(/^\s*SSID\s*:\s*(.+)$/m) || [])[1];
     const sig = (txt.match(/^\s*Signal\s*:\s*(\d+)\s*%/m) || [])[1];
-    const lan = Object.values(os.networkInterfaces()).flat().some((i) => i && !i.internal && i.family === 'IPv4' && !i.address.startsWith('169.254'));
+    const lan = Object.entries(os.networkInterfaces()).some(([name, list]) => !VIRTUAL.test(name) &&
+      (list || []).some((i) => !i.internal && i.family === 'IPv4' && !i.address.startsWith('169.254')));
     if (ssid) net = { online: true, type: 'wifi', ssid: ssid.trim(), signal: +sig || 0 };
     else if (lan) net = { online: true, type: 'lan' };
     else net = { online: false };
@@ -465,6 +605,9 @@ function pollNet() {
   });
 }
 
+/* ---------------- Dashboard ---------------- */
+
+let hideDashT = null;
 function createDashboard(show) {
   dashWin = new BrowserWindow({
     width: 1240, height: 780, minWidth: 900, minHeight: 600,
@@ -478,12 +621,18 @@ function createDashboard(show) {
   dashWin.on('unmaximize', () => dashWin.webContents.send('win:max', false));
   dashWin.once('ready-to-show', () => { if (show) openDashboard(); });
   dashWin.on('close', (e) => {
-    if (!quitting) { e.preventDefault(); dashWin.webContents.send('dash:closing'); setTimeout(() => dashWin && dashWin.hide(), 260); }
+    if (quitting) return;
+    e.preventDefault();
+    dashWin.webContents.send('dash:closing');
+    clearTimeout(hideDashT);
+    hideDashT = setTimeout(() => { if (alive(dashWin)) dashWin.hide(); }, 260);
   });
+  dashWin.on('closed', () => { dashWin = null; });
 }
 
 function openDashboard(page) {
-  if (!dashWin) createDashboard(false);
+  clearTimeout(hideDashT); // Schließen gerade erst geklickt? Dann bleibt es offen
+  if (!alive(dashWin)) createDashboard(false);
   if (dashWin.isMinimized()) dashWin.restore();
   dashWin.show();
   dashWin.focus();
@@ -491,8 +640,8 @@ function openDashboard(page) {
 }
 
 function broadcast(channel, data) {
-  for (const w of [dockWin, dashWin, taskWin, lyricsWin]) {
-    if (w && !w.isDestroyed()) w.webContents.send(channel, data);
+  for (const w of [dockWin, dashWin, taskWin, lyricsWin, barWin, startWin]) {
+    if (alive(w)) w.webContents.send(channel, data);
   }
 }
 
@@ -505,72 +654,95 @@ let lyrics = { key: '', lines: [], plain: '' };
 function cleanTrack(m) {
   let title = (m.title || '').trim();
   let artist = (m.artist || '').trim();
-  if ((!artist || /youtube/i.test(artist)) && title.includes(' - ')) {
+  if ((!artist || /youtube|- topic$/i.test(artist)) && title.includes(' - ')) {
     const [a, ...rest] = title.split(' - ');
     artist = a.trim();
     title = rest.join(' - ').trim();
   }
-  title = title.replace(/\s*[\(\[](official|offizielles|lyric|audio|video|music video|hd|4k)[^\)\]]*[\)\]]/gi, '').trim();
+  artist = artist.replace(/\s*-\s*topic$/i, '');
+  title = title.replace(/\s*[\(\[](official|offizielles|lyric|audio|video|music video|hd|4k|visualizer)[^\)\]]*[\)\]]/gi, '').trim();
   return { title, artist };
 }
 
 const covers = new Map(); // Song -> Cover-Bild aus dem Internet
 
 // Neuer Song wird erst übernommen, wenn er ~1 Sekunde stabil ist (kein Flackern beim Wechsel)
-let candKey = '';
+let candKey = null;
 let candSince = 0;
 let stableState = null;
 
+function withCover(state, key) { return key && covers.get(key) ? { ...state, art: covers.get(key) } : state; }
+
 async function onMusic(state) {
+  lastMediaAt = Date.now();
   if (typeof state.fs === 'boolean') setFullscreen(state.fs);
-  let key = state.ready && state.title ? `${state.title}|${state.artist}` : '';
-  if (key !== lastTrackKey) {
+  const key = state.ready && state.title ? `${state.title}|${state.artist}` : '';
+  if (key === lastTrackKey) {
+    candKey = null; // kurzer Aussetzer vorbei
+  } else {
     if (key !== candKey) { candKey = key; candSince = Date.now(); }
-    if (Date.now() - candSince < 1100 && lastTrackKey) {
-      // solange noch der alte Song angezeigt wird, nur Lautstärke & Co. aktualisieren
-      if (stableState) broadcast('music:state', { ...stableState, volume: state.volume, fs: state.fs, playing: stableState.playing });
+    const wait = key ? 1100 : 2500;
+    if (lastTrackKey && Date.now() - candSince < wait) {
+      // solange noch der alte Song angezeigt wird, nur Lautstärke aktualisieren
+      if (stableState) broadcast('music:state', { ...stableState, volume: state.volume });
       return;
     }
   }
-  if (!key && lastTrackKey && Date.now() - candSince < 2500) return;
-  if (key && covers.get(key)) state = { ...state, art: covers.get(key) };
+  state = withCover(state, key);
   lastMusic = state;
   stableState = state;
   broadcast('music:state', state);
-  if (!key) { lastTrackKey = ''; return; }
+
+  if (!key) {
+    if (lastTrackKey) {
+      lastTrackKey = '';
+      lyrics = { key: '', lines: [], plain: '', level: '', source: '', loading: false };
+      broadcast('lyrics', lyrics);
+    }
+    return;
+  }
   if (key === lastTrackKey) return;
   lastTrackKey = key;
+  candKey = null;
 
   // Cover suchen (kurz warten, damit die Song-Info gleich mit Bild kommt)
+  const t0 = cleanTrack(state);
   if (!covers.has(key)) {
     covers.set(key, '');
-    const t0 = cleanTrack(state);
-    const cover = await Promise.race([
-      getCover(t0.artist, t0.title).catch((e) => { log('Cover:', e.message); return ''; }),
-      new Promise((r) => setTimeout(() => r(null), 1500))
-    ]);
-    if (cover) covers.set(key, cover);
-    else if (cover === null) getCover(t0.artist, t0.title).then((c) => { if (c) { covers.set(key, c); onMusic(lastMusic); } }).catch(() => {});
-    if (covers.get(key)) { state = { ...state, art: covers.get(key) }; lastMusic = state; broadcast('music:state', state); }
+    const found = getCover(t0.artist, t0.title).catch((e) => { log('Cover:', e.message); return ''; });
+    const cover = await Promise.race([found, new Promise((r) => setTimeout(() => r(null), 1500))]);
+    const apply = (c) => {
+      if (!c) { covers.delete(key); return; } // später nochmal versuchen
+      covers.set(key, c);
+      if (lastTrackKey === key) { lastMusic = { ...lastMusic, art: c }; stableState = lastMusic; broadcast('music:state', lastMusic); }
+    };
+    if (cover === null) found.then(apply); else apply(cover);
   }
   if (lastTrackKey !== key) return;
-  broadcast('music:track', state);
-  lyrics = { key, lines: [], plain: '', loading: true };
+  broadcast('music:track', lastMusic);
+  lyrics = { key, lines: [], plain: '', level: '', source: '', loading: true };
   broadcast('lyrics', lyrics);
-  const t = cleanTrack(state);
-  const res = await getLyrics(t.artist, t.title, state.duration).catch(() => null);
+  const res = await getLyrics(t0.artist, t0.title, state.duration).catch(() => null);
   if (lastTrackKey !== key) return;
   lyrics = { key, lines: res ? res.lines : [], plain: res ? res.plain : '', level: res ? res.level : '', source: res ? res.source : '', loading: false };
-  if (res && res.cover && !covers.get(key)) { covers.set(key, res.cover); onMusic({ ...lastMusic }); }
+  if (res && res.cover && !covers.get(key)) {
+    covers.set(key, res.cover);
+    lastMusic = { ...lastMusic, art: res.cover }; stableState = lastMusic;
+    broadcast('music:state', lastMusic);
+  }
   broadcast('lyrics', lyrics);
 }
 
 /* ---------------- Wetter ---------------- */
 
 let weather = null;
+let weatherRetry = null;
 async function refreshWeather() {
-  weather = await getWeather(settings.city).catch(() => null);
-  broadcast('weather', weather);
+  clearTimeout(weatherRetry);
+  const w = await getWeather(settings.city).catch((e) => { log('Wetter:', e.message); return null; });
+  if (w) { weather = w; broadcast('weather', weather); return; }
+  if (!weather) broadcast('weather', null); // nur melden, wenn es noch nie Wetter gab
+  weatherRetry = setTimeout(refreshWeather, 30000);
 }
 
 /* ---------------- Sprachbefehle ---------------- */
@@ -591,6 +763,8 @@ function onVoice(ev) {
       break;
     case 'next': media && media.send('next'); say = 'Nächstes Lied'; break;
     case 'prev': media && media.send('prev'); say = 'Vorheriges Lied'; break;
+    case 'play': media && media.send('play'); say = 'Play'; break;
+    case 'pause': media && media.send('pause'); say = 'Pause'; break;
     case 'toggle': media && media.send('toggle'); say = lastMusic.playing ? 'Pause' : 'Play'; break;
     case 'volup': media && media.send('volstep', 0.1); say = 'Lauter'; break;
     case 'voldown': media && media.send('volstep', -0.1); say = 'Leiser'; break;
@@ -599,15 +773,22 @@ function onVoice(ev) {
 }
 
 function setVoice(on) {
-  if (on && !voice) voice = startVoice(app.getPath('userData'), onVoice);
+  if (on && !voice) voice = startVoice(DATA(), onVoice);
   if (!on && voice) { voice.stop(); voice = null; broadcast('voice:status', { off: true }); }
 }
 
 /* ---------------- Updates ---------------- */
 
 function setUpdate(status, extra) {
+  // Ein fertig geladenes Update bleibt "bereit", egal was danach passiert
+  if (updateState.status === 'ready' && status !== 'ready') return;
   updateState = { ...updateState, status, ...(extra || {}) };
   broadcast('update:state', updateState);
+}
+
+function checkUpdates() {
+  if (!autoUpdater || !app.isPackaged || updateState.status === 'ready') return;
+  autoUpdater.checkForUpdates().catch((e) => { log('Update-Prüfung:', e && e.message); setUpdate('error'); });
 }
 
 function setupUpdates() {
@@ -619,30 +800,334 @@ function setupUpdates() {
   autoUpdater.on('download-progress', (p) => setUpdate('downloading', { percent: Math.round(p.percent || 0) }));
   autoUpdater.on('update-not-available', () => setUpdate('latest'));
   autoUpdater.on('update-downloaded', (i) => setUpdate('ready', { version: i.version, percent: 100 }));
-  autoUpdater.on('error', () => setUpdate('error'));
-  const check = () => autoUpdater.checkForUpdates().catch(() => setUpdate('error'));
-  setTimeout(check, 4000);
-  setInterval(check, 30 * 60 * 1000);
+  autoUpdater.on('error', (e) => { log('Update-Fehler:', e && e.message); quitting = false; setUpdate('error'); });
+  setTimeout(checkUpdates, 4000);
+  setInterval(checkUpdates, 30 * 60 * 1000);
 }
 
 function installUpdate() {
-  if (autoUpdater && updateState.status === 'ready') {
-    quitting = true;
-    autoUpdater.quitAndInstall(true, true); // leise installieren und danach neu starten
+  if (!autoUpdater || updateState.status !== 'ready') return;
+  log('Installiere Update', updateState.version);
+  quitting = true;
+  try { autoUpdater.quitAndInstall(true, true); } catch (e) { log('Update-Installation:', e); quitting = false; }
+}
+
+/* ---------------- Autostart ---------------- */
+
+function autostartOn() { return app.getLoginItemSettings(AUTOSTART).openAtLogin; }
+function setAutostart(on) { app.setLoginItemSettings({ openAtLogin: !!on, ...AUTOSTART }); }
+
+/* ---------------- Notizen & To-dos ---------------- */
+
+const NOTES_FILE = () => path.join(DATA(), 'notes.json');
+function readNotes() {
+  for (const f of [NOTES_FILE(), NOTES_FILE() + '.bak']) {
+    try { const n = readJson(f); if (Array.isArray(n)) return n; } catch (e) { /* nächste */ }
+  }
+  return [];
+}
+ipcMain.handle('notes:get', () => readNotes());
+ipcMain.on('notes:save', (_e, list) => {
+  if (!Array.isArray(list)) return;
+  const clean = list.slice(0, 2000).map((n) => ({
+    id: String(n.id || crypto.randomUUID()), kind: n.kind === 'todo' ? 'todo' : 'note',
+    text: String(n.text || '').slice(0, 20000), done: !!n.done, pinned: !!n.pinned, time: +n.time || Date.now()
+  }));
+  try { writeAtomic(NOTES_FILE(), JSON.stringify(clean)); } catch (e) { log('Notizen speichern:', e); }
+});
+
+/* ---------------- Entwicklermodus ---------------- */
+
+const tries = { n: 0, until: 0 };
+ipcMain.handle('dev:unlock', (_e, pw) => {
+  if (Date.now() < tries.until) return { ok: false, wait: true };
+  const ok = typeof pw === 'string' && crypto.createHash('sha256').update('dashos-dev:' + pw).digest('hex') === DEV_HASH;
+  if (!ok) { if (++tries.n >= 5) { tries.n = 0; tries.until = Date.now() + 30000; } return { ok: false }; }
+  tries.n = 0;
+  settings.dev = true;
+  saveSettings();
+  applyStartShortcut();
+  log('Entwicklermodus entsperrt');
+  return { ok: true };
+});
+ipcMain.handle('dev:lock', () => {
+  settings.dev = false;
+  saveSettings();
+  applyStartShortcut();
+  return publicSettings();
+});
+const isDev = () => !!settings.dev;
+const startAllowed = () => (isDev() && settings.devStart) || settings.taskbarMode === 'own';
+function winByName(name) {
+  return { dashboard: dashWin, dock: dockWin, taskbar: taskWin, lyrics: lyricsWin, start: startWin, audio: audioWin, bar: barWin }[name];
+}
+ipcMain.on('dev:devtools', (_e, name) => {
+  if (!isDev()) return;
+  const w = winByName(name);
+  if (alive(w)) w.webContents.openDevTools({ mode: 'detach' });
+});
+ipcMain.on('dev:reload', () => {
+  if (!isDev()) return;
+  for (const w of [dockWin, taskWin, lyricsWin, startWin, barWin, ...wallWins]) if (alive(w)) w.reload();
+  if (alive(dashWin)) setTimeout(() => alive(dashWin) && dashWin.reload(), 300);
+});
+ipcMain.on('dev:folder', () => { if (isDev()) shell.openPath(DATA()); });
+ipcMain.on('dev:restartHelpers', () => {
+  if (!isDev()) return;
+  log('Hilfsprogramme werden neu gestartet');
+  if (media && media.restart) media.restart();
+  if (desk && desk.restart) desk.restart();
+  if (voice) { setVoice(false); setVoice(!!settings.voice); }
+});
+ipcMain.handle('dev:status', () => {
+  if (!isDev()) return null;
+  const st = (h) => (h && h.status) || { running: !!h };
+  const metrics = app.getAppMetrics();
+  return {
+    versions: { app: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
+    platform: `${os.type()} ${os.release()}`,
+    uptime: Math.round(process.uptime()),
+    memoryMB: Math.round(metrics.reduce((a, m) => a + (m.memory ? m.memory.workingSetSize : 0), 0) / 1024),
+    helpers: { media: st(media), desk: st(desk), voice: voice ? st(voice) : { running: false } },
+    windows: [['Dashboard', dashWin], ['Dock', dockWin], ['Taskleiste', taskWin], ['Lyrics', lyricsWin], ['Startmenü', startWin], ['Eigene Taskleiste', barWin], ['Audio', audioWin]]
+      .concat(wallWins.map((w, i) => [`Hintergrund ${i + 1}`, w]))
+      .filter(([, w]) => alive(w)).map(([name, w]) => ({ name, visible: w.isVisible() })),
+    fullscreen, update: updateState.status
+  };
+});
+
+
+/* ---------------- Eigene Taskleiste (ersetzt die von Windows) ---------------- */
+
+const BAR_H = 48;      // sichtbare Leiste
+const BAR_POP = 440;   // Platz nach oben für Popups (durchklickbar)
+let barWinsRaw = [];
+const icons = new Map(); // exe -> dataURL
+
+async function iconFor(p) {
+  if (!p) return '';
+  if (icons.has(p)) return icons.get(p);
+  let url = '';
+  try { url = (await app.getFileIcon(p, { size: 'large' })).toDataURL(); } catch (e) { url = ''; }
+  icons.set(p, url);
+  return url;
+}
+
+function barDisplay() { return screen.getPrimaryDisplay(); }
+
+function placeBar() {
+  if (!alive(barWin)) return;
+  const b = barDisplay().bounds;
+  barWin.setBounds({ x: b.x, y: b.y + b.height - BAR_H - BAR_POP, width: b.width, height: BAR_H + BAR_POP });
+  // unten Platz reservieren, damit maximierte Fenster die Leiste nicht verdecken (in echten Pixeln)
+  if (desk && process.platform === 'win32') {
+    const ph = screen.dipToScreenRect(null, b);
+    const hPx = Math.round(BAR_H * barDisplay().scaleFactor);
+    desk.send('appbar', hwndOf(barWin), ph.x, ph.y, ph.x + ph.width, ph.y + ph.height, hPx);
   }
 }
 
+function createBar() {
+  if (alive(barWin)) return;
+  barWin = new BrowserWindow({
+    width: 800, height: BAR_H + BAR_POP, frame: false, transparent: true, resizable: false, movable: false,
+    minimizable: false, maximizable: false, closable: false, skipTaskbar: true, hasShadow: false, show: false,
+    alwaysOnTop: true, focusable: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js') }
+  });
+  barWin.setAlwaysOnTop(true, 'screen-saver');
+  barWin.setIgnoreMouseEvents(true, { forward: true });
+  barWin.loadFile(path.join(__dirname, 'src', 'bar.html'));
+  guard(barWin, 'Eigene Taskleiste', () => { barWin.setIgnoreMouseEvents(true, { forward: true }); sendBarWins(); });
+  barWin.once('ready-to-show', () => { placeBar(); if (splashDone && !fullscreen) barWin.showInactive(); });
+  barWin.on('close', (e) => { if (!quitting) e.preventDefault(); });
+  barWin.on('closed', () => { barWin = null; });
+}
+
+function destroyBar() {
+  if (desk) desk.send('appbar', 0, 0, 0, 0, 0, 0);
+  if (alive(barWin)) barWin.destroy();
+  barWin = null;
+}
+
+function setTaskbarMode(mode) {
+  if (desk) desk.send('tbmode', mode);
+  if (mode === 'own') {
+    destroyTaskbar();
+    if (splashDone) createBar();
+  } else {
+    destroyBar();
+    if (splashDone && !fullscreen) { createTaskbar(); }
+  }
+  applyStartShortcut();
+}
+
+// Fenster nach Programm gruppieren, angeheftete Programme vorne
+async function sendBarWins() {
+  if (!alive(barWin)) return;
+  const groups = new Map();
+  for (const p of settings.barPins) {
+    if (p && p.exe) groups.set(p.exe.toLowerCase(), { key: p.exe.toLowerCase(), exe: p.exe, name: p.name || path.basename(p.exe, '.exe'), pinned: true, wins: [] });
+  }
+  for (const w of barWinsRaw) {
+    const key = (w.exe || ('pid:' + w.pid)).toLowerCase();
+    if (!groups.has(key)) groups.set(key, { key, exe: w.exe, name: w.exe ? path.basename(w.exe, '.exe') : w.t, pinned: false, wins: [] });
+    groups.get(key).wins.push({ h: w.h, t: w.t, act: w.act, min: w.min });
+  }
+  const list = [...groups.values()];
+  for (const g of list) g.icon = await iconFor(g.exe);
+  if (alive(barWin)) barWin.webContents.send('bar:apps', list);
+}
+function onWins(list) { barWinsRaw = Array.isArray(list) ? list : []; sendBarWins(); }
+
+const validHwnd = (h) => typeof h === 'string' && /^\d+$/.test(h) && barWinsRaw.some((w) => w.h === h);
+ipcMain.on('bar:interactive', (_e, on) => { if (alive(barWin)) barWin.setIgnoreMouseEvents(!on, { forward: true }); });
+ipcMain.on('bar:activate', (_e, h) => { if (desk && validHwnd(h)) desk.send('activate', h, 1); });
+ipcMain.on('bar:focus', (_e, h) => { if (desk && validHwnd(h)) desk.send('activate', h, 0); });
+ipcMain.on('bar:closeWin', (_e, h) => { if (desk && validHwnd(h)) desk.send('closewin', h); });
+ipcMain.on('bar:launch', (_e, exe) => {
+  if (typeof exe !== 'string') return;
+  const known = settings.barPins.some((p) => p.exe === exe) || barWinsRaw.some((w) => w.exe === exe);
+  if (known) shell.openPath(exe);
+});
+ipcMain.on('bar:pin', (_e, exe, name) => {
+  if (typeof exe !== 'string' || !exe || settings.barPins.some((p) => p.exe === exe)) return;
+  settings.barPins = [...settings.barPins, { exe, name: String(name || '').slice(0, 80) }];
+  saveSettings(); sendBarWins();
+});
+ipcMain.on('bar:unpin', (_e, exe) => { settings.barPins = settings.barPins.filter((p) => p.exe !== exe); saveSettings(); sendBarWins(); });
+ipcMain.on('bar:reorder', (_e, order) => {
+  if (!Array.isArray(order)) return;
+  const by = new Map(settings.barPins.map((p) => [p.exe, p]));
+  settings.barPins = order.map((e) => by.get(e)).filter(Boolean).concat(settings.barPins.filter((p) => !order.includes(p.exe)));
+  saveSettings(); sendBarWins();
+});
+ipcMain.on('bar:start', () => {
+  if (!alive(startWin) || !startWin.isVisible()) toggleStart();
+  else { startWin.hide(); if (alive(barWin)) barWin.webContents.send('bar:start', false); }
+});
+// Windows-Leiste 10 Sekunden zeigen (für den Infobereich mit Discord, Steam …), danach wieder eigene
+let trayT = null;
+ipcMain.on('bar:tray', () => {
+  if (!desk || !alive(barWin)) return;
+  clearTimeout(trayT);
+  desk.send('showtray');
+  barWin.hide();
+  trayT = setTimeout(() => {
+    if (settings.taskbarMode !== 'own') return;
+    desk.send('hidetray');
+    if (alive(barWin) && !fullscreen) { barWin.showInactive(); placeBar(); }
+  }, 10000);
+});
+ipcMain.on('bar:desktop', () => { if (process.platform === 'win32') exec('powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).ToggleDesktop()"', { windowsHide: true }); });
+
+/* ---------------- Startmenü (Entwicklermodus oder eigene Taskleiste) ---------------- */
+
+let startApps = null;
+function collectStartApps() {
+  if (startApps) return startApps;
+  const dirs = [
+    path.join(process.env.ProgramData || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    path.join(os.homedir(), 'Desktop'),
+    path.join(os.homedir(), 'OneDrive', 'Desktop'),
+    path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'Desktop')
+  ];
+  const seen = new Map();
+  const skip = /uninstall|deinstall|readme|hilfe|help|setup|website|handbuch|manual|license|lizenz/i;
+  const walk = (dir, depth) => {
+    let list = [];
+    try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    for (const d of list) {
+      const full = path.join(dir, d.name);
+      if (d.isDirectory() && depth < 3) walk(full, depth + 1);
+      else if (/\.(lnk|url)$/i.test(d.name)) {
+        const name = d.name.replace(/\.(lnk|url)$/i, '');
+        const key = name.toLowerCase();
+        if (skip.test(name) || seen.has(key)) continue;
+        seen.set(key, { key, name, path: full });
+      }
+    }
+  };
+  dirs.forEach((d) => walk(d, 0));
+  startApps = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  setTimeout(() => { startApps = null; }, 5 * 60 * 1000); // nach 5 Minuten neu einlesen
+  return startApps;
+}
+const knownApp = (p) => (startApps || collectStartApps()).some((a) => a.path === p);
+
+function createStartWin() {
+  startWin = new BrowserWindow({
+    width: 720, height: 520, frame: false, transparent: true, resizable: false, movable: false,
+    minimizable: false, maximizable: false, skipTaskbar: true, hasShadow: false, show: false, alwaysOnTop: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js') }
+  });
+  startWin.setAlwaysOnTop(true, 'pop-up-menu');
+  startWin.loadFile(path.join(__dirname, 'src', 'start.html'));
+  guard(startWin, 'Startmenü');
+  startWin.on('blur', () => { if (alive(startWin)) { startWin.hide(); if (alive(barWin)) barWin.webContents.send('bar:start', false); } });
+  startWin.on('closed', () => { startWin = null; });
+}
+function toggleStart() {
+  if (!startAllowed()) return;
+  if (!alive(startWin)) createStartWin();
+  if (startWin.isVisible()) { startWin.hide(); if (alive(barWin)) barWin.webContents.send('bar:start', false); return; }
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const own = settings.taskbarMode === 'own' && alive(barWin);
+  startWin.setBounds({
+    x: Math.round(area.x + (area.width - 720) / 2),
+    y: own ? Math.round(area.y + area.height - 520 - 10) : Math.round(area.y + (area.height - 520) / 2),
+    width: 720, height: 520
+  });
+  if (alive(barWin)) barWin.webContents.send('bar:start', true);
+  const go = () => { startWin.show(); startWin.focus(); startWin.webContents.send('start:show'); };
+  if (startWin.webContents.isLoading()) startWin.webContents.once('did-finish-load', go); else go();
+}
+function applyStartShortcut() {
+  const want = startAllowed();
+  const has = globalShortcut.isRegistered('Control+Space');
+  if (want && !has) {
+    if (!globalShortcut.register('Control+Space', toggleStart)) log('Strg+Leertaste ist schon von einem anderen Programm belegt');
+  } else if (!want && has) {
+    globalShortcut.unregister('Control+Space');
+    if (alive(startWin)) startWin.hide();
+  }
+}
+ipcMain.handle('start:apps', () => (startAllowed() ? collectStartApps() : []));
+ipcMain.handle('start:icon', async (_e, p) => {
+  if (!startAllowed() || !knownApp(p)) return '';
+  return iconFor(p);
+});
+ipcMain.on('start:open', (_e, p) => {
+  if (!startAllowed() || !knownApp(p)) return;
+  shell.openPath(p);
+  if (alive(startWin)) startWin.hide();
+});
+ipcMain.on('start:web', (_e, text) => {
+  if (!startAllowed() || typeof text !== 'string' || !text.trim()) return;
+  shell.openExternal('https://www.google.com/search?q=' + encodeURIComponent(text.trim().slice(0, 500)));
+  if (alive(startWin)) startWin.hide();
+});
+ipcMain.on('start:hide', () => { if (alive(startWin)) startWin.hide(); });
+ipcMain.on('start:action', (_e, name) => {
+  if (!startAllowed()) return;
+  if (alive(startWin)) startWin.hide();
+  if (name === 'dashboard') openDashboard();
+  else if (name === 'explorer') shell.openPath(os.homedir());
+  else if (name === 'settings') openDashboard('settings');
+  else if (name === 'lock' && process.platform === 'win32') exec('rundll32.exe user32.dll,LockWorkStation', { windowsHide: true });
+  else if (name === 'quit-dashos') { quitting = true; app.quit(); }
+});
+
 /* ---------------- IPC ---------------- */
 
-ipcMain.on('dock:interactive', (_e, on) => {
-  if (dockWin) dockWin.setIgnoreMouseEvents(!on, { forward: true });
-});
+ipcMain.on('dock:interactive', (_e, on) => { if (alive(dockWin)) dockWin.setIgnoreMouseEvents(!on, { forward: true }); });
 ipcMain.on('splash:done', finishSplash);
-ipcMain.on('taskbar:interactive', (_e, on) => { if (taskWin) taskWin.setIgnoreMouseEvents(!on, { forward: true }); });
+ipcMain.on('taskbar:interactive', (_e, on) => { if (alive(taskWin)) taskWin.setIgnoreMouseEvents(!on, { forward: true }); });
 ipcMain.on('open:settings', (_e, what) => shell.openExternal(what === 'network' ? 'ms-settings:network-status' : 'ms-settings:'));
 ipcMain.on('log:open', () => shell.openPath(LOG()));
 ipcMain.on('lyricsWin:mode', (_e, mode) => {
-  if (!lyricsWin || !LYRIC_SIZES[mode]) return;
+  if (!alive(lyricsWin) || !LYRIC_SIZES[mode]) return;
   const b = lyricsWin.getBounds();
   settings.lyricsMode = mode;
   lyricsWin.setBounds(lyricsBounds(mode, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), true);
@@ -650,65 +1135,70 @@ ipcMain.on('lyricsWin:mode', (_e, mode) => {
 });
 ipcMain.on('lyricsWin:close', () => { settings.lyricsWidget = false; saveSettings(); setLyricsWidget(false); });
 ipcMain.on('dash:open', (_e, page) => openDashboard(page));
-ipcMain.on('win:minimize', () => dashWin && dashWin.minimize());
-ipcMain.on('win:maximize', () => { if (dashWin) dashWin.isMaximized() ? dashWin.unmaximize() : dashWin.maximize(); });
-ipcMain.on('win:close', () => dashWin && dashWin.close());
+ipcMain.on('win:minimize', () => alive(dashWin) && dashWin.minimize());
+ipcMain.on('win:maximize', () => { if (alive(dashWin)) dashWin.isMaximized() ? dashWin.unmaximize() : dashWin.maximize(); });
+ipcMain.on('win:close', () => alive(dashWin) && dashWin.close());
 ipcMain.on('win:fullscreen', () => {
-  if (!dashWin) return;
+  if (!alive(dashWin)) return;
   dashWin.setFullScreen(!dashWin.isFullScreen());
-  setTimeout(() => dashWin && dashWin.webContents.send('win:fullscreen', dashWin.isFullScreen()), 300);
+  setTimeout(() => alive(dashWin) && dashWin.webContents.send('win:fullscreen', dashWin.isFullScreen()), 300);
 });
 ipcMain.on('music:cmd', (_e, cmd, arg) => media && media.send(cmd, arg));
 ipcMain.on('music:open', () => shell.openExternal(YT_URL));
 ipcMain.on('explorer:open', () => shell.openPath(os.homedir()));
 ipcMain.on('app:quit', () => { quitting = true; app.quit(); });
 ipcMain.on('update:install', installUpdate);
-ipcMain.on('update:check', () => {
-  if (autoUpdater && app.isPackaged) autoUpdater.checkForUpdates().catch(() => setUpdate('error'));
-});
+ipcMain.on('update:check', checkUpdates);
 ipcMain.on('weather:refresh', refreshWeather);
 ipcMain.handle('app:info', () => ({
   version: app.getVersion(),
-  autostart: app.getLoginItemSettings().openAtLogin,
+  autostart: autostartOn(),
   update: updateState,
   music: lastMusic,
-  settings,
+  settings: publicSettings(),
   weather,
   lyrics,
   net,
   sys,
   clips: clipList()
 }));
-ipcMain.handle('app:autostart', (_e, on) => {
-  app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] });
-  return app.getLoginItemSettings().openAtLogin;
-});
+ipcMain.handle('app:autostart', (_e, on) => { setAutostart(on); return autostartOn(); });
+
+const LOCKED_KEYS = ['dev', 'lastVersion', 'autostartInit'];
 ipcMain.handle('settings:set', (_e, patch) => {
-  const cityChanged = patch && 'city' in patch && patch.city !== settings.city;
-  settings = { ...settings, ...patch };
+  if (!patch || typeof patch !== 'object') return publicSettings();
+  patch = { ...patch };
+  LOCKED_KEYS.forEach((k) => delete patch[k]); // Entwicklermodus nur per Passwort
+  const cityChanged = 'city' in patch && patch.city !== settings.city;
+  settings = cleanSettings({ ...settings, ...patch });
   saveSettings();
-  if (patch && 'voice' in patch) setVoice(!!settings.voice);
+  if ('voice' in patch) setVoice(!!settings.voice);
   if (cityChanged) refreshWeather();
-  if (patch && 'taskbar' in patch) { if (settings.taskbar) createTaskbar(); else destroyTaskbar(); }
-  if (patch && 'taskbarWidth' in patch) placeTaskbar();
-  if (patch && 'reactive' in patch) setReactive(!!settings.reactive);
-  if (patch && 'wallpaper' in patch) setWallpaper(settings.wallpaper);
-  if (patch && 'dockDisplay' in patch) placeDock();
-  if (patch && 'taskbarStyle' in patch && desk) desk.send('tb', settings.taskbarStyle | 0);
-  if (patch && 'roundDash' in patch) roundDash();
-  if (patch && 'clipboard' in patch && !settings.clipboard) { clips = []; pushClips(); }
-  if (patch && ('tbWidgets' in patch || 'tbOrder' in patch)) placeTaskbar();
-  if (patch && 'lyricsWidget' in patch) setLyricsWidget(!!settings.lyricsWidget);
-  if (patch && 'lyricsMode' in patch && lyricsWin) { lyricsWin.webContents.send('lyricsWin:setMode', settings.lyricsMode); const b = lyricsWin.getBounds(); lyricsWin.setBounds(lyricsBounds(settings.lyricsMode, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), true); }
-  return settings;
+  if ('taskbar' in patch) { if (settings.taskbar) { createTaskbar(); } else destroyTaskbar(); }
+  if ('taskbarWidth' in patch) placeTaskbar();
+  if ('reactive' in patch) setReactive(!!settings.reactive);
+  if ('wallpaper' in patch) setWallpaper(settings.wallpaper);
+  if ('dockDisplay' in patch) placeDock();
+  if ('taskbarStyle' in patch && desk) desk.send('tb', settings.taskbarStyle | 0);
+  if ('roundDash' in patch) roundDash();
+  if ('clipboard' in patch && !settings.clipboard) { clips = []; pushClips(); }
+  if ('tbWidgets' in patch || 'tbOrder' in patch) placeTaskbar();
+  if ('lyricsWidget' in patch) setLyricsWidget(!!settings.lyricsWidget);
+  if ('lyricsMode' in patch && alive(lyricsWin)) {
+    lyricsWin.webContents.send('lyricsWin:setMode', settings.lyricsMode);
+    const b = lyricsWin.getBounds();
+    lyricsWin.setBounds(lyricsBounds(settings.lyricsMode, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), true);
+  }
+  if ('devStart' in patch) applyStartShortcut();
+  if ('taskbarMode' in patch) setTaskbarMode(settings.taskbarMode);
+  if ('barPins' in patch) sendBarWins();
+  return publicSettings();
 });
 
-/* ---------------- Start ---------------- */
+/* ---------------- Tray ---------------- */
 
-function createTray() {
-  const img = nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
-  tray = new Tray(img);
-  tray.setToolTip('DashOS');
+function updateTrayMenu() {
+  if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Dashboard öffnen', click: () => openDashboard() },
     { label: 'YouTube Music öffnen', click: () => shell.openExternal(YT_URL) },
@@ -716,71 +1206,107 @@ function createTray() {
     { type: 'separator' },
     { label: 'DashOS beenden', click: () => { quitting = true; app.quit(); } }
   ]));
+}
+function createTray() {
+  const img = nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
+  tray = new Tray(img);
+  tray.setToolTip('DashOS');
+  updateTrayMenu();
   tray.on('double-click', () => openDashboard());
 }
 
-app.whenReady().then(() => {
-  loadSettings();
-  log(`DashOS ${app.getVersion()} gestartet`, process.argv.slice(1).join(' '));
-  protocol.handle('dashos', (req) => {
-    const u = new URL(req.url);
-    if (u.hostname === 'model') return enet.fetch(pathToFileURL(modelPath()).toString());
-    return new Response('nicht gefunden', { status: 404 });
+/* ---------------- Start ---------------- */
+
+const RUN_MARK = () => path.join(DATA(), 'laeuft');
+
+if (gotLock) {
+  // Sicherheit: keine fremden Seiten in DashOS-Fenstern, keine neuen Fenster
+  app.on('web-contents-created', (_e, wc) => {
+    wc.on('will-navigate', (e) => e.preventDefault());
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   });
-  // Ton vom PC mithören (Loopback) – nur für das Audio-Fenster
-  session.defaultSession.setDisplayMediaRequestHandler((req, cb) => {
-    if (!audioWin || req.frame !== audioWin.webContents.mainFrame) { cb({}); return; }
-    desktopCapturer.getSources({ types: ['screen'] }).then((src) => cb({ video: src[0], audio: 'loopback' })).catch(() => cb({}));
+
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null); // keine versteckten Tastenkürzel wie Strg+W oder Strg+R
+    loadSettings();
+    if (fs.existsSync(RUN_MARK())) log('Hinweis: DashOS wurde beim letzten Mal nicht sauber beendet');
+    try { fs.writeFileSync(RUN_MARK(), String(Date.now())); } catch (e) { /* egal */ }
+    log(`DashOS ${app.getVersion()} gestartet`, process.argv.slice(1).join(' '));
+
+    protocol.handle('dashos', (req) => {
+      const u = new URL(req.url);
+      if (u.hostname === 'model') return enet.fetch(pathToFileURL(modelPath()).toString());
+      return new Response('nicht gefunden', { status: 404 });
+    });
+    // Ton vom PC mithören (Loopback) – nur für das Audio-Fenster
+    session.defaultSession.setDisplayMediaRequestHandler((req, cb) => {
+      if (!alive(audioWin) || req.frame !== audioWin.webContents.mainFrame) { cb({}); return; }
+      desktopCapturer.getSources({ types: ['screen'] }).then((src) => cb({ video: src[0], audio: 'loopback' })).catch(() => cb({}));
+    });
+
+    const onScreens = () => { placeDock(); placeTaskbar(); placeBar(); };
+    screen.on('display-metrics-changed', onScreens);
+    screen.on('display-added', onScreens);
+    screen.on('display-removed', onScreens);
+    pollNet();
+    setInterval(pollNet, 10000);
+
+    // Nach einem Update zeigt der Start-Tropfen die neue Version
+    let splashText = 'DashOS';
+    if (settings.lastVersion && settings.lastVersion !== app.getVersion()) splashText = `Aktualisiert · v${app.getVersion()}`;
+    settings.lastVersion = app.getVersion();
+    // Autostart nur EINMAL von selbst einschalten – danach entscheidet der Nutzer
+    if (app.isPackaged && !settings.autostartInit) { setAutostart(true); settings.autostartInit = true; }
+    saveSettings();
+
+    createDock();
+    createSplash(splashText);
+    createDashboard(!settings.onboarded); // neue Nutzer sehen gleich die Einrichtung
+    createTray();
+    setupUpdates();
+
+    media = startMedia(DATA(), onMusic);
+    setVoice(!!settings.voice);
+    setReactive(!!settings.reactive);
+    desk = startDesk(DATA(), (d) => {
+      if (d.net) sys = { ...sys, down: Math.max(0, d.net.down || 0), up: Math.max(0, d.net.up || 0) };
+      if (d.behind) onBehind(d.behind);
+      if (d.wins) onWins(d.wins);
+      if (typeof d.clip === 'number' && d.clip !== clipSeq) { clipSeq = d.clip; readClipboard(); }
+      if (d.explorer) { log('Explorer neu gestartet'); placeTaskbar(); placeBar(); if (settings.wallpaper !== 'off') setTimeout(createWallpapers, 1500); }
+    });
+    if (settings.taskbarStyle) desk.send('tb', settings.taskbarStyle | 0);
+    if (settings.taskbarMode !== 'windows') desk.send('tbmode', settings.taskbarMode);
+    createWallpapers();
+    const reWall = () => { if (settings.wallpaper !== 'off') setTimeout(createWallpapers, 800); };
+    screen.on('display-added', reWall);
+    screen.on('display-removed', reWall);
+    screen.on('display-metrics-changed', (_e, _d, changed) => { if (changed.includes('bounds') || changed.includes('scaleFactor')) reWall(); });
+    pollSys();
+    setInterval(pollSys, 1000);
+    // Außerhalb von Windows gibt es kein Änderungs-Signal: ab und zu nachsehen
+    if (process.platform !== 'win32') setInterval(readClipboard, 1500);
+    refreshWeather();
+    setInterval(refreshWeather, 20 * 60 * 1000);
+    applyStartShortcut();
   });
-  screen.on('display-metrics-changed', placeTaskbar);
-  screen.on('display-added', placeTaskbar);
-  screen.on('display-removed', placeTaskbar);
-  pollNet();
-  setInterval(pollNet, 10000);
 
-  // Nach einem Update zeigt der Start-Kreis die neue Version
-  let splashText = 'DashOS';
-  if (settings.lastVersion && settings.lastVersion !== app.getVersion()) splashText = `Aktualisiert · v${app.getVersion()}`;
-  settings.lastVersion = app.getVersion();
-  saveSettings();
-
-  createDock();
-  createSplash(splashText);
-  createDashboard(false);
-  createTray();
-  setupUpdates();
-
-  media = startMedia(app.getPath('userData'), onMusic);
-  setVoice(!!settings.voice);
-  setReactive(!!settings.reactive);
-  desk = startDesk(app.getPath('userData'), (d) => {
-    if (d.net) { sys = { ...sys, down: d.net.down, up: d.net.up }; }
+  app.on('before-quit', () => {
+    if (!quitting) log('DashOS wird beendet');
+    quitting = true;
+    // Helfer räumen selbst auf (Taskleiste, Hintergrund) und beenden sich dann
+    if (alive(barWin)) barWin.destroy();
+    if (desk) { desk.send('tbmode', 'windows'); desk.send('tb', 0); if (wallWins.length) desk.send('resetwall'); if (desk.shutdown) desk.shutdown(); else desk.stop(); }
+    destroyWallpapers();
+    if (media) { if (media.shutdown) media.shutdown(); else media.stop(); }
+    if (voice) voice.stop();
   });
-  if (settings.taskbarStyle) desk.send('tb', settings.taskbarStyle | 0);
-  createWallpapers();
-  const reWall = () => { if (wallWins.length) setTimeout(createWallpapers, 800); };
-  screen.on('display-added', reWall);
-  screen.on('display-removed', reWall);
-  screen.on('display-metrics-changed', (_e, _d, changed) => { if (changed.includes('bounds') || changed.includes('scaleFactor')) reWall(); });
-  pollSys();
-  setInterval(pollSys, 1000);
-  setInterval(pollClipboard, 800);
-  refreshWeather();
-  setInterval(refreshWeather, 20 * 60 * 1000);
-
-
-  if (app.isPackaged && !app.getLoginItemSettings().openAtLogin && !process.argv.includes('--no-autostart')) {
-    app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] });
-  }
-});
-
-app.on('before-quit', () => {
-  log('DashOS wird beendet');
-  quitting = true;
-  if (desk) { desk.send('tb', 0); if (wallWins.length) desk.send('resetwall'); setTimeout(() => desk && desk.stop(), 400); }
-  destroyWallpapers();
-  if (media) media.stop();
-  if (voice) voice.stop();
-});
-app.on('window-all-closed', () => { /* DashOS läuft im Hintergrund weiter */ });
-app.on('child-process-gone', (_e, d) => log('Hilfsprozess weg:', d.type, d.reason));
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    try { fs.unlinkSync(RUN_MARK()); } catch (e) { /* egal */ }
+    log('DashOS sauber beendet');
+  });
+  app.on('window-all-closed', () => { /* DashOS läuft im Hintergrund weiter */ });
+  app.on('child-process-gone', (_e, d) => log('Hilfsprozess weg:', d.type, d.reason, d.exitCode));
+  app.on('render-process-gone', (_e, _wc, d) => log('Fenster-Prozess weg:', d.reason, d.exitCode));
+}

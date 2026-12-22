@@ -8,6 +8,7 @@ const pop = $('pop');
 let interactive = false;
 let pane = null;
 let closeT = null;
+let dragging = false; // Lautstärke wird gerade gezogen
 
 function setInteractive(on) {
   if (on === interactive) return;
@@ -16,13 +17,20 @@ function setInteractive(on) {
 }
 const inRect = (el, x, y, p = 2) => { const r = el.getBoundingClientRect(); return x >= r.left - p && x <= r.right + p && y >= r.top - p && y <= r.bottom + p; };
 
+let mx = -1, my = -1;
+const isOver = (x, y) => inRect(bar, x, y) || (pane && inRect(pop, x, y, 10));
 document.addEventListener('mousemove', (e) => {
-  const over = inRect(bar, e.clientX, e.clientY) || (pane && inRect(pop, e.clientX, e.clientY, 10));
+  mx = e.clientX; my = e.clientY;
+  if (dragging) return; // beim Ziehen bleibt alles offen und bedienbar
+  const over = isOver(mx, my);
   setInteractive(!!over);
   if (pane && !over) { clearTimeout(closeT); closeT = setTimeout(closePop, 500); }
   else clearTimeout(closeT);
 });
-document.addEventListener('mouseleave', () => { if (pane) { clearTimeout(closeT); closeT = setTimeout(closePop, 500); } else setInteractive(false); });
+document.addEventListener('mouseleave', () => {
+  if (dragging) return;
+  if (pane) { clearTimeout(closeT); closeT = setTimeout(closePop, 500); } else setInteractive(false);
+});
 
 function openPop(name) {
   if (pane === name) { closePop(); return; }
@@ -35,9 +43,13 @@ function openPop(name) {
   stage.classList.add('popping');
 }
 function closePop() {
+  if (dragging) return;
+  clearTimeout(closeT);
   pane = null;
   stage.classList.remove('popping');
   ['btnWifi', 'btnSound', 'btnClock'].forEach((id) => $(id).classList.remove('on'));
+  // Bedienbarkeit sofort freigeben, wenn die Maus nicht mehr über der Leiste ist
+  setInteractive(mx >= 0 && inRect(bar, mx, my));
 }
 $('btnWifi').addEventListener('click', () => openPop('wifi'));
 $('btnSound').addEventListener('click', () => openPop('sound'));
@@ -45,7 +57,7 @@ $('btnClock').addEventListener('click', () => openPop('clock'));
 $('netSettings').addEventListener('click', () => { api.send('open:settings', 'network'); closePop(); });
 
 /* ---------- Lautstärke ---------- */
-let volume = 0.5, volT = 0, dragging = false;
+let volume = 0.5, volT = 0;
 function showVol(v) {
   const p = Math.round(v * 100);
   $('volFill').style.width = p + '%';
@@ -63,9 +75,20 @@ function setVol(v, force) {
 }
 const sl = $('volSlider');
 const vAt = (e) => { const r = sl.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
-sl.addEventListener('pointerdown', (e) => { dragging = true; sl.setPointerCapture(e.pointerId); setVol(vAt(e), true); });
+sl.addEventListener('pointerdown', (e) => { dragging = true; clearTimeout(closeT); sl.setPointerCapture(e.pointerId); setVol(vAt(e), true); });
 sl.addEventListener('pointermove', (e) => { if (dragging) setVol(vAt(e)); });
-sl.addEventListener('pointerup', (e) => { dragging = false; setVol(vAt(e), true); });
+function endDrag(e, apply) {
+  if (!dragging) return;
+  dragging = false;
+  if (apply) setVol(vAt(e), true);
+  if (e.clientX != null) { mx = e.clientX; my = e.clientY; }
+  const over = isOver(mx, my);
+  setInteractive(!!over);
+  if (pane && !over) { clearTimeout(closeT); closeT = setTimeout(closePop, 500); }
+}
+sl.addEventListener('pointerup', (e) => endDrag(e, true));
+sl.addEventListener('pointercancel', (e) => endDrag(e, false));
+sl.addEventListener('lostpointercapture', (e) => endDrag(e, false));
 $('btnSound').addEventListener('wheel', (e) => setVol(volume + (e.deltaY < 0 ? 0.02 : -0.02), true));
 sl.addEventListener('wheel', (e) => setVol(volume + (e.deltaY < 0 ? 0.02 : -0.02), true));
 
@@ -128,7 +151,7 @@ function drawCal() {
     const cls = ['d'];
     if (d.getMonth() !== first.getMonth()) cls.push('other');
     if (d.toDateString() === now.toDateString()) cls.push('today');
-    html += `<div class="${cls.join(' ')}">${d.getDate()}</div>`;
+    html += `<div class="${cls.join(' ')}"><span>${d.getDate()}</span></div>`;
   }
   $('cal').innerHTML = html;
 }
@@ -136,7 +159,11 @@ $('calPrev').addEventListener('click', () => { calOffset--; drawCal(); });
 $('calNext').addEventListener('click', () => { calOffset++; drawCal(); });
 
 /* ---------- Mini-Widgets ---------- */
-const fmtRate = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB/s' : Math.round((b || 0) / 1024) + ' KB/s';
+const fmtRate = (b) => {
+  b = Math.max(0, b || 0);
+  if (b >= 1048576) { const m = b / 1048576; return (m >= 100 ? Math.round(m) : m.toFixed(1)) + ' MB/s'; }
+  return Math.round(b / 1024) + ' KB/s';
+};
 const WI = {
   sun: '<circle cx="32" cy="32" r="10"/><path d="M32 10v6M32 48v6M10 32h6M48 32h6"/>',
   moon: '<path d="M40 14a18 18 0 1 0 10 30 15 15 0 0 1-10-30z"/>',

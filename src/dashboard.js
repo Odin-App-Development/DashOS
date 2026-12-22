@@ -3,41 +3,83 @@ const api = window.dash || mockApi();
 const $ = (id) => document.getElementById(id);
 const $$ = (sel) => document.querySelectorAll(sel);
 let settings = {};
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const NUM1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const num1 = (v) => NUM1.format(v);
+
+/* ---------- kleine Helfer ---------- */
+function setSwitch(el, on) {
+  el.classList.toggle('on', !!on);
+  el.setAttribute('aria-checked', on ? 'true' : 'false');
+}
+const activePage = () => { const p = document.querySelector('.page.active'); return p ? p.dataset.page : 'home'; };
 
 /* ---------- Fenster-Knöpfe ---------- */
 $$('[data-win]').forEach((b) => b.addEventListener('click', () => {
-  if (b.dataset.win === 'close') $('app').classList.add('closing');
+  if (b.dataset.win === 'close') { $('app').classList.add('closing'); hiddenAt = Date.now(); }
   api.send('win:' + b.dataset.win);
 }));
 
 /* ---------- Motion-Graphics-Einstieg ---------- */
-['.logo', '.nav-item', '.side-foot', '.greet', '.bigclock', '.date', '.card', '.page-title', '.setting', '.s-group',
- '.pl-cover-wrap', '.pl-title', '.pl-artist', '.pl-progress', '.ctls.big', '.pl-actions']
-  .forEach((sel) => $$(sel).forEach((el) => el.classList.add('reveal')));
-$$('.page, .side').forEach((g) => g.querySelectorAll('.reveal').forEach((el, n) => el.style.setProperty('--i', n)));
-
+const REVEAL = ['.logo', '.nav-item', '.side-foot', '.greet', '.bigclock', '.date', '.card', '.page-title', '.setting', '.s-group',
+  '.pl-cover-wrap', '.pl-title', '.pl-artist', '.pl-progress', '.ctls.big', '.pl-actions', '.quick', '.search'];
+function markReveal() {
+  REVEAL.forEach((sel) => $$(sel).forEach((el) => el.classList.add('reveal')));
+  $$('.page, .side').forEach((g) => g.querySelectorAll('.reveal').forEach((el, n) => el.style.setProperty('--i', Math.min(n, 18))));
+}
+// nach dem Einstieg .reveal entfernen, sonst blockiert die Animation Hover-Effekte
+document.addEventListener('animationend', (e) => {
+  if (e.animationName === 'reveal') e.target.classList.remove('reveal');
+});
 function playIntro() {
   const a = $('app');
   a.classList.remove('closing', 'play');
+  if (reduceMotion.matches) { $$('.reveal').forEach((el) => el.classList.remove('reveal')); return; }
+  markReveal();
   void a.offsetWidth;
   a.classList.add('play');
+  // Sicherheitsnetz: falls eine Animation nicht läuft (versteckte Seite), trotzdem sichtbar machen
+  setTimeout(() => $$('.reveal').forEach((el) => el.classList.remove('reveal')), 2200);
 }
 playIntro();
-api.on('dash:opened', (page) => { if (page) goTo(page); playIntro(); });
 
+let hiddenAt = 0;
+api.on('dash:closing', () => { hiddenAt = Date.now(); $('app').classList.add('closing'); });
+api.on('dash:opened', (page) => {
+  if (page) goTo(page);
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  hiddenAt = 0;
+  if (away > 2000) playIntro();
+  else $('app').classList.remove('closing');
+});
+
+/* ---------- Maus-Licht: ein Update pro Frame, nur die Karte unter dem Zeiger ---------- */
+let ptr = null, ptrRaf = 0, lastLit = null;
+const blob = $('cursorBlob');
 document.addEventListener('pointermove', (e) => {
-  $$('.card, .setting').forEach((c) => {
+  ptr = e;
+  if (!ptrRaf) ptrRaf = requestAnimationFrame(pointerFrame);
+}, { passive: true });
+function pointerFrame() {
+  ptrRaf = 0;
+  const e = ptr;
+  if (!e) return;
+  const c = e.target && e.target.closest ? e.target.closest('.card, .setting') : null;
+  if (c) {
     const r = c.getBoundingClientRect();
     c.style.setProperty('--mx', e.clientX - r.left + 'px');
     c.style.setProperty('--my', e.clientY - r.top + 'px');
-  });
-  $('cursorBlob').style.left = (e.clientX / innerWidth) * 100 + '%';
-  $('cursorBlob').style.top = (e.clientY / innerHeight) * 100 + '%';
-});
+  }
+  lastLit = c;
+  // .bg beginnt bei -15 % → Versatz einrechnen
+  blob.style.transform = `translate3d(${e.clientX + innerWidth * 0.15}px, ${e.clientY + innerHeight * 0.15}px, 0) translate(-50%, -50%)`;
+}
 
 /* ---------- Weihnachten: ganz leiser Schnee ---------- */
-if (new Date().getMonth() === 11) {
-  const snow = document.createElement('div');
+let snow = null;
+function makeSnow() {
+  if (snow || reduceMotion.matches || new Date().getMonth() !== 11) return;
+  snow = document.createElement('div');
   snow.className = 'snow';
   for (let i = 0; i < 18; i++) {
     const f = document.createElement('i');
@@ -45,29 +87,51 @@ if (new Date().getMonth() === 11) {
     f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;animation-duration:${14 + Math.random() * 16}s;animation-delay:${-Math.random() * 30}s;--dx:${(Math.random() - .5) * 80}px`;
     snow.appendChild(f);
   }
-  document.body.insertBefore(snow, document.body.firstChild.nextSibling);
+  document.body.insertBefore(snow, $('app'));
 }
+makeSnow();
+reduceMotion.addEventListener('change', () => { if (reduceMotion.matches && snow) { snow.remove(); snow = null; } else makeSnow(); });
+
+/* ---------- Sichtbarkeit: Arbeit stoppen, wenn niemand hinschaut ---------- */
+document.addEventListener('visibilitychange', () => {
+  document.documentElement.classList.toggle('paused', document.hidden);
+  if (document.hidden) hiddenAt = hiddenAt || Date.now();
+  updateLyricsEngine();
+  devPoll();
+  if (!document.hidden) tick();
+});
 
 /* ---------- Navigation ---------- */
 const indicator = $('indicator');
 function moveIndicator(btn, animate) {
-  indicator.style.top = btn.offsetTop + 'px';
-  if (animate) { indicator.classList.add('stretch'); setTimeout(() => indicator.classList.remove('stretch'), 220); }
+  if (!btn) return;
+  indicator.style.transform = `translateY(${btn.offsetTop}px)`;
+  if (animate && !reduceMotion.matches) { indicator.classList.remove('stretch'); void indicator.offsetWidth; indicator.classList.add('stretch'); }
 }
 function goTo(page) {
   const btn = document.querySelector(`.nav-item[data-page="${page}"]`);
-  if (!btn) return;
-  $$('.nav-item').forEach((b) => b.classList.toggle('active', b === btn));
-  $$('.page').forEach((p) => p.classList.toggle('active', p.dataset.page === page));
+  if (!btn || btn.hidden) return;
+  $$('.nav-item').forEach((b) => { b.classList.toggle('active', b === btn); b.toggleAttribute('aria-current', b === btn); });
+  $$('.page').forEach((p) => {
+    const on = p.dataset.page === page;
+    p.classList.toggle('active', on);
+    p.inert = !on;
+  });
   moveIndicator(btn, true);
-  if (page === 'music') requestAnimationFrame(syncLyrics);
-  $('app').classList.toggle('wide-music', page === 'music' && player.classList.contains('wide'));
+  applyWideMusic();
+  updateLyricsEngine();
+  devPoll();
+  if (page === 'pc') redrawSparks();
+  if (page === 'music') requestAnimationFrame(() => lx.layout());
 }
 $$('.nav-item').forEach((btn) => btn.addEventListener('click', () => goTo(btn.dataset.page)));
+$$('.page').forEach((p) => { p.inert = !p.classList.contains('active'); });
 requestAnimationFrame(() => moveIndicator(document.querySelector('.nav-item.active'), false));
+addEventListener('resize', () => moveIndicator(document.querySelector('.nav-item.active'), false));
 
 /* ---------- Uhr + Begrüßung ---------- */
 function tick() {
+  if (document.hidden) return;
   const d = new Date();
   $('bigclock').textContent = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   $('date').textContent = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -95,7 +159,7 @@ const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 
 let lastArt = null;
 function showMusic(m) {
   music = m || { ready: false };
-  const has = m && m.ready && m.title;
+  const has = !!(m && m.ready && m.title);
   const title = has ? m.title : 'Nichts läuft';
   $('mcTitle').textContent = title;
   $('plTitle').textContent = title;
@@ -103,8 +167,9 @@ function showMusic(m) {
   $('plArtist').textContent = has ? (m.artist || '') : 'Gerade läuft nichts auf dem PC';
   $('mcLabel').textContent = has ? (m.playing ? 'Läuft gerade' : 'Pausiert') : 'Musik';
 
-  $$('.i-play').forEach((i) => i.toggleAttribute('hidden', !!(has && m.playing)));
+  $$('.i-play').forEach((i) => i.toggleAttribute('hidden', has && !!m.playing));
   $$('.i-pause').forEach((i) => i.toggleAttribute('hidden', !(has && m.playing)));
+  $$('.ctl.play').forEach((b) => b.setAttribute('aria-label', has && m.playing ? 'Pause' : 'Abspielen'));
 
   const art = has && m.art ? `url("${m.art}")` : '';
   if (art !== lastArt) {
@@ -114,63 +179,115 @@ function showMusic(m) {
 
   duration = has ? m.duration : 0;
   const pct = duration ? Math.min(100, (m.time / duration) * 100) : 0;
-  $$('.fill').forEach((f) => (f.style.width = pct + '%'));
+  $$('.fill').forEach((f) => (f.style.transform = `scaleX(${pct / 100})`));
   $$('.tNow').forEach((t) => (t.textContent = fmt(has ? m.time : 0)));
   $$('.tDur').forEach((t) => (t.textContent = fmt(duration)));
+  if (!has && lastLyrics && (lastLyrics.lines?.length || lastLyrics.plain)) renderLyrics({ lines: [], plain: '' });
+  lx.setTime(m && m.time, m && m.playing);
 }
+$$('.ctl[data-cmd="prev"]').forEach((b) => b.setAttribute('aria-label', 'Zurück'));
+$$('.ctl[data-cmd="next"]').forEach((b) => b.setAttribute('aria-label', 'Weiter'));
 api.on('music:state', showMusic);
 
 /* ---------- Lyrics ---------- */
 const player = $('player');
 const lx = LyricsEngine.create($('lyrics'), { center: 0.38, emptyText: 'Für diesen Song gibt es keine Lyrics.', onSeek: (t) => api.send('music:cmd', 'seek', t) });
+let lastLyrics = null, engineOn = false, lyricsOn = false;
+const isPlain = (l) => !!(l && (!l.lines || !l.lines.length) && l.plain);
+
 $('lyricsBtn').addEventListener('click', () => {
-  const on = !player.classList.contains('ly-on');
+  const on = !lyricsOn;
   setLyricsOn(on);
+  settings.lyrics = on;
   api.invoke('settings:set', { lyrics: on });
 });
 function setLyricsOn(on) {
+  if (on === lyricsOn) return;
+  lyricsOn = on;
   player.classList.toggle('ly-on', on);
   $('lyricsBtn').classList.toggle('on', on);
+  $('lyricsBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+  $('lyricsBtn').closest('.player').querySelector('.ly-wrap').inert = !on;
+  updateSyncVisibility();
+  updateLyricsEngine();
   setTimeout(() => lx.relayout(), 820);
 }
-function renderLyrics(l) {
-  lx.set(l);
-  const src = $('lySrc');
-  if (src) src.textContent = l && l.lines && l.lines.length ? (l.level === 'word' ? 'Wort-genau' : 'Zeilen-genau') : '';
+// Die Engine arbeitet nur, wenn man sie sieht: Musik-Seite offen, Lyrics an, Fenster sichtbar
+function updateLyricsEngine() {
+  const want = lyricsOn && activePage() === 'music' && !document.hidden && !isPlain(lastLyrics);
+  if (want === engineOn) return;
+  engineOn = want;
+  const root = $('lyrics');
+  if (want) {
+    root.classList.add('lx-instant');
+    lx.set(lastLyrics);
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('lx-instant')));
+  } else {
+    lx.set({ lines: [] }); // leere Liste = keine Arbeit pro Frame
+  }
 }
-function syncLyrics() { lx.layout(); }
+function renderLyrics(l) {
+  lastLyrics = l || null;
+  const plain = isPlain(l);
+  player.classList.toggle('ly-plain-on', plain);
+  $('lyPlain').hidden = !plain;
+  $('lyrics').hidden = plain;
+  if (plain) {
+    $('lyPlain').textContent = l.plain;
+    $('lyPlain').scrollTop = 0;
+  }
+  if (engineOn && !plain) lx.set(l);
+  else { engineOn = false; updateLyricsEngine(); }
+  const src = $('lySrc');
+  src.textContent = l && l.lines && l.lines.length ? (l.level === 'word' ? 'Wort-genau' : 'Zeilen-genau') : '';
+  updateSyncVisibility();
+}
+function updateSyncVisibility() {
+  const show = lyricsOn && !isPlain(lastLyrics) && !!(lastLyrics && lastLyrics.lines && lastLyrics.lines.length);
+  const s = $('lySync');
+  s.classList.toggle('show', show);
+  s.inert = !show;
+}
 function showOffset(o) {
   o = +o || 0;
   lx.setOffset(o);
-  $('lyOff').textContent = `Zeit ${o > 0 ? '+' : ''}${o.toFixed(1)} s`;
+  $('lyOff').textContent = `Zeit ${o > 0 ? '+' : ''}${num1(o)} s`;
 }
 
-// gedrückt halten = weiterzählen
+// gedrückt halten = weiterzählen; Tastatur (Enter/Leertaste) zählt einmal
 function holdRepeat(btn, fn) {
   let t1, t2;
   const stop = () => { clearTimeout(t1); clearInterval(t2); };
-  btn.addEventListener('pointerdown', () => { fn(); t1 = setTimeout(() => { t2 = setInterval(fn, 90); }, 400); });
+  btn.addEventListener('pointerdown', (e) => { if (e.button) return; fn(); t1 = setTimeout(() => { t2 = setInterval(fn, 90); }, 400); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+  btn.addEventListener('click', (e) => { if (e.detail === 0) fn(); });
 }
-let saveT = null;
-const saveLater = (patch) => { clearTimeout(saveT); saveT = setTimeout(() => api.invoke('settings:set', patch), 300); };
-document.querySelectorAll('[data-off]').forEach((b) => holdRepeat(b, () => {
+let offT = null, offPending = false;
+$$('[data-off]').forEach((b) => holdRepeat(b, () => {
   const o = Math.round(((+settings.lyricsOffset || 0) + +b.dataset.off) * 10) / 10;
   settings.lyricsOffset = Math.max(-10, Math.min(10, o));
   showOffset(settings.lyricsOffset);
-  if (player.classList.contains('wide') !== (settings.musicLayout === 'wide')) applyLayout(settings.musicLayout === 'wide');
-  saveLater({ lyricsOffset: settings.lyricsOffset });
+  offPending = true;
+  clearTimeout(offT);
+  offT = setTimeout(() => {
+    api.invoke('settings:set', { lyricsOffset: settings.lyricsOffset }).then(() => { offPending = false; });
+  }, 300);
 }));
 
 api.on('lyrics', renderLyrics);
 
 /* Layout der Musik-Seite: kompakt oder groß */
+function applyWideMusic() {
+  const wide = player.classList.contains('wide') && activePage() === 'music';
+  $('app').classList.toggle('wide-music', wide);
+  document.querySelector('.side').inert = wide;
+}
 function applyLayout(wide) {
+  if (player.classList.contains('wide') === wide) return;
   player.classList.toggle('wide', wide);
   $('layoutBtn').classList.toggle('on', wide);
   $('layoutTxt').textContent = wide ? 'Kompakt' : 'Groß';
-  const onMusic = document.querySelector('.page.active') && document.querySelector('.page.active').dataset.page === 'music';
-  $('app').classList.toggle('wide-music', wide && onMusic);
+  applyWideMusic();
   setTimeout(() => lx.relayout(), 750);
 }
 $('layoutBtn').addEventListener('click', () => {
@@ -181,9 +298,7 @@ $('layoutBtn').addEventListener('click', () => {
 });
 $('fsBtn').addEventListener('click', () => api.send('win:fullscreen'));
 api.on('win:fullscreen', (on) => $('fsBtn').classList.toggle('on', !!on));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('fsBtn').classList.contains('on')) api.send('win:fullscreen'); });
-api.on('audio:level', (lv) => { if (player.classList.contains('ly-on')) lx.setEnergy(lv); });
-api.on('music:state', (m) => lx.setTime(m && m.time, m && m.playing));
+api.on('audio:level', (lv) => { if (engineOn) lx.setEnergy(lv); });
 
 /* ---------- Wetter ---------- */
 const ICONS = {
@@ -196,29 +311,47 @@ const ICONS = {
   storm: '<path d="M20 38h26a9 9 0 0 0 0-18 13 13 0 0 0-25-2 10 10 0 0 0-1 20z"/><path d="M34 40l-5 8h7l-4 8"/>',
   fog: '<path d="M14 26h36M10 34h44M16 42h32" class="drift"/>'
 };
-const icon = (n) => `<svg class="wi" viewBox="0 0 64 64">${ICONS[n] || ICONS.cloud}</svg>`;
+const icon = (n) => `<svg class="wi" viewBox="0 0 64 64" aria-hidden="true">${ICONS[n] || ICONS.cloud}</svg>`;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function showWeather(w) {
-  if (!w) { $('wText').textContent = 'Wetter nicht erreichbar'; return; }
+  const card = $('weatherCard');
+  if (!w || w.error || w.temp == null) {
+    card.classList.add('w-fail');
+    $('wPlace').textContent = 'Wetter';
+    $('wTemp').textContent = '--';
+    $('wText').textContent = 'Wetter nicht erreichbar';
+    $('wIcon').innerHTML = icon('cloud');
+    $('wDays').innerHTML = '';
+    return;
+  }
+  card.classList.remove('w-fail');
   $('wPlace').textContent = w.place || 'Wetter';
-  $('wTemp').textContent = w.temp;
-  $('wText').textContent = `${w.text} · gefühlt ${w.feels}°`;
+  $('wTemp').textContent = Math.round(w.temp);
+  $('wText').textContent = `${w.text} · gefühlt ${Math.round(w.feels)}°`;
   $('wIcon').innerHTML = icon(w.icon);
-  $('wDays').innerHTML = (w.days || []).map((d) => `<div class="w-day">${d.day}${icon(d.icon)}<b>${d.max}°</b>${d.min}°</div>`).join('');
+  $('wDays').innerHTML = (w.days || []).map((d) => `<div class="w-day">${esc(d.day)}${icon(d.icon)}<b>${Math.round(d.max)}°</b>${Math.round(d.min)}°</div>`).join('');
 }
 api.on('weather', showWeather);
 
 /* ---------- Countdown ---------- */
-function nextNewYear() {
-  const y = new Date().getFullYear() + 1;
-  return `${y}-01-01T00:00`;
-}
+function nextNewYear() { return `${new Date().getFullYear() + 1}-01-01T00:00`; }
 let lastCd = {};
 function countdownTick() {
   const cd = settings.countdown || {};
   const label = cd.label || 'Silvester';
   const target = new Date(cd.date || nextNewYear());
   $('cdLabel').textContent = label;
-  let diff = Math.max(0, target - new Date());
+  const editing = !$('cdForm').hidden;
+  let diff = target - new Date();
+  const reached = !isNaN(diff) && diff <= 0;
+  $('cdDone').hidden = editing || !reached;
+  $('cdUnits').hidden = editing || reached;
+  $('cdCard').classList.toggle('reached', reached);
+  if (reached) {
+    $('cdDoneTxt').textContent = `${label} ist erreicht – seit ${target.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}.`;
+    return;
+  }
+  diff = Math.max(0, diff || 0);
   const d = Math.floor(diff / 864e5); diff -= d * 864e5;
   const h = Math.floor(diff / 36e5); diff -= h * 36e5;
   const m = Math.floor(diff / 6e4); diff -= m * 6e4;
@@ -228,69 +361,105 @@ function countdownTick() {
     if (lastCd[id] !== vals[id]) {
       const el = $(id);
       el.textContent = vals[id];
-      el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
+      if (!reduceMotion.matches && activePage() === 'home') { el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); }
       lastCd[id] = vals[id];
     }
   }
 }
-$('cdEditBtn').addEventListener('click', () => {
-  const f = $('cdForm');
-  const show = f.hidden;
-  f.hidden = !show;
-  $('cdUnits').hidden = show;
+function cdForm(show) {
+  $('cdForm').hidden = !show;
+  $('cdEditBtn').setAttribute('aria-expanded', show ? 'true' : 'false');
   if (show) {
     $('cdInLabel').value = (settings.countdown && settings.countdown.label) || '';
     $('cdInDate').value = (settings.countdown && settings.countdown.date) || nextNewYear();
     $('cdInLabel').focus();
-  }
-});
+  } else $('cdEditBtn').focus();
+  countdownTick();
+}
+$('cdEditBtn').setAttribute('aria-label', 'Countdown bearbeiten');
+$('cdEditBtn').addEventListener('click', () => cdForm($('cdForm').hidden));
+$('cdForm').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cdForm(false); } });
 $('cdForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  settings = await api.invoke('settings:set', { countdown: { label: $('cdInLabel').value.trim() || 'Countdown', date: $('cdInDate').value } });
-  $('cdForm').hidden = true;
-  $('cdUnits').hidden = false;
+  const s = await api.invoke('settings:set', { countdown: { label: $('cdInLabel').value.trim() || 'Countdown', date: $('cdInDate').value } });
   lastCd = {};
-  tick();
+  applySettings(s);
+  cdForm(false);
 });
 
 /* ---------- Einstellungen ---------- */
+let lastSettingsJson = '';
 function applySettings(s) {
-  settings = s || settings;
+  if (!s) return;
+  const json = JSON.stringify(s);
+  if (json === lastSettingsJson) return; // gleiche Einstellungen nicht zweimal zeichnen
+  lastSettingsJson = json;
+  const keepOff = offPending ? settings.lyricsOffset : undefined;
+  const keepW = widthPending ? settings.taskbarWidth : undefined;
+  settings = { ...s };
+  if (keepOff !== undefined) settings.lyricsOffset = keepOff;
+  if (keepW !== undefined) settings.taskbarWidth = keepW;
+
   if (document.activeElement !== $('setName')) $('setName').value = settings.name || '';
   if (document.activeElement !== $('setCity')) $('setCity').value = settings.city || '';
-  $('voiceSw').classList.toggle('on', !!settings.voice);
-  $('petSw').classList.toggle('on', settings.pet !== false);
+  setSwitch($('voiceSw'), !!settings.voice);
+  setSwitch($('petSw'), settings.pet !== false);
   segSet('segWall', settings.wallpaper || 'off');
   segSet('segTb', settings.taskbarStyle || 0);
+  tbModeSet('tbMode', settings.taskbarMode || 'windows');
+  $('tbStyleRow').hidden = settings.taskbarMode === 'own';
+  $('tbmHint').textContent = settings.taskbarMode === 'own'
+    ? 'Die Windows-Taskleiste wird ausgeblendet und kommt beim Beenden von DashOS sofort zurück.'
+    : 'Welche Taskleiste unten am Bildschirm sitzt.';
   if (!dragKey) renderWidgetList();
-  $('roundSw').classList.toggle('on', settings.roundDash !== false);
-  $('clipSw').classList.toggle('on', settings.clipboard !== false);
-  $('app').classList.toggle('rounded', settings.roundDash !== false);
-  $('reactSw').classList.toggle('on', settings.reactive !== false);
-  $('taskSw').classList.toggle('on', settings.taskbar !== false);
-  if (document.activeElement !== $('taskWidth')) $('taskWidth').value = settings.taskbarWidth || 250;
-  $('taskWidthNum').textContent = settings.taskbarWidth || 250;
+  setSwitch($('roundSw'), settings.roundDash !== false);
+  setSwitch($('clipSw'), settings.clipboard !== false);
+  $('app').classList.toggle('rounded', settings.roundDash !== false && !winMax);
+  setSwitch($('reactSw'), settings.reactive !== false);
+  setSwitch($('taskSw'), settings.taskbar !== false);
+  const w = settings.taskbarWidth || 250;
+  if (document.activeElement !== $('taskWidth')) $('taskWidth').value = w;
+  $('taskWidthNum').textContent = w;
   setLyricsOn(!!settings.lyrics);
   showOffset(settings.lyricsOffset);
-  if (player.classList.contains('wide') !== (settings.musicLayout === 'wide')) applyLayout(settings.musicLayout === 'wide');
+  applyLayout(settings.musicLayout === 'wide');
   $('floatBtn').classList.toggle('on', !!settings.lyricsWidget);
+  $('floatBtn').setAttribute('aria-pressed', settings.lyricsWidget ? 'true' : 'false');
+  applyDev();
+  if (clipsCache) showClips(clipsCache);
+  if (settings.onboarded === false && !onbShown) openOnboarding();
   tick();
 }
+const set = (patch) => api.invoke('settings:set', patch).then(applySettings);
 api.on('settings', applySettings);
-$('setName').addEventListener('change', (e) => api.invoke('settings:set', { name: e.target.value.trim() }).then(applySettings));
-$('setCity').addEventListener('change', (e) => api.invoke('settings:set', { city: e.target.value.trim() }).then(applySettings));
-$('reactSw').addEventListener('click', () => api.invoke('settings:set', { reactive: settings.reactive === false }).then(applySettings));
-$('petSw').addEventListener('click', () => api.invoke('settings:set', { pet: settings.pet === false }).then(applySettings));
-$('taskSw').addEventListener('click', () => api.invoke('settings:set', { taskbar: settings.taskbar === false }).then(applySettings));
-$('taskWidth').addEventListener('input', (e) => {
-  $('taskWidthNum').textContent = e.target.value;
-  api.invoke('settings:set', { taskbarWidth: +e.target.value }).then((s) => { settings = s; });
-});
+$('setName').addEventListener('change', (e) => set({ name: e.target.value.trim() }));
+$('setCity').addEventListener('change', (e) => set({ city: e.target.value.trim() }));
+$('reactSw').addEventListener('click', () => set({ reactive: settings.reactive === false }));
+$('petSw').addEventListener('click', () => set({ pet: settings.pet === false }));
+$('taskSw').addEventListener('click', () => set({ taskbar: settings.taskbar === false }));
+$('voiceSw').addEventListener('click', () => set({ voice: !settings.voice }));
 $('openLog').addEventListener('click', () => api.send('log:open'));
-$('voiceSw').addEventListener('click', () => api.invoke('settings:set', { voice: !settings.voice }).then(applySettings));
+
+// Breite: höchstens alle 250 ms speichern, beim Loslassen sofort
+let widthPending = false, widthLast = 0, widthT = null;
+function saveWidth() {
+  clearTimeout(widthT); widthT = null;
+  widthLast = Date.now();
+  api.invoke('settings:set', { taskbarWidth: settings.taskbarWidth }).then((s) => { if (!widthT) widthPending = false; applySettings(s); });
+}
+$('taskWidth').addEventListener('input', (e) => {
+  settings.taskbarWidth = +e.target.value;
+  $('taskWidthNum').textContent = e.target.value;
+  widthPending = true;
+  const wait = 250 - (Date.now() - widthLast);
+  if (wait <= 0) saveWidth();
+  else if (!widthT) widthT = setTimeout(saveWidth, wait);
+});
+$('taskWidth').addEventListener('change', (e) => { settings.taskbarWidth = +e.target.value; saveWidth(); });
 
 api.on('voice:status', (v) => {
   const el = $('voiceStatus');
+  if (!v) return;
   if (v.error === 'no-mic') el.textContent = 'Kein Mikrofon gefunden oder nicht erlaubt';
   else if (v.error) el.textContent = 'Spracherkennung konnte nicht starten – siehe Protokoll';
   else if (v.ready) el.textContent = `Hört zu (offline) · ${v.apps} Programme · „Hey Dock, öffne …“`;
@@ -299,41 +468,42 @@ api.on('voice:status', (v) => {
 
 /* ---------- PC-Status ---------- */
 const hist = { cpu: [], ram: [], net: [] };
-const fmtB = (b) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; b = b || 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(1) : Math.round(b)) + ' ' + u[i]; };
+const fmtB = (b) => {
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; b = b || 0;
+  while (b >= 1024 && i < 4) { b /= 1024; i++; }
+  return (i ? num1(b) : Math.round(b)) + ' ' + u[i];
+};
 const fmtRate = (b) => fmtB(b) + '/s';
 function spark(id, data, max) {
   const c = $(id);
-  if (!c || !c.offsetParent) return;
+  if (!c || !c.offsetParent || activePage() !== 'pc' || document.hidden) return;
   const x = c.getContext('2d');
   const w = c.width, h = c.height;
   x.clearRect(0, 0, w, h);
   if (data.length < 2) return;
   const m = max || Math.max(1, ...data);
   const pts = data.map((v, i) => [(i / 59) * w, h - 6 - (v / m) * (h - 14)]);
-  x.beginPath();
-  x.moveTo(pts[0][0], h);
-  pts.forEach(([a, b], i) => {
+  const path = () => pts.forEach(([a, b], i) => {
     if (!i) { x.lineTo(a, b); return; }
     const [pa, pb] = pts[i - 1];
     x.bezierCurveTo((pa + a) / 2, pb, (pa + a) / 2, b, a, b);
   });
-  x.lineTo(pts[pts.length - 1][0], h);
-  x.closePath();
+  x.beginPath(); x.moveTo(pts[0][0], h); path();
+  x.lineTo(pts[pts.length - 1][0], h); x.closePath();
   const g = x.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, 'rgba(17,18,20,.16)'); g.addColorStop(1, 'rgba(17,18,20,0)');
   x.fillStyle = g; x.fill();
-  x.beginPath();
-  pts.forEach(([a, b], i) => {
-    if (!i) { x.moveTo(a, b); return; }
-    const [pa, pb] = pts[i - 1];
-    x.bezierCurveTo((pa + a) / 2, pb, (pa + a) / 2, b, a, b);
-  });
+  x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); path();
   x.strokeStyle = '#111214'; x.lineWidth = 3; x.lineJoin = 'round'; x.stroke();
+}
+function redrawSparks() {
+  requestAnimationFrame(() => { spark('sparkCpu', hist.cpu, 100); spark('sparkRam', hist.ram, 100); spark('sparkNet', hist.net); });
 }
 function showSys(x) {
   if (!x) return;
   const push = (k, v) => { hist[k].push(v || 0); if (hist[k].length > 60) hist[k].shift(); };
   push('cpu', x.cpu); push('ram', x.ram); push('net', x.down);
+  if (activePage() !== 'pc' || document.hidden) return;
   $('pcCpu').textContent = x.cpu || 0;
   $('pcCpuName').textContent = `${(x.cpuName || '').trim()} · ${x.cores || ''} Kerne`;
   $('pcRam').textContent = x.ram || 0;
@@ -343,7 +513,7 @@ function showSys(x) {
   if (x.disk) {
     const used = 1 - x.disk.free / x.disk.total;
     $('pcDisk').textContent = Math.round(used * 100);
-    $('pcDiskBar').style.width = used * 100 + '%';
+    $('pcDiskBar').style.transform = `scaleX(${used})`;
     $('pcDiskTxt').textContent = `${fmtB(x.disk.free)} frei von ${fmtB(x.disk.total)}`;
   }
   const up = x.uptime || 0;
@@ -352,8 +522,12 @@ function showSys(x) {
   spark('sparkRam', hist.ram, 100);
   spark('sparkNet', hist.net);
 }
-api.on('sys', showSys);
-api.on('net', (n) => { $('pcNetName').textContent = n && n.online ? (n.type === 'wifi' ? `WLAN · ${n.ssid}` : 'Kabel') : 'Nicht verbunden'; });
+let lastSys = null;
+api.on('sys', (x) => { lastSys = x; showSys(x); });
+function showNet(n) {
+  $('pcNetName').textContent = n && n.online ? (n.type === 'wifi' ? `WLAN · ${n.ssid || ''}` : 'Kabel') : 'Nicht verbunden';
+}
+api.on('net', showNet);
 
 /* ---------- Zwischenablage ---------- */
 const ICO_PIN = '<svg viewBox="0 0 24 24"><path d="M16 3l5 5-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z"/></svg>';
@@ -364,82 +538,155 @@ function ago(t) {
   if (s < 3600) return `vor ${Math.round(s / 60)} Min`;
   return new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 }
-function showClips(list) {
-  const box = $('clips');
-  box.innerHTML = '';
-  if (!list || !list.length) { box.innerHTML = '<div class="clips-empty">Noch nichts kopiert. Alles, was du kopierst, landet hier.</div>'; return; }
-  list.forEach((c, i) => {
-    const el = document.createElement('div');
-    el.className = 'clip' + (c.pinned ? ' pinned' : '');
-    el.style.animationDelay = Math.min(i, 12) * 30 + 'ms';
-    if (c.type === 'image') { const img = document.createElement('img'); img.src = c.thumb; el.appendChild(img); }
-    else { const t = document.createElement('div'); t.className = 'clip-text'; t.textContent = c.text; el.appendChild(t); }
-    const foot = document.createElement('div');
-    foot.className = 'clip-foot';
-    foot.innerHTML = `<span>${c.type === 'image' ? 'Bild · ' + c.size : ago(c.time)}</span><button class="pin" title="Anheften">${ICO_PIN}</button><button class="del" title="Löschen">${ICO_DEL}</button>`;
-    el.appendChild(foot);
-    const done = document.createElement('div'); done.className = 'copied'; done.textContent = 'Kopiert ✓'; el.appendChild(done);
-    el.addEventListener('click', (e) => {
-      if (e.target.closest('.pin')) { api.send('clips:pin', c.id); return; }
-      if (e.target.closest('.del')) { api.send('clips:delete', c.id); return; }
-      api.send('clips:copy', c.id);
-      el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 700);
-    });
-    box.appendChild(el);
+let clipsCache = null;
+const clipEls = new Map();
+function buildClip(c) {
+  const el = document.createElement('div');
+  el.className = 'clip';
+  el.innerHTML = `<button class="clip-body" type="button"></button><div class="clip-foot"><span class="clip-meta"></span><button class="pin" type="button">${ICO_PIN}</button><button class="del" type="button" title="Löschen" aria-label="Löschen">${ICO_DEL}</button></div><div class="copied" aria-hidden="true">Kopiert ✓</div>`;
+  el.querySelector('.clip-body').addEventListener('click', () => {
+    api.send('clips:copy', el._id);
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    clearTimeout(el._ft); el._ft = setTimeout(() => el.classList.remove('flash'), 900);
   });
+  el.querySelector('.pin').addEventListener('click', () => api.send('clips:pin', el._id));
+  el.querySelector('.del').addEventListener('click', () => { el.classList.add('leaving'); api.send('clips:delete', el._id); });
+  return el;
+}
+function fillClip(el, c) {
+  const sig = `${c.type}|${c.text || ''}|${c.thumb || ''}|${!!c.pinned}|${c.size || ''}`;
+  el._id = c.id;
+  el.classList.toggle('pinned', !!c.pinned);
+  const pin = el.querySelector('.pin');
+  pin.title = c.pinned ? 'Lösen' : 'Anheften';
+  pin.setAttribute('aria-label', pin.title);
+  pin.setAttribute('aria-pressed', c.pinned ? 'true' : 'false');
+  el.querySelector('.clip-meta').textContent = c.type === 'image' ? 'Bild · ' + (c.size || '') : ago(c.time);
+  if (el._sig === sig) return;
+  el._sig = sig;
+  const body = el.querySelector('.clip-body');
+  body.innerHTML = '';
+  if (c.type === 'image') { const img = document.createElement('img'); img.src = c.thumb; img.alt = 'Kopiertes Bild'; body.appendChild(img); body.setAttribute('aria-label', 'Bild kopieren'); }
+  else { const t = document.createElement('div'); t.className = 'clip-text'; t.textContent = c.text; body.appendChild(t); body.setAttribute('aria-label', 'Kopieren: ' + String(c.text || '').slice(0, 80)); }
+}
+function showClips(list) {
+  clipsCache = list || [];
+  const box = $('clips');
+  const empty = box.querySelector('.clips-empty');
+  const off = settings.clipboard === false;
+  if (!clipsCache.length) {
+    clipEls.forEach((el) => el.remove()); clipEls.clear();
+    const txt = off ? 'Der Verlauf ist ausgeschaltet. Schalte ihn in den Einstellungen ein, dann landet hier alles, was du kopierst.' : 'Noch nichts kopiert. Alles, was du kopierst, landet hier.';
+    if (!empty) box.innerHTML = `<div class="clips-empty">${txt}</div>`;
+    else empty.textContent = txt;
+    $('clipsClear').hidden = true;
+    return;
+  }
+  $('clipsClear').hidden = false;
+  if (empty) empty.remove();
+  const seen = new Set();
+  let n = 0;
+  clipsCache.forEach((c, i) => {
+    seen.add(c.id);
+    let el = clipEls.get(c.id);
+    const fresh = !el;
+    if (fresh) { el = buildClip(c); clipEls.set(c.id, el); el.style.animationDelay = Math.min(n++, 12) * 30 + 'ms'; }
+    fillClip(el, c);
+    if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+  });
+  clipEls.forEach((el, id) => { if (!seen.has(id)) { el.remove(); clipEls.delete(id); } });
 }
 api.on('clips', showClips);
 $('clipsClear').addEventListener('click', () => api.send('clips:clear'));
 
 /* ---------- Desktop-Einstellungen ---------- */
-function segSet(id, val) { document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle('on', String(b.dataset.v) === String(val))); }
-document.querySelectorAll('#segWall button').forEach((b) => b.addEventListener('click', () => api.invoke('settings:set', { wallpaper: b.dataset.v }).then(applySettings)));
-document.querySelectorAll('#segTb button').forEach((b) => b.addEventListener('click', () => api.invoke('settings:set', { taskbarStyle: +b.dataset.v }).then(applySettings)));
+function segSet(id, val) {
+  $$(`#${id} button`).forEach((b) => {
+    const on = String(b.dataset.v) === String(val);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function tbModeSet(id, val) {
+  $$(`#${id} button`).forEach((b) => { const on = b.dataset.v === val; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+}
+$$('#tbMode button').forEach((b) => b.addEventListener('click', () => set({ taskbarMode: b.dataset.v })));
+$$('#segWall button').forEach((b) => b.addEventListener('click', () => set({ wallpaper: b.dataset.v })));
+$$('#segTb button').forEach((b) => b.addEventListener('click', () => set({ taskbarStyle: +b.dataset.v })));
 const WG_NAMES = { weather: 'Wetter', music: 'Musik', cpu: 'CPU', ram: 'RAM', net: 'Internet', disk: 'Festplatte', countdown: 'Countdown' };
 const WG_ALL = Object.keys(WG_NAMES);
 let dragKey = null;
+const wgOrder = () => [...(settings.tbOrder || []), ...WG_ALL].filter((k, i, a) => WG_NAMES[k] && a.indexOf(k) === i);
+function clearDropMarks() { $$('#wgList .before, #wgList .after').forEach((x) => x.classList.remove('before', 'after')); }
+function dropAt(targetKey, after) {
+  const next = wgOrder().filter((x) => x !== dragKey);
+  if (targetKey == null) next.push(dragKey);
+  else next.splice(next.indexOf(targetKey) + (after ? 1 : 0), 0, dragKey);
+  set({ tbOrder: next });
+}
 function renderWidgetList() {
   const box = $('wgList');
-  const order = [...(settings.tbOrder || []), ...WG_ALL].filter((k, i, a) => WG_NAMES[k] && a.indexOf(k) === i);
   const on = settings.tbWidgets || {};
   box.innerHTML = '';
-  order.forEach((k) => {
-    const el = document.createElement('div');
+  wgOrder().forEach((k) => {
+    const el = document.createElement('button');
+    el.type = 'button';
     el.className = 'wg-item' + (on[k] ? ' on' : '');
     el.draggable = true;
     el.dataset.k = k;
-    el.innerHTML = `<i class="grip"></i>${WG_NAMES[k]}`;
+    el.setAttribute('aria-pressed', on[k] ? 'true' : 'false');
+    el.innerHTML = `<i class="grip" aria-hidden="true"></i>${WG_NAMES[k]}`;
     el.addEventListener('click', () => {
       const wg = { ...(settings.tbWidgets || {}) };
       wg[k] = !wg[k];
-      api.invoke('settings:set', { tbWidgets: wg }).then(applySettings);
+      set({ tbWidgets: wg });
     });
-    el.addEventListener('dragstart', (e) => { dragKey = k; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
-    el.addEventListener('dragend', () => { dragKey = null; el.classList.remove('dragging'); box.querySelectorAll('.over').forEach((x) => x.classList.remove('over')); });
-    el.addEventListener('dragover', (e) => { e.preventDefault(); if (dragKey && dragKey !== k) el.classList.add('over'); });
-    el.addEventListener('dragleave', () => el.classList.remove('over'));
-    el.addEventListener('drop', (e) => {
+    // Tastatur: Alt + Pfeil verschiebt
+    el.addEventListener('keydown', (e) => {
+      if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
       e.preventDefault();
+      const o = wgOrder(); const i = o.indexOf(k); const j = i + (e.key === 'ArrowRight' ? 1 : -1);
+      if (j < 0 || j >= o.length) return;
+      [o[i], o[j]] = [o[j], o[i]];
+      set({ tbOrder: o }).then(() => { const b = box.querySelector(`[data-k="${k}"]`); if (b) b.focus(); });
+    });
+    el.addEventListener('dragstart', (e) => { dragKey = k; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k); });
+    el.addEventListener('dragend', () => { dragKey = null; clearDropMarks(); renderWidgetList(); });
+    el.addEventListener('dragover', (e) => {
       if (!dragKey || dragKey === k) return;
-      const next = order.filter((x) => x !== dragKey);
-      next.splice(next.indexOf(k), 0, dragKey);
-      api.invoke('settings:set', { tbOrder: next }).then(applySettings);
+      e.preventDefault(); e.stopPropagation();
+      const r = el.getBoundingClientRect();
+      const after = e.clientX > r.left + r.width / 2;
+      clearDropMarks();
+      el.classList.add(after ? 'after' : 'before');
+    });
+    el.addEventListener('drop', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (!dragKey || dragKey === k) return;
+      const r = el.getBoundingClientRect();
+      dropAt(k, e.clientX > r.left + r.width / 2);
     });
     box.appendChild(el);
   });
 }
-$('roundSw').addEventListener('click', () => api.invoke('settings:set', { roundDash: settings.roundDash === false }).then(applySettings));
-$('clipSw').addEventListener('click', () => api.invoke('settings:set', { clipboard: settings.clipboard === false }).then(applySettings));
-$('dockDisp').addEventListener('change', (e) => api.invoke('settings:set', { dockDisplay: e.target.value }).then(applySettings));
+// freie Fläche der Liste = ans Ende
+$('wgList').addEventListener('dragover', (e) => { if (dragKey) { e.preventDefault(); clearDropMarks(); const l = $('wgList').lastElementChild; if (l && l.dataset.k !== dragKey) l.classList.add('after'); } });
+$('wgList').addEventListener('drop', (e) => { e.preventDefault(); if (dragKey) dropAt(null); });
+$('wgList').title = 'Klicken schaltet um · Ziehen oder Alt + Pfeil ändert die Reihenfolge';
+
+$('roundSw').addEventListener('click', () => set({ roundDash: settings.roundDash === false }));
+$('clipSw').addEventListener('click', () => set({ clipboard: settings.clipboard === false }));
+$('dockDisp').addEventListener('change', (e) => set({ dockDisplay: e.target.value }));
 async function loadDisplays() {
   let list = await api.invoke('displays:list');
   if (!Array.isArray(list)) list = [{ id: '1', name: 'Bildschirm 1 (Haupt)', size: '1920 × 1080' }, { id: '2', name: 'Bildschirm 2', size: '2560 × 1440' }];
   const sel = $('dockDisp');
-  sel.innerHTML = list.map((d) => `<option value="${d.id}">${d.name} · ${d.size}</option>`).join('');
+  sel.innerHTML = list.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} · ${esc(d.size)}</option>`).join('');
   const cur = list.find((d) => d.id === String(settings.dockDisplay)) || list.find((d) => d.name.includes('Haupt')) || list[0];
   if (cur) sel.value = cur.id;
 }
-api.on('win:max', (m) => $('app').classList.toggle('rounded', settings.roundDash !== false && !m));
+let winMax = false;
+api.on('win:max', (m) => { winMax = !!m; $('app').classList.toggle('rounded', settings.roundDash !== false && !m); });
 
 /* ---------- Updates ---------- */
 const UPDATE_TEXT = {
@@ -447,14 +694,17 @@ const UPDATE_TEXT = {
   downloading: 'Update wird geladen …', latest: 'Du hast die neueste Version',
   ready: 'Update ist bereit – klick oben auf „Neu starten“', error: 'Update-Server gerade nicht erreichbar'
 };
+let readyVersion = null;
 function showUpdate(u) {
   if (!u) return;
+  if (u.status === 'ready') readyVersion = u.version || readyVersion || '';
   let t = UPDATE_TEXT[u.status] || '';
   if (u.status === 'downloading') t = `Update v${u.version || ''} wird geladen · ${u.percent || 0} %`;
-  if (u.status === 'ready') t += ` (v${u.version})`;
+  if (readyVersion !== null) t = `${UPDATE_TEXT.ready} (v${readyVersion})`;
   $('updateStatus').textContent = t;
-  $('updatePill').hidden = u.status !== 'ready';
-  $('updateText').textContent = `Update v${u.version || ''} – Neu starten`;
+  $('dvUpd').textContent = t;
+  $('updatePill').hidden = readyVersion === null;
+  $('updateText').textContent = `Update v${readyVersion || ''} – Neu starten`;
 }
 api.on('update:state', showUpdate);
 $('updatePill').addEventListener('click', () => api.send('update:install'));
@@ -462,46 +712,425 @@ $('checkUpdate').addEventListener('click', () => api.send('update:check'));
 $('quit').addEventListener('click', () => api.send('app:quit'));
 $('autostart').addEventListener('click', async () => {
   const on = await api.invoke('app:autostart', !$('autostart').classList.contains('on'));
-  $('autostart').classList.toggle('on', !!on);
+  setSwitch($('autostart'), !!on);
 });
 
+/* ---------- Toast mit Rückgängig ---------- */
+let toastT = null, toastUndo = null;
+function toast(text, undo) {
+  const t = $('toast');
+  $('toastTxt').textContent = text;
+  toastUndo = undo || null;
+  $('toastUndo').hidden = !undo;
+  t.hidden = false;
+  t.classList.remove('out');
+  clearTimeout(toastT);
+  toastT = setTimeout(hideToast, 5000);
+}
+function hideToast() {
+  const t = $('toast');
+  clearTimeout(toastT);
+  toastUndo = null;
+  t.classList.add('out');
+  setTimeout(() => { if (t.classList.contains('out')) t.hidden = true; }, 320);
+}
+$('toastUndo').addEventListener('click', () => { const u = toastUndo; hideToast(); if (u) u(); });
+
+/* ---------- Notizen & Aufgaben ---------- */
+let notes = [];
+let quickKind = 'note';
+let notesSaveT = null;
+const noteEls = new Map();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function saveNotes(now) {
+  clearTimeout(notesSaveT);
+  const doSave = () => api.send('notes:save', notes.map(({ id, kind, text, done, time, pinned }) => ({ id, kind, text, done: !!done, time, pinned: !!pinned })));
+  if (now) doSave(); else notesSaveT = setTimeout(doSave, 500);
+}
+function setQuickKind(k) {
+  quickKind = k;
+  $$('#quickKind button').forEach((b) => { const on = b.dataset.v === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+  $('quickIn').placeholder = k === 'todo' ? 'Neue Aufgabe …' : 'Notiz oder Aufgabe …';
+}
+$$('#quickKind button').forEach((b) => b.addEventListener('click', () => { setQuickKind(b.dataset.v); $('quickIn').focus(); }));
+$('quickForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  let text = $('quickIn').value.trim();
+  if (!text) return;
+  let kind = quickKind;
+  const m = text.match(/^(?:-\s*)?\[\s?\]\s*/);
+  if (m) { kind = 'todo'; text = text.slice(m[0].length).trim(); if (!text) return; }
+  notes.unshift({ id: uid(), kind, text, done: false, time: Date.now(), pinned: false, fresh: true });
+  $('quickIn').value = '';
+  renderNotes();
+  saveNotes(true);
+});
+$('noteSearch').addEventListener('input', () => renderNotes());
+$('noteSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target.value) { e.target.value = ''; renderNotes(); } });
+
+const ICO_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
+function editText(el, n) {
+  el.addEventListener('input', () => { n.text = el.innerText.replace(/\n$/, ''); n.time = Date.now(); saveNotes(); });
+  el.addEventListener('keydown', (e) => {
+    if (n.kind === 'todo' && e.key === 'Enter') { e.preventDefault(); el.blur(); }
+    if (e.key === 'Escape') el.blur();
+  });
+  el.addEventListener('blur', () => { if (!n.text.trim()) removeNote(n.id); else saveNotes(true); });
+}
+function buildNote(n) {
+  const el = document.createElement('div');
+  el.dataset.id = n.id;
+  if (n.kind === 'todo') {
+    el.className = 'todo';
+    el.innerHTML = `<button class="check" type="button" role="checkbox" aria-label="Erledigt">${ICO_CHECK}</button><div class="t-text" contenteditable="plaintext-only" spellcheck="false" aria-label="Aufgabe"></div><button class="n-del" type="button" aria-label="Löschen" title="Löschen">${ICO_DEL}</button>`;
+    el.querySelector('.check').addEventListener('click', () => {
+      n.done = !n.done; n.time = Date.now();
+      el.classList.toggle('is-done', n.done);
+      saveNotes(true);
+      setTimeout(renderNotes, reduceMotion.matches ? 0 : 380); // erst Haken zeigen, dann weiterfließen
+    });
+  } else {
+    el.className = 'note card';
+    el.innerHTML = `<div class="n-text" contenteditable="plaintext-only" spellcheck="false" aria-label="Notiz" aria-multiline="true"></div><div class="n-foot"><span class="n-time"></span><button class="pin" type="button">${ICO_PIN}</button><button class="n-del" type="button" aria-label="Löschen" title="Löschen">${ICO_DEL}</button></div>`;
+    el.querySelector('.pin').addEventListener('click', () => { n.pinned = !n.pinned; saveNotes(true); renderNotes(); });
+  }
+  el.querySelector('.n-del').addEventListener('click', () => removeNote(n.id));
+  const txt = el.querySelector('.t-text, .n-text');
+  txt.textContent = n.text;
+  editText(txt, n);
+  return el;
+}
+function removeNote(id) {
+  const i = notes.findIndex((x) => x.id === id);
+  if (i < 0) return;
+  const [n] = notes.splice(i, 1);
+  const el = noteEls.get(id);
+  saveNotes(true);
+  const finish = () => renderNotes();
+  if (el && !reduceMotion.matches) { el.classList.add('leaving'); setTimeout(finish, 260); } else finish();
+  if (!n.text.trim()) return;
+  toast(n.kind === 'todo' ? 'Aufgabe gelöscht' : 'Notiz gelöscht', () => {
+    n.fresh = true;
+    notes.splice(Math.min(i, notes.length), 0, n);
+    renderNotes(); saveNotes(true);
+  });
+}
+function renderNotes() {
+  const q = $('noteSearch').value.trim().toLowerCase();
+  const match = (n) => !q || n.text.toLowerCase().includes(q);
+  const open = notes.filter((n) => n.kind === 'todo' && !n.done && match(n));
+  const done = notes.filter((n) => n.kind === 'todo' && n.done && match(n)).sort((a, b) => b.time - a.time);
+  const cards = notes.filter((n) => n.kind !== 'todo' && match(n)).sort((a, b) => (b.pinned - a.pinned));
+
+  // FLIP: Positionen vorher merken
+  const before = new Map();
+  if (!reduceMotion.matches) noteEls.forEach((el, id) => { if (el.isConnected) before.set(id, el.getBoundingClientRect()); });
+
+  const place = (box, list) => {
+    list.forEach((n, i) => {
+      let el = noteEls.get(n.id);
+      if (!el) { el = buildNote(n); noteEls.set(n.id, el); }
+      el.classList.toggle('is-done', !!n.done);
+      el.classList.toggle('pinned', !!n.pinned);
+      if (n.fresh) { el.classList.add('enter'); delete n.fresh; el.addEventListener('animationend', () => el.classList.remove('enter'), { once: true }); }
+      const pin = el.querySelector('.pin');
+      if (pin) { pin.title = n.pinned ? 'Lösen' : 'Anheften'; pin.setAttribute('aria-label', pin.title); pin.setAttribute('aria-pressed', n.pinned ? 'true' : 'false'); }
+      const chk = el.querySelector('.check');
+      if (chk) chk.setAttribute('aria-checked', n.done ? 'true' : 'false');
+      const tm = el.querySelector('.n-time');
+      if (tm) tm.textContent = n.pinned ? 'Angeheftet' : ago(n.time);
+      if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+    });
+    while (box.children.length > list.length) {
+      const extra = [...box.children].find((c) => !list.some((n) => n.id === c.dataset.id));
+      if (!extra) break;
+      extra.remove();
+    }
+  };
+  place($('todoList'), open);
+  place($('doneList'), done);
+  place($('noteList'), cards);
+  noteEls.forEach((el, id) => { if (!notes.some((n) => n.id === id)) { el.remove(); noteEls.delete(id); } });
+
+  $('todoGroup').hidden = !open.length;
+  $('doneGroup').hidden = !done.length;
+  $('noteGroup').hidden = !cards.length;
+  $('todoCount').textContent = open.length || '';
+  $('doneCount').textContent = done.length || '';
+  $('noteCount').textContent = cards.length || '';
+  const none = !open.length && !done.length && !cards.length;
+  $('notesEmpty').hidden = !none;
+  $('notesEmpty').textContent = q ? `Nichts gefunden für „${$('noteSearch').value.trim()}“.` : 'Noch leer. Schreib oben eine Notiz – oder eine Aufgabe mit [] am Anfang.';
+
+  // FLIP: weich an die neue Stelle gleiten
+  before.forEach((r, id) => {
+    const el = noteEls.get(id);
+    if (!el || !el.isConnected) return;
+    const n = el.getBoundingClientRect();
+    const dx = r.left - n.left, dy = r.top - n.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  });
+}
+async function loadNotes() {
+  const list = await api.invoke('notes:get');
+  notes = Array.isArray(list) ? list.filter((n) => n && n.id).map((n) => ({ ...n, text: String(n.text || '') })) : [];
+  renderNotes();
+}
+
+/* ---------- Entwicklermodus ---------- */
+let devTimer = null;
+function applyDev() {
+  const on = !!settings.dev;
+  $('navDev').hidden = !on;
+  $('devForm').hidden = on;
+  $('devOn').hidden = !on;
+  $('devSub').textContent = on ? 'Ist entsperrt. Die Seite „Entwickler“ ist in der Seitenleiste.' : 'Werkzeuge zum Testen und Fehlersuchen. Nur mit Passwort.';
+  setSwitch($('devStartSw'), !!settings.devStart);
+  if (!on && activePage() === 'dev') goTo('settings');
+  devPoll();
+}
+$('devForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = $('devPw');
+  const pw = f.value;
+  if (!pw) { f.focus(); return; }
+  $('devBtn').disabled = true;
+  let res = null;
+  try { res = await api.invoke('dev:unlock', pw); } catch (_) { res = null; }
+  $('devBtn').disabled = false;
+  f.value = ''; // nie behalten
+  if (res && res.ok) {
+    $('devErr').textContent = '';
+    $('devRow').classList.remove('bad');
+    const s = await api.invoke('app:info');
+    if (s && s.settings) applySettings(s.settings);
+    if (!settings.dev) applySettings({ ...settings, dev: true });
+    toast('Entwicklermodus ist aktiv');
+  } else {
+    $('devErr').textContent = 'Falsches Passwort';
+    const row = $('devRow');
+    row.classList.remove('shake', 'bad'); void row.offsetWidth; row.classList.add('shake', 'bad');
+    f.focus();
+  }
+});
+$('devRow').addEventListener('animationend', (e) => { if (e.animationName === 'shake') $('devRow').classList.remove('shake'); });
+$('devPw').addEventListener('input', () => { $('devErr').textContent = ''; $('devRow').classList.remove('bad'); });
+$('devGo').addEventListener('click', () => goTo('dev'));
+$('dvTools').addEventListener('click', () => api.send('dev:devtools', $('dvTarget').value));
+$('dvReload').addEventListener('click', () => api.send('dev:reload'));
+$('dvHelpersBtn').addEventListener('click', () => { api.send('dev:restartHelpers'); toast('Hilfsprogramme werden neu gestartet'); setTimeout(devRefresh, 1200); });
+$('dvFolder').addEventListener('click', () => api.send('dev:folder'));
+$('dvLog').addEventListener('click', () => api.send('log:open'));
+$('dvUpdate').addEventListener('click', () => api.send('update:check'));
+$('devStartSw').addEventListener('click', () => set({ devStart: !settings.devStart }));
+$('dvLock').addEventListener('click', async () => {
+  const s = await api.invoke('dev:lock');
+  goTo('settings');
+  applySettings(s && typeof s === 'object' ? s : { ...settings, dev: false });
+  if (settings.dev) applySettings({ ...settings, dev: false });
+});
+function devPoll() {
+  const want = !!settings.dev && activePage() === 'dev' && !document.hidden;
+  if (want && !devTimer) { devRefresh(); devTimer = setInterval(devRefresh, 2000); }
+  if (!want && devTimer) { clearInterval(devTimer); devTimer = null; }
+}
+const dur = (s) => {
+  s = Math.floor(s || 0);
+  const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+  return d ? `${d} T ${h} Std` : h ? `${h} Std ${m} Min` : m ? `${m} Min ${s % 60} s` : `${s} s`;
+};
+const sinceTxt = (t) => !t ? 'noch nie' : ((Date.now() - t) / 1000 < 5 ? 'gerade eben' : `vor ${dur((Date.now() - t) / 1000)}`);
+const WIN_NAMES = { dashboard: 'Dashboard', dock: 'Dock', taskbar: 'Taskleiste', lyrics: 'Lyrics', start: 'Startmenü', voice: 'Sprache', audio: 'Audio', splash: 'Splash', wallpaper: 'Hintergrund' };
+async function devRefresh() {
+  let s;
+  try { s = await api.invoke('dev:status'); } catch (_) { s = null; }
+  $('devLive').classList.toggle('off', !s);
+  if (!s) return;
+  const v = s.versions || {};
+  $('dvVersions').innerHTML = [['DashOS', v.app], ['Electron', v.electron], ['Chrome', v.chrome], ['Node', v.node]]
+    .map(([k, x]) => `<div><span>${k}</span><b>${esc(x || '–')}</b></div>`).join('');
+  $('dvUptime').textContent = dur(s.uptime);
+  $('dvPlatform').textContent = s.platform || '–';
+  const mem = Math.round(s.memoryMB || 0);
+  $('dvMem').textContent = mem;
+  $('dvMemBar').style.transform = `scaleX(${Math.min(1, mem / 1024)})`;
+  const hp = s.helpers || {};
+  const row = (name, h, extra) => {
+    const ok = h && h.running;
+    const err = h && h.error;
+    return `<div class="dv-h ${ok ? 'ok' : err ? 'err' : ''}"><i></i><span>${name}</span><em>${esc(err ? String(err) : ok ? (extra || sinceTxt(h.lastAt)) : 'aus')}</em></div>`;
+  };
+  $('dvHelpers').innerHTML = row('Musik', hp.media) + row('Desktop', hp.desk) +
+    row('Sprache', hp.voice, hp.voice && hp.voice.ready ? 'hört zu' : 'startet …');
+  $('dvWins').innerHTML = (s.windows || []).map((w) => `<span class="dv-w ${w.visible ? 'on' : ''}"><i></i>${esc(WIN_NAMES[w.name] || w.name)}</span>`).join('') || '<span class="pc-sub">Keine Fenster</span>';
+}
+
+/* ---------- Willkommen ---------- */
+let onbShown = false, onbStep = 0;
+const onbChoice = { name: '', wallpaper: 'dark', voice: false, taskbar: true, taskbarMode: 'windows' };
+const ONB_N = 6;
+function openOnboarding() {
+  onbShown = true;
+  onbChoice.name = settings.name || '';
+  onbChoice.wallpaper = settings.wallpaper || 'dark';
+  onbChoice.voice = false; // Mikrofon nur nach Zustimmung
+  onbChoice.taskbar = settings.taskbar !== false;
+  onbChoice.taskbarMode = settings.taskbarMode || 'windows';
+  tbModeSet('onbTbMode', onbChoice.taskbarMode);
+  $('onbName').value = onbChoice.name;
+  segOnb();
+  setSwitch($('onbVoice'), onbChoice.voice);
+  setSwitch($('onbTask'), onbChoice.taskbar);
+  $('onb').hidden = false;
+  document.querySelector('.side').inert = true;
+  document.querySelector('.pages').inert = true;
+  document.body.classList.add('onb-open');
+  onbGo(0, true);
+}
+function segOnb() {
+  $$('#onbWalls button').forEach((b) => { const on = b.dataset.v === onbChoice.wallpaper; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+}
+function onbGo(i, first) {
+  i = Math.max(0, Math.min(ONB_N - 1, i));
+  const dir = i >= onbStep ? 1 : -1;
+  onbStep = i;
+  $$('.onb-step').forEach((s, k) => {
+    s.classList.toggle('now', k === i);
+    s.classList.toggle('prev', k < i);
+    s.classList.toggle('next', k > i);
+    s.inert = k !== i;
+  });
+  $('onb').dataset.step = i;
+  $('onb').style.setProperty('--dir', dir);
+  $$('#onbDots i').forEach((d, k) => d.classList.toggle('on', k === i));
+  $('onbBack').style.visibility = i === 0 || i === ONB_N - 1 ? 'hidden' : 'visible';
+  $('onbSkip').style.visibility = i === ONB_N - 1 ? 'hidden' : 'visible';
+  $('onbNext').textContent = i === 0 ? 'Los geht’s' : i === ONB_N - 1 ? 'Loslegen' : 'Weiter';
+  if (i === ONB_N - 1) $('onbDoneTitle').textContent = onbChoice.name ? `Alles bereit, ${onbChoice.name}` : 'Alles bereit';
+  setTimeout(() => {
+    if (i === 1) $('onbName').focus();
+    else if (!first || i === 0) $('onbNext').focus();
+  }, first ? 400 : 460);
+}
+async function onbFinish(skip) {
+  const patch = skip ? { onboarded: true } : {
+    onboarded: true, name: onbChoice.name.trim(), wallpaper: onbChoice.wallpaper, voice: !!onbChoice.voice, taskbar: !!onbChoice.taskbar, taskbarMode: onbChoice.taskbarMode
+  };
+  $('onb').classList.add('leaving');
+  const s = await api.invoke('settings:set', patch);
+  setTimeout(() => {
+    $('onb').hidden = true;
+    $('onb').classList.remove('leaving');
+    document.querySelector('.side').inert = false;
+    document.querySelector('.pages').inert = false;
+    document.body.classList.remove('onb-open');
+    goTo('home');
+    playIntro();
+  }, reduceMotion.matches ? 0 : 560);
+  applySettings(s && typeof s === 'object' ? s : { ...settings, ...patch });
+}
+$('onbNext').addEventListener('click', () => {
+  if (onbStep === 1) onbChoice.name = $('onbName').value.trim();
+  if (onbStep === ONB_N - 1) onbFinish(false);
+  else onbGo(onbStep + 1);
+});
+$('onbBack').addEventListener('click', () => onbGo(onbStep - 1));
+$('onbSkip').addEventListener('click', () => onbFinish(true));
+$('onbName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('onbNext').click(); } });
+$('onbName').addEventListener('input', (e) => { onbChoice.name = e.target.value; });
+$$('#onbWalls button').forEach((b) => b.addEventListener('click', () => { onbChoice.wallpaper = b.dataset.v; segOnb(); }));
+$('onbVoice').addEventListener('click', () => { onbChoice.voice = !onbChoice.voice; setSwitch($('onbVoice'), onbChoice.voice); });
+$$('#onbTbMode button').forEach((b) => b.addEventListener('click', () => { onbChoice.taskbarMode = b.dataset.v; tbModeSet('onbTbMode', b.dataset.v); }));
+$('onbTask').addEventListener('click', () => { onbChoice.taskbar = !onbChoice.taskbar; setSwitch($('onbTask'), onbChoice.taskbar); });
+$$('#onbDots i').forEach((d, k) => d.addEventListener('click', () => { if (k < onbStep) onbGo(k); }));
+
+/* ---------- Tastatur ---------- */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!$('onb').hidden) return;
+  if (!$('toast').hidden) { hideToast(); return; }
+  if ($('fsBtn').classList.contains('on')) api.send('win:fullscreen');
+});
+
+/* ---------- Start ---------- */
 api.invoke('app:info').then((info) => {
   if (!info) return;
   $('version').textContent = 'v' + info.version;
   $('versionFull').textContent = 'DashOS ' + info.version;
-  $('autostart').classList.toggle('on', !!info.autostart);
+  setSwitch($('autostart'), !!info.autostart);
   applySettings(info.settings);
   showUpdate(info.update);
   if (info.music) showMusic(info.music);
-  if (info.weather) showWeather(info.weather);
+  if ('weather' in info) showWeather(info.weather);
   if (info.lyrics) renderLyrics(info.lyrics);
-  if (info.sys) showSys(info.sys);
+  if (info.sys) { lastSys = info.sys; showSys(info.sys); }
+  if (info.net) showNet(info.net);
   if (info.clips) showClips(info.clips);
   loadDisplays();
 });
+loadNotes();
 tick();
 setInterval(tick, 1000);
 
 /* ---------- Vorschau außerhalb der App ---------- */
 function mockApi() {
+  const q = new URLSearchParams(location.search);
+  const has = (k) => q.has(k);
   const handlers = {};
   const emit = (ch, d) => (handlers[ch] || []).forEach((cb) => cb(d));
   const demo = { ready: true, title: 'Neon Rain', artist: 'Lumen Drive', art: '', playing: true, time: 21, duration: 214 };
   const lines = ['Lichter ziehen durch die Stadt', 'Und der Regen glänzt wie Glas', 'Ich lauf weiter, ohne Plan', 'Neon Rain, nimm mich mit', 'Bis der Morgen wieder kommt', 'Und die Straßen leiser sind', 'Neon Rain, Neon Rain'];
+  const st = {
+    name: 'Alex', city: '', voice: true, wallpaper: 'dark', taskbarStyle: 3, taskbarMode: q.get('tbmode') || 'windows', tbWidgets: { cpu: true, weather: true }, roundDash: true,
+    clipboard: !has('cliphistoff'), lyrics: has('lyrics'), musicLayout: has('wide') ? 'wide' : 'compact',
+    countdown: has('past') ? { label: 'Release', date: '2026-01-10T12:00' } : { label: 'Silvester', date: '' },
+    onboarded: !has('onboarding'), dev: has('dev'), devStart: false, lyricsOffset: 0
+  };
+  let notesDb = has('nonotes') ? [] : [
+    { id: 'a1', kind: 'todo', text: 'Musterbericht fertig schreiben', done: false, time: Date.now() - 4e5, pinned: false },
+    { id: 'a2', kind: 'todo', text: 'Drucker-Toner bestellen', done: false, time: Date.now() - 9e5, pinned: false },
+    { id: 'a3', kind: 'todo', text: 'Backup prüfen', done: true, time: Date.now() - 2e6, pinned: false },
+    { id: 'n1', kind: 'note', text: 'Ideen fürs Wochenende:\nRadtour am See, danach Pizza.', time: Date.now() - 3e6, pinned: true },
+    { id: 'n2', kind: 'note', text: 'WLAN Gäste: Musternetz-5G', time: Date.now() - 8e6, pinned: false },
+    { id: 'n3', kind: 'note', text: 'Buchtipp: „Der leise Fluss“ – Kapitel 4 weiterlesen.', time: Date.now() - 9e6, pinned: false }
+  ];
+  const t0 = Date.now();
+  const broadcast = () => setTimeout(() => emit('settings', { ...st }), 0);
   setInterval(() => { if (demo.playing) demo.time = (demo.time + 1) % demo.duration; emit('music:state', demo); }, 1000);
   setTimeout(() => {
-    emit('weather', { place: 'Musterstadt', temp: 4, feels: 1, text: 'Teils bewölkt', icon: 'cloudsun', days: [{ day: 'Di', max: 5, min: 0, icon: 'rain' }, { day: 'Mi', max: 3, min: -2, icon: 'snow' }, { day: 'Do', max: 6, min: 1, icon: 'sun' }] });
-    emit('lyrics', { lines: lines.map((t, i) => ({ t: 12 + i * 4, text: t })) });
-    if (location.search.includes('t=')) { demo.time = +new URLSearchParams(location.search).get('t'); demo.playing = false; emit('music:state', demo); }
-    if (location.search.includes('music')) goTo('music');
-    if (location.search.includes('pc')) { goTo('pc'); let i = 0; const t = setInterval(() => { emit('sys', { cpu: 20 + Math.round(Math.sin(i / 3) * 12 + Math.random() * 8), ram: 58 + (i % 3), ramUsed: 9.4e9, ramTotal: 16e9, cores: 8, cpuName: 'Beispiel-CPU 8 Kerne', down: 400000 + Math.random() * 2e6, up: 80000, uptime: 18000 + i, disk: { total: 512e9, free: 190e9 } }); if (++i > 40) clearInterval(t); }, 20); }
-    if (location.search.includes('clips')) { goTo('clips'); emit('clips', [{ id: 1, type: 'text', text: 'Hallo, das ist ein kopierter Text aus dem Browser.', time: Date.now() - 30000, pinned: true }, { id: 2, type: 'text', text: 'npm run build', time: Date.now() - 300000 }, { id: 3, type: 'text', text: 'https://github.com/Odin-App-Development/DashOS', time: Date.now() - 900000 }]); }
-    if (location.search.includes('settings')) goTo('settings');
+    emit('weather', has('noweather') ? null : { place: 'Musterstadt', temp: 4, feels: 1, text: 'Teils bewölkt', icon: 'cloudsun', days: [{ day: 'Di', max: 5, min: 0, icon: 'rain' }, { day: 'Mi', max: 3, min: -2, icon: 'snow' }, { day: 'Do', max: 6, min: 1, icon: 'sun' }] });
+    if (has('plain')) emit('lyrics', { key: 'x', lines: [], plain: lines.join('\n') + '\n\n' + lines.join('\n'), level: '', source: 'demo' });
+    else emit('lyrics', { lines: lines.map((t, i) => ({ t: 12 + i * 4, text: t })), level: 'line' });
+    if (has('t')) { demo.time = +q.get('t'); demo.playing = false; emit('music:state', demo); }
+    if (has('update')) emit('update:state', { status: 'ready', version: '0.9.0' });
+    if (has('music')) goTo('music');
+    if (has('pc')) { goTo('pc'); let i = 0; const t = setInterval(() => { emit('sys', { cpu: 20 + Math.round(Math.sin(i / 3) * 12 + Math.random() * 8), ram: 58 + (i % 3), ramUsed: 9.4e9, ramTotal: 16e9, cores: 8, cpuName: 'Beispiel-CPU 8 Kerne', down: 400000 + Math.random() * 2e6, up: 80000, uptime: 18000 + i, disk: { total: 512e9, free: 190e9 } }); if (++i > 40) clearInterval(t); }, 20); }
+    if (has('clips')) { goTo('clips'); emit('clips', has('cliphistoff') ? [] : [{ id: 1, type: 'text', text: 'Hallo, das ist ein kopierter Text aus dem Browser.', time: Date.now() - 30000, pinned: true }, { id: 2, type: 'text', text: 'npm run build', time: Date.now() - 300000 }, { id: 3, type: 'text', text: 'https://example.com/projekt/dashos', time: Date.now() - 900000 }, { id: 4, type: 'text', text: 'Treffen am Donnerstag um 14 Uhr im Raum B.', time: Date.now() - 1900000 }]); }
+    if (has('settings')) goTo('settings');
+    if (has('notes')) goTo('notes');
+    if (has('devpage')) goTo('dev');
   }, 60);
-  const st = { name: 'Alex', city: '', voice: true, wallpaper: 'dark', taskbarStyle: 3, tbWidgets: { cpu: true, weather: true }, roundDash: true, clipboard: true, lyrics: location.search.includes('lyrics'), countdown: { label: 'Silvester', date: '' } };
   return {
-    send: (ch, cmd) => { if (ch === 'music:cmd' && cmd === 'toggle') demo.playing = !demo.playing; },
-    invoke: async (ch, a) => (ch === 'app:info' ? { version: '0.2.0', autostart: true, update: { status: 'latest' }, music: demo, settings: st } : ch === 'settings:set' ? Object.assign(st, a) : true),
+    send: (ch, cmd) => {
+      if (ch === 'music:cmd' && cmd === 'toggle') demo.playing = !demo.playing;
+      if (ch === 'notes:save') notesDb = cmd;
+    },
+    invoke: async (ch, a) => {
+      if (ch === 'app:info') return { version: '0.8.0', autostart: true, update: { status: 'latest' }, music: demo, settings: { ...st }, net: { online: true, type: 'wifi', ssid: 'Musternetz' } };
+      if (ch === 'settings:set') { Object.assign(st, a); broadcast(); return { ...st }; }
+      if (ch === 'notes:get') return notesDb.map((n) => ({ ...n }));
+      if (ch === 'dev:unlock') { await new Promise((r) => setTimeout(r, 250)); const ok = a === 'vorschau'; if (ok) { st.dev = true; broadcast(); } return { ok }; } // nur Vorschau-Wert; das echte Passwort prüft nur main
+      if (ch === 'dev:lock') { st.dev = false; broadcast(); return { ...st }; }
+      if (ch === 'dev:status') {
+        const up = (Date.now() - t0) / 1000 + 5400;
+        return { versions: { app: '0.8.0', electron: '33.2.1', chrome: '130.0.6723.137', node: '20.18.1' }, platform: 'Windows 11 · x64', uptime: up, memoryMB: 312 + Math.round(Math.random() * 20),
+          helpers: { media: { running: true, lastAt: Date.now() - 900 }, desk: { running: true, lastAt: Date.now() - 2100 }, voice: { running: false, ready: false, error: null } },
+          windows: [{ name: 'dashboard', visible: true }, { name: 'dock', visible: true }, { name: 'taskbar', visible: true }, { name: 'lyrics', visible: false }, { name: 'start', visible: false }, { name: 'voice', visible: false }] };
+      }
+      if (ch === 'app:autostart') return !!a;
+      return true;
+    },
     on: (ch, cb) => { (handlers[ch] = handlers[ch] || []).push(cb); }
   };
 }

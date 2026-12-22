@@ -8,11 +8,81 @@ const hotTab = $('hotTab');
 const volEl = $('vol');
 const toastEl = $('toast');
 const pet = $('pet');
+document.querySelectorAll('.items > *').forEach((el, i) => el.style.setProperty('--i', i));
 
+const DOCK_H = 350; // muss zu --H in dock.css passen
 let isOpen = false;
+let peeking = false;
 let interactive = false;
 let closeTimer = null;
+let openTimer = null;
 let dragging = false;
+
+/* ---------- Tropfen-Feder ----------
+   Drei Federn: x = wie weit der Tropfen aus dem Rand quillt, y = wie lang er wird,
+   r = wie weit er sich vom Rand löst. x ist am schnellsten, y zieht weich nach,
+   r löst sich zuletzt. Geschwindigkeiten bleiben beim Umkehren erhalten. */
+const reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
+let reduced = reduceMq.matches;
+reduceMq.addEventListener?.('change', (e) => { reduced = e.matches; });
+
+const S = {
+  x: { v: 0, x: 0, to: 0 },
+  y: { v: 0, x: 0, to: 0 },
+  r: { v: 0, x: 0, to: 0 }
+};
+const TUNE = {
+  open:  { x: [430, 26], y: [300, 21.5], r: [250, 25] },
+  peek:  { x: [520, 34], y: [520, 34], r: [520, 46] },
+  close: { x: [820, 57], y: [760, 55], r: [900, 60] }
+};
+let tune = TUNE.close;
+let raf = 0, lastT = 0;
+const lerp = (a, b, t) => a + (b - a) * t;
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+function aim(tx, ty, tr, mode) {
+  S.x.to = tx; S.y.to = ty; S.r.to = tr;
+  tune = TUNE[mode];
+  if (reduced) { for (const k in S) { S[k].x = S[k].to; S[k].v = 0; } paint(); return; }
+  kickLoop();
+}
+function kickLoop() { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(step); } }
+function step(now) {
+  let dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  let busy = false;
+  // feste Unterschritte: stabil auch bei ruckeligen Frames
+  const n = Math.max(1, Math.ceil(dt / (1 / 240)));
+  const h = dt / n;
+  for (const k in S) {
+    const s = S[k], [K, C] = tune[k];
+    for (let i = 0; i < n; i++) { s.v += (-K * (s.x - s.to) - C * s.v) * h; s.x += s.v * h; }
+    if (Math.abs(s.v) > 0.002 || Math.abs(s.x - s.to) > 0.0008) busy = true;
+    else { s.x = s.to; s.v = 0; }
+  }
+  paint();
+  raf = busy ? requestAnimationFrame(step) : 0;
+}
+// kleiner Stups (z. B. Update bereit): der Knubbel quillt kurz auf
+function nudge(vx, vy) { if (reduced) return; S.x.v += vx; S.y.v += vy; kickLoop(); }
+
+function paint() {
+  const x = S.x.x, y = S.y.x, r = S.r.x;
+  const L = Math.max(0, lerp(74, 10, x));
+  const T = Math.max(0, lerp(147, 14, y));
+  const R = Math.max(0, lerp(0, 16, r));
+  const rl = lerp(42, 33, cl(y));
+  const rr = lerp(0, 33, cl(r));
+  panel.style.clipPath = `inset(${T.toFixed(2)}px ${R.toFixed(2)}px ${T.toFixed(2)}px ${L.toFixed(2)}px round ${rl.toFixed(1)}px ${rr.toFixed(1)}px ${rr.toFixed(1)}px ${rl.toFixed(1)}px)`;
+  panel.style.setProperty('--p', cl(Math.min(x, y)).toFixed(3));
+  // Haustier sitzt immer oben auf dem Tropfen
+  const W = innerWidth, H = innerHeight;
+  const elL = W - 92, elT = H / 2 - (DOCK_H + 28) / 2;
+  const mid = (elL + L + (W - R)) / 2 - 7 * (1 - cl(x));
+  const top = elT + T - 28 + 4 * cl(y);
+  pet.style.transform = `translate(${(mid - 15).toFixed(2)}px, ${top.toFixed(2)}px)`;
+}
 
 /* ---------- Auf / Zu ---------- */
 function setInteractive(on) {
@@ -21,33 +91,47 @@ function setInteractive(on) {
   api.send('dock:interactive', on);
 }
 function open() {
-  clearTimeout(closeTimer);
+  clearTimeout(closeTimer); closeTimer = null;
+  clearTimeout(openTimer); openTimer = null;
   if (isOpen) return;
-  isOpen = true;
+  isOpen = true; peeking = false;
   stage.classList.remove('peek');
   stage.classList.add('open');
+  aim(1, 1, 1, 'open');
+}
+function peek(on) {
+  if (isOpen || on === peeking) return;
+  peeking = on;
+  stage.classList.toggle('peek', on);
+  aim(on ? 0.11 : 0, on ? 0.07 : 0, 0, on ? 'peek' : 'close');
 }
 function close() {
   if (dragging) return;
-  isOpen = false;
+  clearTimeout(openTimer); openTimer = null;
+  clearTimeout(closeTimer); closeTimer = null;
+  const was = isOpen || peeking;
+  isOpen = false; peeking = false;
   stage.classList.remove('open', 'peek');
   setInteractive(false);
+  if (was) aim(0, 0, 0, 'close');
 }
 function scheduleClose() {
-  clearTimeout(closeTimer);
-  closeTimer = setTimeout(close, 180);
+  clearTimeout(openTimer); openTimer = null;
+  if (closeTimer) return;
+  closeTimer = setTimeout(close, 170);
 }
 
 const pad = (r, p = 4) => ({ left: r.left - p, right: r.right + p, top: r.top - p, bottom: r.bottom + p });
-const toastClickable = () => toastEl.classList.contains('click') && stage.classList.contains('toasting');
+// die Info-Pille zählt nur als Zone, solange das Dock zu ist
+const toastClickable = () => !isOpen && toastEl.classList.contains('click') && stage.classList.contains('toasting');
 function zones() {
   const list = [pad(hotTab.getBoundingClientRect())];
   if (isOpen) {
     const r = panel.getBoundingClientRect();
     const v = volEl.getBoundingClientRect();
-    list.push(pad(r));
+    list.push(pad({ left: r.left + 10, right: r.right - 16, top: r.top + 14, bottom: r.bottom - 14 }, 6));
     list.push(pad(v, 6));
-    list.push({ left: v.left, right: r.left + 2, top: v.top, bottom: v.bottom }); // Brücke zum Streifen
+    list.push({ left: v.left, right: r.left + 12, top: v.top, bottom: v.bottom }); // Brücke zum Streifen
   }
   if (toastClickable()) list.push(pad(toastEl.getBoundingClientRect()));
   return list;
@@ -55,27 +139,44 @@ function zones() {
 const inside = (x, y) => zones().some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
 const hit = (el, e) => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
 
-document.addEventListener('mousemove', (e) => {
-  lookAt(e.clientX, e.clientY);
-  if (dragging) return;
-  if (inside(e.clientX, e.clientY)) {
+let mouse = { x: -1, y: -1 };
+function onPointer(x, y, e) {
+  if (inside(x, y)) {
     setInteractive(true);
-    clearTimeout(closeTimer);
-    const overToast = !isOpen && toastClickable() && hit(toastEl, e);
+    clearTimeout(closeTimer); closeTimer = null;
+    const overToast = !isOpen && toastClickable() && e && hit(toastEl, e);
     if (!isOpen && !overToast) {
-      stage.classList.add('peek');
-      closeTimer = setTimeout(open, 110);
+      peek(true);
+      // eigener Öffnen-Timer: Weiterbewegen startet ihn nicht neu
+      if (!openTimer) openTimer = setTimeout(open, 65);
+    } else if (overToast) {
+      clearTimeout(openTimer); openTimer = null;
+      peek(false);
     }
-  } else if (isOpen || interactive) {
-    stage.classList.remove('peek');
+  } else if (isOpen || peeking || interactive) {
+    clearTimeout(openTimer); openTimer = null;
+    peek(false);
     scheduleClose();
   }
+}
+document.addEventListener('mousemove', (e) => {
+  mouse = { x: e.clientX, y: e.clientY };
+  lookAt(e.clientX, e.clientY);
+  if (dragging) return;
+  onPointer(e.clientX, e.clientY, e);
 });
-document.addEventListener('mouseleave', () => { if (!dragging && (isOpen || interactive)) scheduleClose(); });
+document.addEventListener('mouseleave', () => {
+  clearTimeout(openTimer); openTimer = null;
+  if (!dragging && (isOpen || peeking || interactive)) { peek(false); scheduleClose(); }
+});
+window.addEventListener('resize', paint);
+paint();
 
 /* ---------- Knöpfe ---------- */
-panel.addEventListener('dblclick', (e) => {
-  if (e.target.closest('.ctl, .art')) return;
+// Doppelklick auf Knubbel, Rand oder freie Dock-Fläche öffnet das Dashboard
+document.addEventListener('dblclick', (e) => {
+  if (e.target.closest('.ctl, .art, .vol, .toast')) return;
+  if (!inside(e.clientX, e.clientY)) return;
   api.send('dash:open');
   setTimeout(close, 250);
 });
@@ -111,16 +212,24 @@ volEl.addEventListener('pointerdown', (e) => {
   setVol(volFromEvent(e), true);
 });
 volEl.addEventListener('pointermove', (e) => { if (dragging) setVol(volFromEvent(e)); });
-volEl.addEventListener('pointerup', (e) => {
+function endDrag(e, apply) {
+  if (!dragging) return;
   dragging = false;
   volEl.classList.remove('drag');
-  setVol(volFromEvent(e), true);
-});
+  if (apply) setVol(volFromEvent(e), true);
+  // Maus nach dem Ziehen schon weg? Dann ganz normal schließen
+  if (!inside(e.clientX ?? mouse.x, e.clientY ?? mouse.y)) scheduleClose();
+}
+volEl.addEventListener('pointerup', (e) => endDrag(e, true));
+volEl.addEventListener('pointercancel', (e) => endDrag(e, false));
+volEl.addEventListener('lostpointercapture', (e) => endDrag(e, false));
 volEl.addEventListener('wheel', (e) => setVol(volume + (e.deltaY < 0 ? 0.04 : -0.04), true));
 
 /* ---------- Info-Pille ---------- */
 let toastTimer = null;
-function toast({ title, sub = '', art = null, ms = 3600, progress = null, action = null }) {
+let sticky = null; // bleibt stehen (Update bereit) und kommt nach anderen Hinweisen zurück
+function toast(o) {
+  const { title, sub = '', art = null, ms = 3600, progress = null, action = null } = o;
   clearTimeout(toastTimer);
   $('tTitle').textContent = title;
   $('tSub').textContent = sub;
@@ -134,6 +243,11 @@ function toast({ title, sub = '', art = null, ms = 3600, progress = null, action
   if (ms) toastTimer = setTimeout(hideToast, ms);
 }
 function hideToast() {
+  if (sticky) {
+    stage.classList.remove('toasting');
+    toastTimer = setTimeout(() => { if (sticky) toast(sticky); }, 380);
+    return;
+  }
   stage.classList.remove('toasting');
   toastEl.classList.remove('click');
 }
@@ -172,7 +286,7 @@ api.on('music:track', (m) => {
   hop();
   setTimeout(() => {
     const s = pendingSong; pendingSong = null;
-    if (!s || isOpen || lastUpd === 'downloading' || lastUpd === 'ready') return;
+    if (!s || isOpen || lastUpd === 'downloading') return;
     toast({ title: s.title, sub: s.artist || '', art: s.art || '' });
   }, 700);
 });
@@ -186,10 +300,13 @@ function onUpdate(u) {
     if (lastUpd !== 'downloading') toast({ title: 'Update wird geladen', sub: `v${u.version || ''} · läuft im Hintergrund`, progress: u.percent || 0, ms: 3500 });
     else if (stage.classList.contains('toasting') && $('tTitle').textContent === 'Update wird geladen') $('tBar').style.width = (u.percent || 0) + '%';
   } else if (u.status === 'ready') {
-    toast({ title: 'Update bereit', sub: 'Klicken zum Neustarten', ms: 0, action: 'install' });
-    stage.classList.remove('bump'); void stage.offsetWidth; stage.classList.add('bump');
-  } else if (lastUpd === 'downloading') {
-    hideToast();
+    const first = !sticky;
+    sticky = { title: 'Update bereit', sub: 'Klicken zum Neustarten', ms: 0, action: 'install' };
+    toast(sticky);
+    if (first) nudge(5, 2);
+  } else {
+    sticky = null;
+    if (lastUpd === 'downloading') hideToast();
   }
   lastUpd = u.status;
 }
@@ -219,8 +336,20 @@ function lookAt(x, y) {
 if (new Date().getMonth() === 11) pet.classList.add('xmas');
 
 /* ---------- Erscheinen ---------- */
-api.on('dock:appear', () => stage.classList.add('visible'));
-if (!window.dash) stage.classList.add('visible');
+// kann nach jedem Neuladen mehrfach kommen: einfach sichtbar machen, Zustand bleibt
+let appeared = false;
+function appear() {
+  if (!appeared) {
+    appeared = true;
+    // der Splash-Tropfen liegt genau hier: ohne Einblenden übernehmen, damit nichts blinkt
+    stage.classList.add('instant');
+    stage.classList.add('visible');
+    requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('instant')));
+  } else stage.classList.add('visible');
+  paint();
+}
+api.on('dock:appear', appear);
+if (!window.dash) appear();
 api.on('settings', (st) => pet.hidden = st && st.pet === false);
 api.invoke('app:info').then((i) => {
   if (!i) return;
@@ -236,11 +365,13 @@ function mockApi() {
   setInterval(() => { if (demo.playing) demo.time = (demo.time + 1) % demo.duration; emit('music:state', demo); }, 1000);
   const q = location.search;
   setTimeout(() => {
-    if (q.includes('open')) { document.getElementById('stage').classList.add('open'); }
-    if (q.includes('peek')) document.getElementById('stage').classList.add('peek');
+    if (q.includes('open')) open();
+    if (q.includes('peek')) peek(true);
     if (q.includes('toast')) emit('music:track', demo);
     if (q.includes('update')) emit('update:state', { status: 'downloading', version: '0.2.1', percent: 42 });
+    if (q.includes('ready')) emit('update:state', { status: 'ready', version: '0.2.1' });
     if (q.includes('vol')) document.getElementById('vol').classList.add('drag');
+    window.__dock = { open, close, peek, S };
   }, 50);
   return {
     send: (ch, cmd) => { if (ch === 'music:cmd' && cmd === 'toggle') demo.playing = !demo.playing; },

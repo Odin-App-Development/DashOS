@@ -52,6 +52,7 @@
     let lines = [], els = [], active = -2;
     let time = 0, playing = false, at = performance.now();
     let offset = 0;
+    let raf = 0, paused = false;
 
     function set(lyrics) {
       lines = prepare(lyrics && lyrics.lines);
@@ -59,7 +60,18 @@
       els = [];
       active = -2;
       track.style.transform = 'translate3d(0,0,0)';
+      root.classList.remove('lx-plainmode');
       if (!lines.length) {
+        const plain = lyrics && !lyrics.loading && typeof lyrics.plain === 'string' ? lyrics.plain.trim() : '';
+        if (plain) {
+          // Text ohne Zeiten: ruhig zum Mitlesen, scrollbar
+          root.classList.add('lx-plainmode');
+          const e = document.createElement('div');
+          e.className = 'lx-plain';
+          e.textContent = plain;
+          track.appendChild(e);
+          return;
+        }
         const e = document.createElement('div');
         e.className = 'lx-empty';
         e.textContent = lyrics && lyrics.loading ? 'Lyrics werden gesucht …' : (opts.emptyText || 'Keine Lyrics');
@@ -104,6 +116,7 @@
       });
       reserve();
       layout();
+      kick();
     }
 
     function reserve() { /* Platz wird per CSS reserviert */ }
@@ -127,13 +140,34 @@
       track.style.transform = `translate3d(0, ${-Math.round(y)}px, 0)`;
       els.forEach((el, i) => {
         el.classList.toggle('lx-on', i === active);
+        if (i !== active && el.style.getPropertyValue('--sx')) el.style.removeProperty('--sx');
         el.classList.toggle('lx-past', i < active);
         el.style.setProperty('--d', Math.min(4, Math.abs(i - idx)));
       });
     }
 
+    // Lange Zeilen (S/XL sind einzeilig): mitwandern, damit das gesungene Wort sichtbar bleibt
+    function follow(el, l, t) {
+      const over = el.scrollWidth - root.clientWidth;
+      if (over <= 4) { if (el.style.getPropertyValue('--sx')) el.style.removeProperty('--sx'); return; }
+      let x;
+      if (l.word) {
+        let cur = l.words[0];
+        for (const w of l.words) if (w.s <= t) cur = w;
+        x = cur.el.offsetLeft + cur.el.offsetWidth / 2 - root.clientWidth / 2;
+      } else {
+        const p = clamp((t - l.t) / Math.max(1, (l.end || l.t + 4) - l.t), 0, 1);
+        x = p * over;
+      }
+      el.style.setProperty('--sx', -Math.round(clamp(x, 0, over)) + 'px');
+    }
+
+    function kick() { if (!raf && !paused && els.length) raf = requestAnimationFrame(frame); }
+
     function frame() {
-      if (els.length) {
+      raf = 0;
+      if (paused || !els.length) return; // nichts zu tun: Schleife ruht
+      {
         const t = now();
         let idx = -1;
         for (let i = 0; i < lines.length; i++) { if (lines[i].t <= t) idx = i; else break; }
@@ -163,15 +197,18 @@
               }
             }
           }
+          if (opts.follow && !l.dots) follow(el, l, t);
         }
       }
-      requestAnimationFrame(frame);
+      raf = requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
+    kick();
     window.addEventListener('resize', () => { reserve(); layout(); });
 
     return {
       set, setTime, layout,
+      pause() { paused = true; if (raf) { cancelAnimationFrame(raf); raf = 0; } },
+      resume() { paused = false; kick(); },
       relayout() { reserve(); layout(); },
       setOffset(o) { offset = +o || 0; },
       // Musik-Energie: e = Lautstärke, b = Bass, k = Kick

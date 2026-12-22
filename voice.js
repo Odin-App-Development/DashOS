@@ -44,15 +44,23 @@ function startVoice(dataDir, onEvent) {
     show: false, width: 200, height: 100, skipTaskbar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false }
   });
-  const onEv = (e, ev) => { if (e.sender === win.webContents) onEvent(ev); };
+  const st = { running: true, ready: false, error: null };
+  const onEv = (e, ev) => {
+    if (e.sender !== win.webContents) return;
+    if (ev && ev.ready) { st.ready = true; st.error = null; }
+    if (ev && ev.error) st.error = ev.error;
+    onEvent(ev);
+  };
   ipcMain.on('voice:event', onEv);
   win.loadFile(path.join(__dirname, 'src', 'voice.html'));
   win.webContents.on('render-process-gone', () => { if (!win.isDestroyed()) setTimeout(() => win.reload(), 1000); });
   return {
     stop() {
+      st.running = false;
       ipcMain.removeListener('voice:event', onEv);
       if (!win.isDestroyed()) win.destroy();
-    }
+    },
+    get status() { return { ...st }; }
   };
 }
 

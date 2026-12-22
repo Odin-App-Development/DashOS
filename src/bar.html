@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'">
+<title>DashOS Taskleiste</title>
+<link rel="stylesheet" href="bar.css">
+</head>
+<body>
+  <div id="stage">
+    <!-- Popups -->
+    <div class="pop" id="pop">
+      <div class="pane" data-pane="cal">
+        <div class="cal-head"><b id="calTitle"></b><span><button class="mini" id="calPrev" aria-label="Voriger Monat">‹</button><button class="mini" id="calNext" aria-label="Nächster Monat">›</button></span></div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+      <div class="pane" data-pane="sound">
+        <div class="p-head"><b>Lautstärke</b><span id="volNum">50 %</span></div>
+        <div class="slider" id="volSlider"><div class="s-fill" id="volFill"></div></div>
+        <div class="p-music" id="pMusic" hidden>
+          <img id="pArt" alt="">
+          <div class="p-txt"><b id="pTitle"></b><small id="pArtist"></small></div>
+          <div class="p-ctl">
+            <button class="mini" data-cmd="prev" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M7 6v12M19 6l-9 6 9 6z"/></svg></button>
+            <button class="mini" data-cmd="toggle" aria-label="Play/Pause" id="pPlay"><svg viewBox="0 0 24 24"><path id="pPlayIc" d="M8 5l11 7-11 7z"/></svg></button>
+            <button class="mini" data-cmd="next" aria-label="Weiter"><svg viewBox="0 0 24 24"><path d="M17 6v12M5 6l9 6-9 6z"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="pane" data-pane="win">
+        <div class="win-list" id="winList"></div>
+      </div>
+      <div class="pane" data-pane="menu">
+        <div class="menu" id="menu"></div>
+      </div>
+    </div>
+
+    <div class="bar" id="bar">
+      <button class="start" id="startBtn" title="Start (Strg+Leertaste)" aria-label="Start">
+        <svg class="logo" viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="lgc"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#lgc)"><path class="wave" d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262"/></g></svg>
+      </button>
+      <div class="apps" id="apps"></div>
+      <div class="right">
+        <button class="now" id="now" hidden aria-label="Musik"><span class="eq"><i></i><i></i><i></i></span><span id="nowTxt"></span></button>
+        <button class="ic" id="icTray" title="Windows-Infobereich kurz zeigen" aria-label="Infobereich"><svg viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg></button>
+        <button class="ic" id="icWifi" title="Netzwerk" aria-label="Netzwerk"><svg viewBox="0 0 24 24"><path class="w3" d="M3 9.5a14 14 0 0 1 18 0"/><path class="w2" d="M6 12.8a9.5 9.5 0 0 1 12 0"/><path class="w1" d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1.4"/></svg></button>
+        <button class="ic" id="icVol" title="Lautstärke" aria-label="Lautstärke"><svg viewBox="0 0 24 24"><path class="spk" d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="v1" d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/><path class="v2" d="M18 7a7 7 0 0 1 0 10"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+        <button class="clock" id="clock" aria-label="Kalender"><b id="time">--:--</b><small id="date"></small></button>
+        <button class="peek" id="peek" title="Desktop anzeigen" aria-label="Desktop anzeigen"></button>
+      </div>
+    </div>
+  </div>
+  <script src="bar.js"></script>
+</body>
+</html>

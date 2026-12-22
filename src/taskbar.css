@@ -16,7 +16,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 @keyframes barIn { from { clip-path: inset(0 0 0 100% round 18px 0 0 0); } to { clip-path: inset(0 0 0 0 round 18px 0 0 0); } }
 
-.ic { width: 38px; height: 36px; border-radius: 12px; display: grid; place-items: center; transition: background .2s, transform .45s var(--open); }
+.ic { flex: none; width: 38px; height: 36px; border-radius: 12px; display: grid; place-items: center; transition: background .2s, transform .45s var(--open); }
 .ic:hover { background: rgba(255,255,255,.09); }
 .ic:active { transform: scale(.88); transition-duration: .1s; }
 .ic.on { background: rgba(255,255,255,.12); }
@@ -31,17 +31,20 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .vol0 .mute { opacity: 1; }
 
 .clock {
+  flex: none; white-space: nowrap;
   display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
   height: 40px; padding: 0 10px; margin-left: 4px; border-radius: 12px; line-height: 1.15;
   transition: background .2s;
 }
 .clock:hover, .clock.on { background: rgba(255,255,255,.09); }
+.clock b, .clock small { white-space: nowrap; }
 .clock b { font-size: 14px; font-weight: 650; letter-spacing: .2px; font-variant-numeric: tabular-nums; }
 .clock small { font-size: 11px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* ---------- Popup ---------- */
 .pop {
-  position: absolute; right: 8px; left: 8px; bottom: calc(var(--barH) + 8px);
+  position: absolute; right: 8px; bottom: calc(var(--barH) + 8px);
+  width: min(234px, calc(100% - 16px));
   background: radial-gradient(100% 40% at 30% 0%, rgba(255,255,255,.09), transparent 60%), var(--ink);
   border-radius: 24px; padding: 18px;
   clip-path: inset(100% 0 0 0 round 24px);
@@ -75,13 +78,14 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .cal-head button:hover { background: rgba(255,255,255,.09); color: var(--white); }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
 .cal .wd { color: var(--muted); font-size: 10.5px; padding: 4px 0; }
-.cal .d { height: 25px; display: grid; place-items: center; border-radius: 50%; }
+.cal .d { height: 25px; display: grid; place-items: center; }
+.cal .d span { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; }
 .cal .d.other { color: #4b4d53; }
-.cal .d.today { background: var(--white); color: var(--ink); font-weight: 700; }
+.cal .d.today span { background: var(--white); color: var(--ink); font-weight: 700; }
 
 /* Mini-Widgets in der Taskleiste */
-.wgs { display: flex; align-items: center; margin-right: auto; padding-right: 6px; }
-.wg { display: none; flex-direction: column; justify-content: center; width: 62px; height: 38px; padding: 0 8px; border-radius: 12px; line-height: 1.1; position: relative; transition: background .2s; }
+.wgs { display: flex; align-items: center; margin-right: auto; padding-right: 6px; min-width: 0; overflow: hidden; }
+.wg { flex: none; display: none; flex-direction: column; justify-content: center; width: 62px; height: 38px; padding: 0 8px; border-radius: 12px; line-height: 1.1; position: relative; transition: background .2s; }
 .wg.show { display: flex; animation: wgIn .55s var(--open) backwards; }
 .wg:hover { background: rgba(255,255,255,.08); }
 @keyframes wgIn { from { opacity: 0; transform: translateY(8px); } }

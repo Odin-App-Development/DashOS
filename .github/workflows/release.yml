@@ -9,11 +9,22 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Version schon veröffentlicht?
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if (git tag --list "v$v") { Write-Error "Version v$v gibt es schon – bitte Version erhöhen."; exit 1 }
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -25,7 +36,7 @@ jobs:
           Expand-Archive m.zip -DestinationPath . -Force
           & "$env:SystemRoot\System32\tar.exe" -czf models/vosk-de.tar.gz vosk-model-small-de-0.15
           Get-ChildItem models
-      - run: npm install
+      - run: npm ci
       - run: npx electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

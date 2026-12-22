@@ -3,7 +3,7 @@
 const UA = { 'User-Agent': 'DashOS (https://github.com/Odin-App-Development/DashOS)' };
 
 async function json(url) {
-  const r = await fetch(url, { headers: UA });
+  const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
@@ -65,8 +65,11 @@ async function getWeather(city) {
 function parseLrc(lrc) {
   const lines = [];
   for (const raw of (lrc || '').split('\n')) {
-    const m = raw.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
-    if (m) lines.push({ t: +m[1] * 60 + +m[2], text: m[3].trim() });
+    // eine Zeile kann mehrere Zeitmarken haben: [00:12.00][01:30.00]Text
+    const stamps = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+    if (!stamps.length) continue;
+    const text = raw.replace(/\[\d+:\d+(?:\.\d+)?\]/g, '').trim();
+    for (const m of stamps) lines.push({ t: +m[1] * 60 + +m[2], text });
   }
   return lines.sort((a, b) => a.t - b.t);
 }
@@ -111,16 +114,19 @@ async function getLyrics(artist, title, duration) {
       const q = artist ? `track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}` : `q=${encodeURIComponent(title)}`;
       list = await json(`https://lrclib.net/api/search?${q}`);
     } catch (e) { list = []; }
-    if (!list || !list.length) list = await json(`https://lrclib.net/api/search?q=${encodeURIComponent(`${artist || ''} ${title}`.trim())}`);
+    if (!list || !list.length) {
+      try { list = await json(`https://lrclib.net/api/search?q=${encodeURIComponent(`${artist || ''} ${title}`.trim())}`); } catch (e) { list = []; }
+    }
     const synced = (list || []).filter((x) => x.syncedLyrics);
-    // Version wählen, deren Länge am besten zum Song passt
+    // Version wählen, deren Länge am besten zum Song passt – zu weit daneben heißt: falsche Version
     if (duration && synced.length) synced.sort((a, b) => Math.abs(a.duration - duration) - Math.abs(b.duration - duration));
     const pick = synced[0];
-    if (pick && (!duration || Math.abs(pick.duration - duration) < 8)) hit = pick;
-    else if (!hit) hit = (list || [])[0] || null;
+    if (pick && (!duration || !pick.duration || Math.abs(pick.duration - duration) < 8)) hit = pick;
+    else if (!hit) hit = (list || []).find((x) => x.plainLyrics) || null;
   }
   if (!hit) return null;
-  return { lines: parseLrc(hit.syncedLyrics), plain: hit.plainLyrics || '', level: 'line', source: 'LRCLIB' };
+  const synced = hit.syncedLyrics && (!duration || !hit.duration || Math.abs(hit.duration - duration) < 8);
+  return { lines: synced ? parseLrc(hit.syncedLyrics) : [], plain: hit.plainLyrics || '', level: synced ? 'line' : '', source: 'LRCLIB' };
 }
 
 /* ---------- Cover (iTunes-Suche, ohne Schlüssel) ---------- */
@@ -131,7 +137,12 @@ async function getCover(artist, title) {
   const r = await json(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=5&country=DE`);
   const list = (r && r.results) || [];
   const low = (x) => (x || '').toLowerCase();
-  const best = list.find((x) => low(x.trackName).includes(low(title).slice(0, 12)) && (!artist || low(x.artistName).includes(low(artist).split(/[ ,&]/)[0]))) || list[0];
+  const norm = (x) => low(x).replace(/[^\p{L}\p{N}]/gu, '');
+  const t = norm(title).slice(0, 14);
+  const a = norm((artist || '').split(/[,&]| feat| x /i)[0]);
+  // nur ein Cover nehmen, das wirklich zum Titel passt – lieber keins als ein falsches
+  const best = list.find((x) => norm(x.trackName).includes(t) && (!a || norm(x.artistName).includes(a.slice(0, 10))))
+    || (a ? null : list.find((x) => norm(x.trackName).includes(t)));
   if (!best || !best.artworkUrl100) return '';
   return best.artworkUrl100.replace('100x100bb', '600x600bb');
 }

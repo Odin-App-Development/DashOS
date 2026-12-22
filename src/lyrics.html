@@ -41,6 +41,7 @@
   body.l .lx-line { font-size: 27px; padding: 8px 34px; white-space: normal; }
   body.xl .lines { --lx-origin: center; --lx-justify: center; }
   body.xl .lx-line { font-size: 46px; padding: 40px 50px; text-align: center; }
+  body.xl .lx-line.lx-on { width: max-content; min-width: 100%; }
   body.s .lx-line:not(.lx-on), body.xl .lx-line:not(.lx-on) { opacity: 0; }
   .lx-empty { font-size: 14px; padding: 14px 18px; }
   body.xl .lx-empty { text-align: center; font-size: 22px; padding-top: 50px; }
@@ -54,7 +55,10 @@
     -webkit-app-region: no-drag;
   }
   body.m .tools, body.l .tools { top: 14px; transform: scale(.8); }
-  .w:hover .tools { opacity: 1; pointer-events: auto; transform: translateY(-50%); }
+  .w:hover .tools, .w.hover .tools { opacity: 1; pointer-events: auto; transform: translateY(-50%); }
+  .tools, .tools * { -webkit-app-region: no-drag; }
+  .offnow { font-size: 11px; color: var(--white); min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
+  .offnow.zero { color: #6b6e76; }
   body.m .w:hover .tools, body.l .w:hover .tools { transform: none; }
   .tools button { height: 26px; min-width: 26px; padding: 0 8px; border-radius: 13px; font-size: 11px; font-weight: 700; color: var(--muted); transition: background .2s, color .2s; }
   .tools button:hover { background: rgba(255,255,255,.1); color: var(--white); }
@@ -71,6 +75,7 @@
       <button data-mode="l" title="Groß">L</button>
       <button data-mode="xl" title="Riesig">XL</button>
       <button data-off="-0.1" title="Lyrics kommen zu früh">−</button>
+      <span class="offnow zero" id="offNow">0,0 s</span>
       <button data-off="0.1" title="Lyrics kommen zu spät">+</button>
       <button id="x" title="Schließen">✕</button>
     </div>
@@ -92,8 +97,9 @@
   document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode, true)));
   document.getElementById('x').addEventListener('click', () => api.send('lyricsWin:close'));
 
-  const lx = LyricsEngine.create(document.getElementById('lines'), { center: 0.5, emptyText: 'Keine Lyrics für diesen Song' });
+  const lx = LyricsEngine.create(document.getElementById('lines'), { center: 0.5, follow: true, emptyText: 'Keine Lyrics für diesen Song' });
   function render() { lx.set(lyrics.lines && lyrics.lines.length ? lyrics : { ...lyrics, lines: [] }); }
+  document.addEventListener('visibilitychange', () => document.hidden ? lx.pause() : lx.resume());
   function sync() { lx.layout(); }
 
   let lastTitle = '';
@@ -108,13 +114,24 @@
   api.on('audio:level', (lv) => lx.setEnergy(lv));
   api.on('lyricsWin:setMode', (m) => setMode(m, false));
   let off = 0;
-  api.on('settings', (st) => { if (st) { off = +st.lyricsOffset || 0; lx.setOffset(off); lx.setTempo(st.lyricsTempo || 1); } });
-  document.querySelectorAll('[data-off]').forEach((b) => b.addEventListener('click', () => {
-    off = Math.round((off + +b.dataset.off) * 10) / 10;
-    lx.setOffset(off);
-    api.invoke('settings:set', { lyricsOffset: off });
+  api.on('settings', (st) => { if (st && !offSave) { off = +st.lyricsOffset || 0; lx.setOffset(off); showOff(); lx.setTempo(st.lyricsTempo || 1); } });
+  const offBtns = document.querySelectorAll('[data-off]');
+  function showOff() {
+    const t = (off > 0 ? '+' : '') + off.toFixed(1).replace('.', ',') + ' s';
+    offBtns.forEach((b) => { b.title = (+b.dataset.off < 0 ? 'Lyrics kommen zu früh' : 'Lyrics kommen zu spät') + ' · jetzt ' + t; });
+    const o = document.getElementById('offNow'); o.textContent = t; o.classList.toggle('zero', off === 0);
+  }
+  let offSave = null;
+  offBtns.forEach((b) => b.addEventListener('click', () => {
+    off = Math.max(-10, Math.min(10, Math.round((off + +b.dataset.off) * 10) / 10));
+    lx.setOffset(off); showOff();
+    clearTimeout(offSave); offSave = setTimeout(() => api.invoke('settings:set', { lyricsOffset: off }), 400);
   }));
-  api.invoke('app:info').then((i) => { if (!i) return; if (i.settings) { off = +i.settings.lyricsOffset || 0; lx.setOffset(off); lx.setTempo(i.settings.lyricsTempo || 1); } if (i.music) { music = i.music; lx.setTime(music.time, music.playing); } if (i.lyrics) lyrics = i.lyrics; render(); });
+  // Fenster ziehen geht an der Pille; die Knöpfe sind nur bei Maus darüber sichtbar
+  const wEl = document.getElementById('w');
+  wEl.addEventListener('mouseenter', () => wEl.classList.add('hover'));
+  wEl.addEventListener('mouseleave', () => wEl.classList.remove('hover'));
+  api.invoke('app:info').then((i) => { if (!i) return; if (i.settings) { off = +i.settings.lyricsOffset || 0; lx.setOffset(off); showOff(); lx.setTempo(i.settings.lyricsTempo || 1); } if (i.music) { music = i.music; lx.setTime(music.time, music.playing); } if (i.lyrics) lyrics = i.lyrics; render(); });
   setMode(mode, false);
 </script>
 </body>

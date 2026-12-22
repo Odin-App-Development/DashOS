@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<title>DashOS Start</title>
+<link rel="stylesheet" href="start.css">
+</head>
+<body>
+  <div class="panel" id="panel">
+    <div class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+      <input id="q" type="text" placeholder="Programme, Rechnen oder Web durchsuchen" autocomplete="off" spellcheck="false">
+      <span class="hint" id="hint">Esc</span>
+    </div>
+    <div class="extra" id="extra"></div>
+    <div class="label" id="label">Alle Programme</div>
+    <div class="grid" id="grid" role="listbox"></div>
+    <div class="empty" id="empty" hidden>Nichts gefunden</div>
+    <div class="foot">
+      <div class="me"><svg class="logo" viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="lgc"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#lgc)"><path class="wave" d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262"/></g></svg><span id="hello">DashOS</span></div>
+      <div class="acts">
+        <button data-act="dashboard" title="Dashboard"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></button>
+        <button data-act="explorer" title="Explorer"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2H10l2 2h6.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></button>
+        <button data-act="settings" title="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg></button>
+        <button data-act="lock" title="Sperren"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></button>
+        <button data-act="quit-dashos" title="DashOS beenden"><svg viewBox="0 0 24 24"><path d="M12 3.5v8M7 6.5a7 7 0 1 0 10 0"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <script src="start.js"></script>
+</body>
+</html>

@@ -62,7 +62,9 @@
   function fly() {
     textEl.classList.remove('show');
     const kw = 18, kh = 84;
-    const ex = W - kw, ey = H / 2 - kh / 2;
+    const qs = new URLSearchParams(location.search);
+    const tx = parseFloat(qs.get('tx')), ty = parseFloat(qs.get('ty'));
+    const ex = (isFinite(tx) ? Math.min(W, tx) : W) - kw, ey = (isFinite(ty) ? ty : H / 2) - kh / 2;
     const mx = W * 0.7, my = H / 2 - 150;
     const anim = drop.animate([
       { transform: at(cx, cy), width: S + 'px', height: S + 'px', borderRadius: '66px' },

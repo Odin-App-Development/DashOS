@@ -58,3 +58,9 @@
 .lx-line.lx-on .lx-w.on:not(.done) { transform: translateY(calc(-.04em - var(--e) * .05em)) scale(calc(1 + var(--e) * .05)); }
 .lx-line:not(.lx-on) { opacity: calc(1 - var(--d, 0) * .14 - (1 - var(--e)) * .08); }
 .lx-dots .dot { transform: scale(calc(.8 + var(--b) * .5)); }
+
+/* Text ohne Zeiten */
+.lx-root.lx-plainmode { overflow-y: auto; }
+.lx-plain { white-space: pre-line; line-height: 1.6; padding: 14px 24px 30px; opacity: .85; }
+/* lange Zeilen wandern mit */
+.lx-line.lx-on { translate: var(--sx, 0) 0; transition: translate .5s cubic-bezier(.2,1,.3,1); }
