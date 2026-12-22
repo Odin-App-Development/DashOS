@@ -1361,6 +1361,20 @@ function createTray() {
   tray.on('double-click', () => openDashboard());
 }
 
+/* ---------------- Live-Modus (nur beim Bauen, siehe live.js) ---------------- */
+function startLive(file) {
+  setTimeout(() => openDashboard(), 1200);
+  fs.watchFile(file, { interval: 700 }, () => {
+    let was = ''; try { was = fs.readFileSync(file, 'utf8').split(' ')[0]; } catch (e) { return; }
+    if (was === 'beenden') { quitting = true; app.quit(); }
+    if (was !== 'neuladen') return;
+    const views = browser ? browser.allViews() : [];
+    for (const w of [dockWin, taskWin, barWin, startWin, lyricsWin]) if (alive(w)) views.push(w.webContents);
+    for (const wc of views) try { wc.reloadIgnoringCache(); } catch (e) { /* egal */ }
+    log('Live: Oberfläche neu geladen');
+  });
+}
+
 /* ---------------- Start ---------------- */
 
 const RUN_MARK = () => path.join(DATA(), 'laeuft');
@@ -1445,6 +1459,7 @@ if (gotLock) {
     refreshWeather();
     setInterval(refreshWeather, 20 * 60 * 1000);
     applyStartShortcut();
+    if (!app.isPackaged && process.env.DASHOS_LIVE) startLive(process.env.DASHOS_LIVE);
   });
 
   app.on('before-quit', () => {
