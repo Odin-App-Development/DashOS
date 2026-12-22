@@ -308,6 +308,76 @@
           <button class="switch" id="voiceSw" role="switch" aria-checked="false" aria-label="Sprachbefehle"><span class="knob"></span></button>
         </div>
 
+        <div class="s-group">Browser &amp; KI</div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Standardbrowser</div>
+            <div class="s-sub">Links aus anderen Programmen öffnen sich dann in DashOS</div>
+          </div>
+          <button type="button" class="btn" id="defaultBrowser">Als Standardbrowser festlegen</button>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Suchmaschine</div>
+            <div class="s-sub">Für die Adressleiste und den neuen Tab.</div>
+          </div>
+          <div class="seg" id="segSearch" role="group" aria-label="Suchmaschine">
+            <button type="button" data-v="google">Google</button><button type="button" data-v="duckduckgo">DuckDuckGo</button><button type="button" data-v="bing">Bing</button><button type="button" data-v="ecosia">Ecosia</button>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Werbe- &amp; Trackerblocker</div>
+            <div class="s-sub">Blockiert Werbung und Verfolger – Seiten laden schneller.</div>
+          </div>
+          <button class="switch" id="adblockSw" role="switch" aria-checked="false" aria-label="Werbe- und Trackerblocker"><span class="knob"></span></button>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Tabs schlafen legen nach</div>
+            <div class="s-sub">Spart CPU und Arbeitsspeicher</div>
+          </div>
+          <div class="seg" id="segSleep" role="group" aria-label="Tabs schlafen legen nach">
+            <button type="button" data-v="5">5 Minuten</button><button type="button" data-v="10">10 Minuten</button><button type="button" data-v="30">30 Minuten</button><button type="button" data-v="0">Nie</button>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Claude-Schlüssel (optional)</div>
+            <div class="s-sub">Für Sofort-Antworten direkt im Browser. Ohne Schlüssel nutzt DashOS die Claude-Seitenleiste mit deinem Konto.</div>
+          </div>
+          <div class="key-wrap">
+            <input class="field" id="claudeKey" type="password" maxlength="300" placeholder="Schlüssel einfügen" aria-label="Claude-Schlüssel" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn small" id="keySave">Speichern</button>
+            <button type="button" class="btn small" id="keyTest">Testen</button>
+            <button type="button" class="btn small ghost" id="keyRemove" hidden>Entfernen</button>
+            <div class="key-msg" id="keyMsg" role="status"></div>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">KI-Modell</div>
+            <div class="s-sub">Welches Modell die Sofort-Antworten schreibt.</div>
+          </div>
+          <div class="seg" id="segModel" role="group" aria-label="KI-Modell">
+            <button type="button" data-v="claude-haiku-5-5">Haiku (schnell &amp; günstig)</button><button type="button" data-v="claude-sonnet-5-6">Sonnet (klüger)</button>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Browserdaten löschen</div>
+            <div class="s-sub">Verlauf, Cookies und Cache.</div>
+          </div>
+          <button type="button" class="btn red" id="clearData">Löschen</button>
+        </div>
+
         <div class="s-group">Desktop</div>
 
         <div class="setting">

@@ -1,0 +1,147 @@
+/* DashOS – Browser-Leiste: clean, liquid, sparsam */
+:root {
+  --ink: #0b0b0d; --bar: #17171b; --pill: #0f0f12; --white: #f5f5f7; --muted: #8b8d94; --dim: #55575e;
+  --open: cubic-bezier(.2, 1.12, .3, 1); --soft: cubic-bezier(.3, .9, .3, 1); --close: cubic-bezier(.55, 0, .25, 1);
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 84px; background: var(--ink); overflow: hidden; user-select: none;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: var(--white); font-size: 12.5px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: default; -webkit-app-region: no-drag; }
+svg { fill: none; stroke: var(--white); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body.full { display: none; }
+
+/* ---------- Tab-Reihe ---------- */
+.strip { height: 40px; display: flex; align-items: flex-end; padding: 0 0 0 8px; -webkit-app-region: drag; position: relative; }
+.tabs { display: flex; align-items: flex-end; height: 34px; min-width: 0; flex: 0 1 auto; }
+.drag { flex: 1; height: 100%; }
+
+.tab {
+  -webkit-app-region: no-drag;
+  position: relative; height: 34px; flex: 0 1 220px; min-width: 36px; max-width: 220px;
+  display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px;
+  border-radius: 12px 12px 0 0; color: #c9cad0;
+  transition: flex-basis .45s var(--open), max-width .45s var(--open), opacity .25s, background .2s, color .2s;
+  animation: tabIn .5s var(--open);
+}
+@keyframes tabIn { from { max-width: 0; opacity: 0; } }
+.tab.leaving { max-width: 0 !important; min-width: 0; padding: 0; opacity: 0; }
+.tab::before { /* Trennstrich */
+  content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: rgba(255,255,255,.08); transition: opacity .2s;
+}
+.tab:first-child::before, .tab.act::before, .tab.act + .tab::before, .tab:hover::before, .tab:hover + .tab::before { opacity: 0; }
+.tab:hover:not(.act) { background: rgba(255,255,255,.045); }
+.tab.act { background: var(--bar); color: var(--white); z-index: 1; }
+/* weiche, nach außen gebogene Ecken unten – wie ein Tropfen, der in die Leiste fließt */
+.tab.act::after, .tab.act .foot {
+  content: ''; position: absolute; bottom: 0; width: 12px; height: 12px; pointer-events: none;
+}
+.tab.act::after { right: -12px; background: radial-gradient(circle at 100% 0, transparent 11.5px, var(--bar) 12px); }
+.tab.act .foot { left: -12px; background: radial-gradient(circle at 0 0, transparent 11.5px, var(--bar) 12px); display: block; }
+.tab .foot { display: none; }
+
+.tab .ico { position: relative; width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
+.tab .ico img { width: 16px; height: 16px; border-radius: 4px; }
+.tab .ico .ltr { width: 16px; height: 16px; border-radius: 5px; background: #2a2a30; font-size: 9.5px; font-weight: 700; display: grid; place-items: center; color: var(--white); }
+.tab .ico .logo { width: 13px; height: 15px; fill: var(--white); stroke: none; }
+.tab .ico .logo .wave { fill: none; stroke: var(--ink); stroke-width: 44; }
+.tab.act .ico .logo .wave { stroke: var(--bar); }
+/* Lade-Ring um das Symbol */
+.tab .spin { position: absolute; inset: -3px; border-radius: 50%; border: 1.8px solid transparent; border-top-color: var(--white); opacity: 0; transition: opacity .2s; }
+.tab.loading .spin { opacity: 1; animation: spin .8s linear infinite; }
+.tab.loading .ico img, .tab.loading .ico .ltr { transform: scale(.6); }
+.tab .ico img, .tab .ico .ltr { transition: transform .4s var(--open); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.tab.sleeping .ico, .tab.sleeping .ttl { opacity: .45; }
+.tab .ttl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; mask-image: linear-gradient(90deg, #000 80%, transparent); }
+.tab .snd { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; flex: none; }
+.tab .snd:hover { background: rgba(255,255,255,.1); }
+.tab .snd svg { width: 14px; height: 14px; }
+.tab .x { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; flex: none; opacity: 0; transition: opacity .15s, background .15s, transform .35s var(--open); }
+.tab .x svg { width: 12px; height: 12px; }
+.tab:hover .x, .tab.act .x { opacity: .75; }
+.tab .x:hover { opacity: 1; background: rgba(255,255,255,.12); }
+.tab .x:active { transform: scale(.82); }
+/* DashOS-Tab: kompakt, immer ganz links */
+.tab.dash { flex: 0 0 auto; max-width: none; padding: 0 14px; gap: 7px; font-weight: 650; }
+.tab.dash .x { display: none; }
+/* sehr schmal: nur Symbol */
+.tab.narrow .ttl, .tab.narrow .snd { display: none; }
+.tab.narrow:not(.act) .x { display: none; }
+.tab.narrow { padding: 0; justify-content: center; }
+.tab.drag { opacity: .85; z-index: 3; transition: none; }
+
+.newtab { -webkit-app-region: no-drag; width: 30px; height: 30px; margin: 0 6px 2px; border-radius: 10px; display: grid; place-items: center; flex: none; transition: background .2s, transform .4s var(--open); }
+.newtab:hover { background: rgba(255,255,255,.08); }
+.newtab:active { transform: scale(.85) rotate(90deg); }
+.newtab svg { width: 16px; height: 16px; }
+
+.winbtns { display: flex; gap: 4px; padding: 0 8px; align-self: center; -webkit-app-region: no-drag; }
+.winbtns button { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; transition: background .2s, transform .4s var(--open); }
+.winbtns svg { width: 11px; height: 11px; stroke-width: 1.4; }
+.winbtns button:hover { background: rgba(255,255,255,.1); transform: scale(1.06); }
+.winbtns .close:hover { background: #ff5f57; }
+
+/* ---------- Werkzeug-Reihe ---------- */
+.tools { height: 44px; background: var(--bar); display: flex; align-items: center; gap: 2px; padding: 0 8px; position: relative; }
+.tb { position: relative; height: 32px; min-width: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 7px; flex: none; transition: background .2s, transform .4s var(--open), opacity .2s; }
+.tb:hover { background: rgba(255,255,255,.08); }
+.tb:active { transform: scale(.88); transition-duration: .08s; }
+.tb svg { width: 17px; height: 17px; }
+.tb:disabled { opacity: .3; pointer-events: none; }
+.tb .ic-stop { display: none; }
+.loading #reload .ic-stop { display: block; }
+.loading #reload .ic-reload { display: none; }
+.tb.claude span { font-size: 12px; font-weight: 600; }
+.tb.claude.on { background: var(--white); color: var(--ink); }
+.tb.claude.on svg { stroke: var(--ink); }
+.tb .ring { position: absolute; inset: 0; width: 32px; height: 32px; transform: rotate(-90deg); pointer-events: none; }
+.tb .ring circle { fill: none; stroke: var(--white); stroke-width: 2; stroke-dasharray: 97.4; stroke-dashoffset: 97.4; transition: stroke-dashoffset .4s; }
+#dl.busy svg:first-child { animation: dlBounce 1.4s var(--soft) infinite; }
+@keyframes dlBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+
+/* Adressleiste */
+.omni {
+  position: relative; flex: 1; min-width: 120px; height: 32px; margin: 0 6px; border-radius: 12px; background: var(--pill);
+  display: flex; align-items: center; padding: 0 4px 0 10px; gap: 6px; overflow: hidden;
+  transition: background .25s, box-shadow .35s var(--open);
+}
+.omni:hover { background: #121216; }
+.omni.focus { background: #0b0b0d; box-shadow: 0 0 0 1.5px rgba(255,255,255,.55); }
+.site { width: 18px; height: 18px; display: grid; place-items: center; flex: none; }
+.site svg { width: 14px; height: 14px; stroke: var(--muted); }
+.site .lock { display: none; }
+.omni.secure .site .lock { display: block; }
+.omni.secure .site .find { display: none; }
+.field { position: relative; flex: 1; min-width: 0; height: 100%; }
+#addr { position: absolute; inset: 0; width: 100%; background: none; border: 0; outline: none; color: var(--white); font: inherit; font-size: 13.5px; opacity: 0; }
+#addr::placeholder { color: var(--dim); }
+.omni.focus #addr, .omni.empty #addr { opacity: 1; }
+.pretty { position: absolute; inset: 0; display: flex; align-items: center; font-size: 13.5px; white-space: nowrap; overflow: hidden; pointer-events: none; color: var(--muted); mask-image: linear-gradient(90deg, #000 90%, transparent); }
+.pretty b { color: var(--white); font-weight: 500; }
+.omni.focus .pretty, .omni.empty .pretty { opacity: 0; }
+.in { height: 26px; min-width: 26px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 0 4px; flex: none; transition: background .2s, transform .4s var(--open); }
+.in:hover { background: rgba(255,255,255,.08); }
+.in:active { transform: scale(.85); }
+.in svg { width: 15px; height: 15px; stroke: var(--muted); }
+.in b { font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+#shield.off svg { stroke: var(--dim); stroke-dasharray: 3 3; }
+#star.on svg { fill: var(--white); stroke: var(--white); animation: starPop .5s var(--open); }
+@keyframes starPop { 0% { transform: scale(.4) rotate(-40deg); } 100% { transform: none; } }
+.omni.empty .in, .omni.inner .in { display: none; }
+
+/* flüssiger Ladebalken: eine Welle läuft am unteren Rand der Adressleiste */
+.progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; opacity: 0; transition: opacity .3s;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent); background-size: 40% 100%; background-repeat: no-repeat; }
+.loading .progress { opacity: 1; animation: flow 1.1s var(--soft) infinite; }
+@keyframes flow { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+
+.toast {
+  position: fixed; right: 12px; top: 48px; padding: 6px 12px; border-radius: 10px; background: var(--white); color: var(--ink); font-weight: 600; font-size: 12px;
+  transform: translateY(-8px); opacity: 0; transition: opacity .2s, transform .45s var(--open); pointer-events: none; z-index: 9;
+}
+.toast.show { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+.tab.dash .ttl { mask-image: none; overflow: visible; }

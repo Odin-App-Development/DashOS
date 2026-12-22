@@ -1,3 +1,5 @@
+// Im Browser als erster Tab: keine eigene Titelleiste
+if (new URLSearchParams(location.search).get('tab')) document.documentElement.classList.add('embedded');
 // DashOS – großes Dashboard
 const api = window.dash || mockApi();
 const $ = (id) => document.getElementById(id);
@@ -412,6 +414,12 @@ function applySettings(s) {
     ? 'Die Windows-Taskleiste wird ausgeblendet und kommt beim Beenden von DashOS sofort zurück.'
     : 'Welche Taskleiste unten am Bildschirm sitzt.';
   if (!dragKey) renderWidgetList();
+  segSet('segSearch', settings.searchEngine || 'google');
+  setSwitch($('adblockSw'), settings.adblock !== false);
+  segSet('segSleep', settings.sleepAfter ?? 10);
+  segSet('segModel', settings.claudeModel || 'claude-haiku-5-5');
+  $('claudeKey').placeholder = settings.claudeKey ? 'Gespeichert' : 'Schlüssel einfügen';
+  $('keyRemove').hidden = !settings.claudeKey;
   setSwitch($('roundSw'), settings.roundDash !== false);
   setSwitch($('clipSw'), settings.clipboard !== false);
   $('app').classList.toggle('rounded', settings.roundDash !== false && !winMax);
@@ -613,6 +621,40 @@ function tbModeSet(id, val) {
 $$('#tbMode button').forEach((b) => b.addEventListener('click', () => set({ taskbarMode: b.dataset.v })));
 $$('#segWall button').forEach((b) => b.addEventListener('click', () => set({ wallpaper: b.dataset.v })));
 $$('#segTb button').forEach((b) => b.addEventListener('click', () => set({ taskbarStyle: +b.dataset.v })));
+/* ---------- Browser & KI ---------- */
+$('defaultBrowser').addEventListener('click', () => api.send('browser:default'));
+$$('#segSearch button').forEach((b) => b.addEventListener('click', () => set({ searchEngine: b.dataset.v })));
+$$('#segSleep button').forEach((b) => b.addEventListener('click', () => set({ sleepAfter: +b.dataset.v })));
+$$('#segModel button').forEach((b) => b.addEventListener('click', () => set({ claudeModel: b.dataset.v })));
+$('adblockSw').addEventListener('click', () => set({ adblock: settings.adblock === false }));
+$('clearData').addEventListener('click', () => api.send('browser:clear'));
+function keyMsg(text, ok) {
+  const m = $('keyMsg');
+  m.className = 'key-msg' + (ok === false ? ' bad' : '');
+  m.textContent = text;
+  if (ok) m.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>');
+}
+async function saveKey() {
+  const value = $('claudeKey').value.trim();
+  if (!value || value === '•gespeichert') return;
+  $('claudeKey').value = '';
+  await set({ claudeKey: value });
+  keyMsg('Gespeichert', true);
+}
+$('keySave').addEventListener('click', saveKey);
+$('claudeKey').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveKey(); });
+$('claudeKey').addEventListener('input', () => keyMsg(''));
+$('keyRemove').addEventListener('click', () => { $('claudeKey').value = ''; keyMsg(''); set({ claudeKey: '' }); });
+$('keyTest').addEventListener('click', async () => {
+  await saveKey(); // frisch eingetippten Schlüssel zuerst speichern, sonst würde der alte getestet
+  $('keyTest').disabled = true;
+  keyMsg('Wird getestet …');
+  let r = null;
+  try { r = await api.invoke('ai:test'); } catch (e) { /* unten gemeldet */ }
+  $('keyTest').disabled = false;
+  keyMsg((r && r.msg) || 'Test nicht möglich', !!(r && r.ok));
+});
+
 const WG_NAMES = { weather: 'Wetter', music: 'Musik', cpu: 'CPU', ram: 'RAM', net: 'Internet', disk: 'Festplatte', countdown: 'Countdown' };
 const WG_ALL = Object.keys(WG_NAMES);
 let dragKey = null;
@@ -1088,7 +1130,8 @@ function mockApi() {
     name: 'Alex', city: '', voice: true, wallpaper: 'dark', taskbarStyle: 3, taskbarMode: q.get('tbmode') || 'windows', tbWidgets: { cpu: true, weather: true }, roundDash: true,
     clipboard: !has('cliphistoff'), lyrics: has('lyrics'), musicLayout: has('wide') ? 'wide' : 'compact',
     countdown: has('past') ? { label: 'Release', date: '2026-01-10T12:00' } : { label: 'Silvester', date: '' },
-    onboarded: !has('onboarding'), dev: has('dev'), devStart: false, lyricsOffset: 0
+    onboarded: !has('onboarding'), dev: has('dev'), devStart: false, lyricsOffset: 0,
+    searchEngine: 'google', adblock: true, sleepAfter: 10, claudeKey: has('key') ? '•gespeichert' : '', claudeModel: 'claude-haiku-5-5'
   };
   let notesDb = has('nonotes') ? [] : [
     { id: 'a1', kind: 'todo', text: 'Musterbericht fertig schreiben', done: false, time: Date.now() - 4e5, pinned: false },
@@ -1121,7 +1164,8 @@ function mockApi() {
     },
     invoke: async (ch, a) => {
       if (ch === 'app:info') return { version: '0.8.0', autostart: true, update: { status: 'latest' }, music: demo, settings: { ...st }, net: { online: true, type: 'wifi', ssid: 'Musternetz' } };
-      if (ch === 'settings:set') { Object.assign(st, a); broadcast(); return { ...st }; }
+      if (ch === 'settings:set') { Object.assign(st, a); if (st.claudeKey) st.claudeKey = '•gespeichert'; broadcast(); return { ...st }; }
+      if (ch === 'ai:test') { await new Promise((r) => setTimeout(r, 250)); return st.claudeKey ? { ok: true, msg: 'Verbunden' } : { ok: false, msg: 'Kein Schlüssel eingetragen' }; }
       if (ch === 'notes:get') return notesDb.map((n) => ({ ...n }));
       if (ch === 'dev:unlock') { await new Promise((r) => setTimeout(r, 250)); const ok = a === 'vorschau'; if (ok) { st.dev = true; broadcast(); } return { ok }; } // nur Vorschau-Wert; das echte Passwort prüft nur main
       if (ch === 'dev:lock') { st.dev = false; broadcast(); return { ...st }; }

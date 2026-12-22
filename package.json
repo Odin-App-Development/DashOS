@@ -12,20 +12,23 @@
     "release": "electron-builder --win --publish always"
   },
   "dependencies": {
+    "@ghostery/adblocker-electron": "^2.20.3",
     "electron-updater": "^6.3.9"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
+    "electron": "github:castlabs/electron-releases#v33.4.11+wvcus",
     "electron-builder": "^25.1.8"
   },
   "build": {
     "appId": "de.dashos.app",
     "productName": "DashOS",
     "files": [
+      "browser.js",
       "build/icon.png",
       "desk.js",
       "main.js",
       "media.js",
+      "preload-newtab.js",
       "preload.js",
       "services.js",
       "src/**/*",
@@ -56,6 +59,11 @@
           "**/*"
         ]
       }
-    ]
+    ],
+    "electronVersion": "33.4.11+wvcus",
+    "electronDownload": {
+      "mirror": "https://github.com/castlabs/electron-releases/releases/download/v"
+    },
+    "afterPack": "build/vmp.js"
   }
 }

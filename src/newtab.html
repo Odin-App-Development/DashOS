@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neuer Tab</title>
+<link rel="stylesheet" href="newtab.css">
+</head>
+<body>
+  <main>
+    <header class="head">
+      <h1 id="clock" class="in" style="--d:0"></h1>
+      <p id="greet" class="greet in" style="--d:1"></p>
+      <p id="weather" class="weather" hidden></p>
+    </header>
+    <div class="search">
+      <svg class="glass" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+      <input id="q" type="text" placeholder="Suchen oder Adresse eingeben" aria-label="Suchen oder Adresse eingeben" autocomplete="off" spellcheck="false" autofocus>
+      <button id="ask" type="button" title="Umschalt + Eingabe">Claude fragen</button>
+    </div>
+    <ul id="tiles" class="tiles"></ul>
+    <section id="artifacts" class="artifacts" aria-labelledby="artLabel" hidden>
+      <h2 id="artLabel">Deine Artifacts</h2>
+      <ul id="pills"></ul>
+    </section>
+  </main>
+  <div id="music" class="music" hidden>
+    <div class="cover"><img id="art" alt="" hidden></div>
+    <span class="track"><b id="mTitle"></b><span id="mArtist"></span></span>
+  </div>
+  <div class="brand"><svg class="logo" viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="lgc"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#lgc)"><path class="wave" d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262"/></g></svg><span>DashOS</span></div>
+  <script src="newtab.js"></script>
+</body>
+</html>

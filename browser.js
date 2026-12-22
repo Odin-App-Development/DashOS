@@ -1,0 +1,808 @@
+// DashOS – der Browser: Tabs, schlafende Tabs, Werbeblocker, Claude-Seitenleiste
+const {
+  BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, app, net: enet, dialog
+} = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+const CHROME_H = 84;          // Tabs (40) + Werkzeugleiste (44)
+const CLAUDE_W = 440;         // Claude-Seitenleiste
+const SLEEP_MIN_DEFAULT = 10; // Tabs schlafen nach 10 Minuten im Hintergrund
+
+const SEARCH = {
+  google: 'https://www.google.com/search?q=',
+  duckduckgo: 'https://duckduckgo.com/?q=',
+  bing: 'https://www.bing.com/search?q=',
+  ecosia: 'https://www.ecosia.org/search?q='
+};
+
+function createBrowser(d) {
+  // d: { src, preload, dataDir, icon, log, settings(), saveSettings(), onDashLoad(), sendToDash(), onClose() }
+  const log = d.log;
+  const file = (n) => path.join(d.dataDir, n);
+  const readJson = (n, def) => { try { return JSON.parse(fs.readFileSync(file(n), 'utf8')); } catch (e) { return def; } };
+  const writeJson = (n, v) => { try { fs.writeFileSync(file(n) + '.tmp', JSON.stringify(v)); fs.renameSync(file(n) + '.tmp', file(n)); } catch (e) { log('Speichern ' + n, e); } };
+
+  /* ---------- Websitzung: wie Chrome, sparsam, mit Werbeblocker ---------- */
+  const web = session.fromPartition('persist:web');
+  const chromeUA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
+  web.setUserAgent(chromeUA);
+  try { web.setSpellCheckerLanguages(['de-DE', 'en-US']); } catch (e) { /* egal */ }
+
+  // Werbung und Tracker blocken – spart viel CPU, RAM und Akku
+  const blockedBy = new Map(); // webContentsId -> Anzahl
+  let blocker = null;
+  async function startBlocker() {
+    try {
+      const { ElectronBlocker } = require('@ghostery/adblocker-electron');
+      // ältere Electron-Versionen: Preload-Registrierung nachrüsten
+      if (!web.registerPreloadScript) {
+        web.registerPreloadScript = (o) => { web.setPreloads(web.getPreloads().concat(o.filePath)); return o.filePath; };
+        web.unregisterPreloadScript = (id) => web.setPreloads(web.getPreloads().filter((p) => p !== id));
+      }
+      const cache = file('adblock.bin');
+      blocker = await ElectronBlocker.fromPrebuiltAdsAndTracking((u, o) => enet.fetch(u, o), {
+        path: cache,
+        read: fs.promises.readFile,
+        write: fs.promises.writeFile
+      });
+      blocker.on('request-blocked', (req) => {
+        const id = req.tabId;
+        if (id == null) return;
+        blockedBy.set(id, (blockedBy.get(id) || 0) + 1);
+        pushStateSoon();
+      });
+      if (d.settings().adblock !== false) blocker.enableBlockingInSession(web);
+      log('Werbeblocker bereit');
+    } catch (e) { log('Werbeblocker:', e); }
+  }
+  function setAdblock(on) {
+    if (!blocker) return;
+    try { if (on) blocker.enableBlockingInSession(web); else blocker.disableBlockingInSession(web); } catch (e) { log('Werbeblocker umschalten:', e); }
+  }
+
+  /* ---------- Verlauf, Lesezeichen, Berechtigungen ---------- */
+  let history = readJson('history.json', []);
+  let bookmarks = readJson('bookmarks.json', []);
+  let perms = readJson('permissions.json', {});
+  let histT = null;
+  function addHistory(url, title) {
+    if (!/^https?:/.test(url)) return;
+    const last = history[history.length - 1];
+    if (last && last.url === url) { last.title = title || last.title; last.t = Date.now(); }
+    else history.push({ url, title: title || url, t: Date.now() });
+    if (history.length > 6000) history = history.slice(-5000);
+    clearTimeout(histT);
+    histT = setTimeout(() => writeJson('history.json', history), 2000);
+  }
+  function topSites(n) {
+    const count = new Map();
+    for (const h of history.slice(-3000)) {
+      let host; try { host = new URL(h.url).origin; } catch (e) { continue; }
+      const c = count.get(host) || { url: host + '/', title: h.title, n: 0 };
+      c.n++; if (h.title) c.title = h.title;
+      count.set(host, c);
+    }
+    const hidden = new Set(d.settings().hiddenTiles || []);
+    return [...count.values()].filter((c) => !hidden.has(c.url)).sort((a, b) => b.n - a.n).slice(0, n).map(({ url, title }) => ({ url, title }));
+  }
+
+  /* ---------- Fenster ---------- */
+  const win = new BrowserWindow({
+    width: 1280, height: 820, minWidth: 900, minHeight: 600,
+    frame: false, show: false, backgroundColor: '#0b0b0d', icon: d.icon, title: 'DashOS',
+    webPreferences: { preload: d.preload }
+  });
+  win.loadFile(path.join(d.src, 'browser.html'));
+
+  // Popups über der Webseite (Vorschläge, Menüs, Suchen): eigene durchsichtige Ebene
+  const pop = new WebContentsView({ webPreferences: { preload: d.preload } });
+  pop.setBackgroundColor('#00000000');
+  pop.webContents.loadFile(path.join(d.src, 'browser-pop.html'));
+  let popOpen = null;
+
+  // Claude-Seitenleiste (claude.ai mit deinem Konto)
+  let claude = null;
+  let claudeOpen = false;
+
+  const tabs = [];
+  let nextId = 1;
+  let activeId = 0;
+  let htmlFull = false;
+  const closed = []; // zuletzt geschlossene Tabs
+
+  const byId = (id) => tabs.find((t) => t.id === id);
+  const active = () => byId(activeId);
+  const byWc = (wc) => tabs.find((t) => t.view && t.view.webContents === wc);
+
+  /* ---------- Tabs ---------- */
+  function makeView(kind) {
+    if (kind === 'dash') return new WebContentsView({ webPreferences: { preload: d.preload } });
+    if (kind === 'newtab') return new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-newtab.js'), sandbox: true } });
+    return new WebContentsView({
+      webPreferences: { partition: 'persist:web', sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: true, backgroundThrottling: true }
+    });
+  }
+
+  function newTab({ url = '', kind, activate = true, after = null, title } = {}) {
+    kind = kind || (url ? 'web' : 'newtab');
+    const t = { id: nextId++, kind, url: url || '', title: title || (kind === 'newtab' ? 'Neuer Tab' : kind === 'dash' ? 'DashOS' : ''), favicon: '', loading: false, audible: false, muted: false, sleeping: false, lastActive: Date.now(), zoom: 1, canBack: false, canFwd: false, error: null };
+    const at = after != null ? tabs.findIndex((x) => x.id === after) + 1 : tabs.length;
+    tabs.splice(at || tabs.length, 0, t);
+    wake(t);
+    if (activate) activate_(t.id); else pushState();
+    return t;
+  }
+
+  function wake(t) {
+    if (t.view) return;
+    t.view = makeView(t.kind);
+    t.sleeping = false;
+    const wc = t.view.webContents;
+    if (t.kind === 'web') t.view.setBackgroundColor('#ffffff');
+    else t.view.setBackgroundColor('#0b0b0d');
+    wireView(t);
+    if (t.kind === 'dash') wc.loadFile(path.join(d.src, 'dashboard.html'), { query: { tab: '1' } });
+    else if (t.kind === 'newtab') wc.loadFile(path.join(d.src, 'newtab.html'));
+    else wc.loadURL(t.url).catch(() => {});
+    if (t.muted) wc.setAudioMuted(true);
+  }
+
+  // Schlafen: Seite komplett entladen, nur Titel/Symbol/Adresse bleiben
+  function sleep(t) {
+    if (!t.view || t.kind === 'dash' || t.id === activeId) return;
+    try { win.contentView.removeChildView(t.view); } catch (e) { /* war nicht dran */ }
+    try { t.view.webContents.close(); } catch (e) { /* egal */ }
+    t.view = null;
+    t.sleeping = true;
+    t.loading = false;
+    pushState();
+  }
+  setInterval(() => {
+    const mins = +(d.settings().sleepAfter || SLEEP_MIN_DEFAULT);
+    if (!mins) return;
+    const limit = Date.now() - mins * 60000;
+    for (const t of tabs) {
+      if (t.view && t.kind === 'web' && t.id !== activeId && !t.audible && t.lastActive < limit) sleep(t);
+    }
+  }, 30000);
+
+  function activate_(id) {
+    const t = byId(id);
+    if (!t) return;
+    const prev = active();
+    if (prev && prev !== t) { prev.lastActive = Date.now(); if (prev.view) try { win.contentView.removeChildView(prev.view); } catch (e) { /* egal */ } }
+    activeId = id;
+    t.lastActive = Date.now();
+    wake(t);
+    win.contentView.addChildView(t.view, 0);
+    layout();
+    if (win.isFocused()) t.view.webContents.focus();
+    closePop();
+    pushState();
+  }
+
+  function closeTab(id) {
+    const i = tabs.findIndex((x) => x.id === id);
+    const t = tabs[i];
+    if (!t || t.kind === 'dash') return;
+    if (t.kind === 'web' && t.url) closed.push({ url: t.url, title: t.title, at: i });
+    if (closed.length > 25) closed.shift();
+    tabs.splice(i, 1);
+    if (t.view) { try { win.contentView.removeChildView(t.view); } catch (e) { /* egal */ } try { t.view.webContents.close(); } catch (e) { /* egal */ } }
+    if (activeId === id) {
+      const next = tabs[Math.min(i, tabs.length - 1)] || tabs[0];
+      activeId = 0;
+      if (next) activate_(next.id);
+    }
+    if (tabs.length === 1) { /* nur noch DashOS-Tab: gut so */ }
+    pushState();
+  }
+
+  function navigate(t, text) {
+    const url = toUrl(text);
+    if (!url) return;
+    if (t.kind !== 'web') {
+      // Neuer-Tab-Seite wird zur Webseite: neue, abgeschottete Ansicht
+      if (t.kind === 'dash') { newTab({ url }); return; }
+      if (t.view) { try { win.contentView.removeChildView(t.view); } catch (e) { /* egal */ } t.view.webContents.close(); t.view = null; }
+      t.kind = 'web';
+      t.url = url;
+      wake(t);
+      if (t.id === activeId) { win.contentView.addChildView(t.view, 0); layout(); t.view.webContents.focus(); }
+      pushState();
+      return;
+    }
+    t.url = url;
+    t.error = null;
+    if (!t.view) wake(t); else t.view.webContents.loadURL(url).catch(() => {});
+    pushState();
+  }
+
+  function toUrl(text) {
+    text = String(text || '').trim();
+    if (!text) return '';
+    if (/^(https?|file|about|chrome|data|view-source):/i.test(text)) return text;
+    if (/^localhost(:\d+)?(\/|$)/i.test(text) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/|$)/.test(text)) return 'http://' + text;
+    if (!/\s/.test(text) && /^[^/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(text)) return 'https://' + text;
+    return (SEARCH[d.settings().searchEngine] || SEARCH.google) + encodeURIComponent(text);
+  }
+
+  /* ---------- Ereignisse einer Webseite ---------- */
+  function wireView(t) {
+    const wc = t.view.webContents;
+    wc.on('before-input-event', (e, input) => { if (shortcut(input)) e.preventDefault(); });
+    if (t.kind !== 'web') {
+      if (t.kind === 'dash') { wc.on('did-finish-load', () => d.onDashLoad(wc)); }
+      if (t.kind === 'newtab') {
+        wc.on('will-navigate', (e, url) => { e.preventDefault(); navigate(t, url); });
+        wc.setWindowOpenHandler(({ url }) => { newTab({ url }); return { action: 'deny' }; });
+      }
+      return;
+    }
+    // Neue Fenster: Tabs; echte Popups (z. B. „Mit Google anmelden“) bleiben Popups
+    wc.setWindowOpenHandler(({ url, disposition }) => {
+      if (disposition === 'new-window') {
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: { width: 520, height: 680, parent: win, autoHideMenuBar: true, backgroundColor: '#ffffff', webPreferences: { partition: 'persist:web', sandbox: true } }
+        };
+      }
+      newTab({ url, activate: disposition !== 'background-tab', after: t.id });
+      return { action: 'deny' };
+    });
+    wc.on('did-start-loading', () => { t.loading = true; pushState(); });
+    wc.on('did-stop-loading', () => { t.loading = false; pushState(); });
+    wc.on('page-title-updated', (_e, title) => { t.title = title; addHistory(t.url, title); pushState(); });
+    wc.on('page-favicon-updated', (_e, icons) => { t.favicon = (icons || [])[0] || ''; pushState(); });
+    const onNav = () => {
+      const u = wc.getURL();
+      if (!u.startsWith('file:')) { t.url = u; t.error = null; }
+      t.canBack = wc.navigationHistory.canGoBack();
+      t.canFwd = wc.navigationHistory.canGoForward();
+      blockedBy.delete(wc.id);
+      if (!t.error) addHistory(t.url, t.title);
+      pushState();
+    };
+    wc.on('did-navigate', () => { t.favicon = ''; onNav(); });
+    wc.on('did-navigate-in-page', (_e, _u, main) => { if (main) onNav(); });
+    wc.on('audio-state-changed', (e) => { t.audible = !!e.audible; pushState(); });
+    wc.on('did-fail-load', (_e, code, desc, url, main) => {
+      if (!main || code === -3) return; // -3 = abgebrochen, normal
+      t.error = { code, desc, url };
+      wc.loadFile(path.join(d.src, 'error.html'), { query: { code: String(code), desc: String(desc), url: String(url) } });
+    });
+    wc.on('enter-html-full-screen', () => { htmlFull = true; win.setFullScreen(true); layout(); });
+    wc.on('leave-html-full-screen', () => { htmlFull = false; win.setFullScreen(false); layout(); });
+    wc.on('found-in-page', (_e, r) => sendPop('find:result', { n: r.activeMatchOrdinal, total: r.matches }));
+    wc.on('context-menu', (_e, p) => contextMenu(t, p));
+    wc.on('render-process-gone', (_e, det) => { log('Tab abgestürzt:', det.reason); t.error = { code: -1, desc: 'Seite abgestürzt', url: t.url }; pushState(); });
+  }
+
+  /* ---------- Tastenkürzel (überall gleich) ---------- */
+  function shortcut(i) {
+    if (i.type !== 'keyDown') return false;
+    const c = i.control || i.meta, k = (i.key || '').toLowerCase();
+    const t = active();
+    const wc = t && t.view && t.view.webContents;
+    if (c && k === 't') { newTab(); setTimeout(() => focusAddress(), 60); return true; }
+    if (c && i.shift && k === 't') { reopen(); return true; }
+    if (c && k === 'w') { if (t) closeTab(t.id); return true; }
+    if (c && (k === 'l' || k === 'e') || (i.alt && k === 'd')) { focusAddress(); return true; }
+    if (c && k === 'tab') { cycle(i.shift ? -1 : 1); return true; }
+    if (c && /^[1-9]$/.test(k)) { const n = +k; const tt = n === 9 ? tabs[tabs.length - 1] : tabs[n - 1]; if (tt) activate_(tt.id); return true; }
+    if ((c && k === 'r') || k === 'f5') { if (wc) (i.shift || (c && k === 'f5')) ? wc.reloadIgnoringCache() : wc.reload(); return true; }
+    if (i.alt && k === 'arrowleft') { if (wc && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); return true; }
+    if (i.alt && k === 'arrowright') { if (wc && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); return true; }
+    if (c && k === 'f') { openFind(); return true; }
+    if (c && (k === '+' || k === '=')) { zoom(t, 0.1); return true; }
+    if (c && k === '-') { zoom(t, -0.1); return true; }
+    if (c && k === '0') { zoom(t, 0); return true; }
+    if (c && k === 'd') { toggleBookmark(); return true; }
+    if (c && k === 'j') { openPop('downloads'); return true; }
+    if (c && k === 'h') { openPop('history'); return true; }
+    if (c && i.shift && k === 'k') { toggleClaude(); return true; }
+    if (k === 'f11') { win.setFullScreen(!win.isFullScreen()); return true; }
+    if (k === 'f12' || (c && i.shift && k === 'i')) { if (wc && (t.kind === 'web' || d.settings().dev)) wc.toggleDevTools(); return true; }
+    if (k === 'escape' && popOpen) { closePop(); return true; }
+    return false;
+  }
+  function cycle(dir) {
+    const i = tabs.findIndex((x) => x.id === activeId);
+    const n = tabs[(i + dir + tabs.length) % tabs.length];
+    if (n) activate_(n.id);
+  }
+  function reopen() {
+    const c = closed.pop();
+    if (c) newTab({ url: c.url, title: c.title });
+  }
+  function zoom(t, step) {
+    if (!t || !t.view) return;
+    t.zoom = step === 0 ? 1 : Math.max(0.3, Math.min(3, Math.round((t.zoom + step) * 10) / 10));
+    t.view.webContents.setZoomFactor(t.zoom);
+    pushState();
+  }
+  function focusAddress() { win.webContents.focus(); win.webContents.send('b:focusAddress'); }
+
+  /* ---------- Lesezeichen ---------- */
+  function isBookmarked(url) { return bookmarks.some((b) => b.url === url); }
+  function toggleBookmark() {
+    const t = active();
+    if (!t || t.kind !== 'web' || !t.url) return;
+    if (isBookmarked(t.url)) bookmarks = bookmarks.filter((b) => b.url !== t.url);
+    else bookmarks.unshift({ url: t.url, title: t.title || t.url, favicon: t.favicon || '' });
+    writeJson('bookmarks.json', bookmarks);
+    pushState();
+  }
+
+  /* ---------- Downloads ---------- */
+  const downloads = [];
+  web.on('will-download', (_e, item) => {
+    const dir = app.getPath('downloads');
+    let name = item.getFilename(), p = path.join(dir, name), n = 1;
+    while (fs.existsSync(p)) { const ext = path.extname(name); p = path.join(dir, `${path.basename(name, ext)} (${n++})${ext}`); }
+    item.setSavePath(p);
+    const dl = { id: Date.now() + Math.random(), name: path.basename(p), path: p, total: item.getTotalBytes(), got: 0, state: 'progressing', item };
+    downloads.unshift(dl);
+    if (downloads.length > 30) downloads.pop();
+    const refresh = () => { pushStateSoon(); if (popOpen === 'downloads') pop.webContents.send('pop:show', { kind: 'downloads', list: dlList(), update: true }); };
+    item.on('updated', (_e2, st) => { dl.got = item.getReceivedBytes(); dl.total = item.getTotalBytes(); dl.state = st === 'interrupted' ? 'interrupted' : 'progressing'; refresh(); });
+    item.once('done', (_e2, st) => { dl.state = st; dl.got = dl.total; delete dl.item; refresh(); });
+    pushState();
+  });
+  const dlList = () => downloads.map(({ item, ...x }) => x);
+
+  /* ---------- Berechtigungen (Kamera, Mikro, Standort, Mitteilungen) ---------- */
+  const ASK = { media: 'Kamera/Mikrofon', geolocation: 'Standort', notifications: 'Mitteilungen', 'clipboard-read': 'Zwischenablage lesen', midi: 'MIDI-Geräte', idleDetection: 'Aktivität', 'window-management': 'Fensterverwaltung' };
+  const ALWAYS = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'speaker-selection']);
+  const pending = [];
+  web.setPermissionRequestHandler((wc, perm, cb, det) => {
+    if (ALWAYS.has(perm)) return cb(true);
+    if (!ASK[perm]) return cb(false);
+    let origin = ''; try { origin = new URL(det.requestingUrl || wc.getURL()).origin; } catch (e) { return cb(false); }
+    const key = origin + '|' + perm;
+    if (key in perms) return cb(!!perms[key]);
+    pending.push({ key, origin, perm, label: ASK[perm], cb });
+    if (pending.length === 1) showPerm();
+  });
+  web.setPermissionCheckHandler((_wc, perm, origin) => ALWAYS.has(perm) || !!perms[origin + '|' + perm]);
+  function showPerm() {
+    const p = pending[0];
+    if (!p) return;
+    openPop('perm', { origin: p.origin, label: p.label });
+  }
+  function answerPerm(allow, remember) {
+    const p = pending.shift();
+    if (!p) return;
+    if (remember) { perms[p.key] = allow; writeJson('permissions.json', perms); }
+    p.cb(!!allow);
+    closePop();
+    if (pending.length) setTimeout(showPerm, 300);
+  }
+
+  /* ---------- Layout ---------- */
+  function layout() {
+    const [w, h] = win.getContentSize();
+    const t = active();
+    const cw = claudeOpen && !htmlFull ? Math.min(CLAUDE_W, Math.round(w * 0.42)) : 0;
+    if (t && t.view) {
+      t.view.setBounds(htmlFull ? { x: 0, y: 0, width: w, height: h } : { x: 0, y: CHROME_H, width: w - cw, height: h - CHROME_H });
+    }
+    if (claude) {
+      if (cw) claude.setBounds({ x: w - cw, y: CHROME_H, width: cw, height: h - CHROME_H });
+      claude.setVisible(!!cw);
+    }
+    win.webContents.send('b:layout', { claude: cw, full: htmlFull });
+  }
+  win.on('resize', layout);
+  win.on('maximize', () => win.webContents.send('win:max', true));
+  win.on('unmaximize', () => win.webContents.send('win:max', false));
+  win.on('focus', () => { const t = active(); if (t && t.view && !popOpen) t.view.webContents.focus(); });
+
+  /* ---------- Zustand an die Leiste ---------- */
+  let stateT = null;
+  function pushStateSoon() { if (!stateT) stateT = setTimeout(pushState, 120); }
+  function pushState() {
+    clearTimeout(stateT); stateT = null;
+    if (win.isDestroyed()) return;
+    const t = active();
+    win.webContents.send('b:state', {
+      tabs: tabs.map((x) => ({ id: x.id, kind: x.kind, title: x.title, url: x.url, favicon: x.favicon, loading: x.loading, audible: x.audible, muted: x.muted, sleeping: x.sleeping })),
+      active: activeId,
+      url: t ? (t.kind === 'web' ? t.url : '') : '',
+      kind: t ? t.kind : '',
+      canBack: !!(t && t.canBack), canFwd: !!(t && t.canFwd), loading: !!(t && t.loading),
+      bookmarked: !!(t && t.url && isBookmarked(t.url)),
+      blocked: t && t.view ? (blockedBy.get(t.view.webContents.id) || 0) : 0,
+      zoom: t ? t.zoom : 1,
+      adblock: d.settings().adblock !== false,
+      claude: claudeOpen,
+      downloads: { active: downloads.filter((x) => x.state === 'progressing').length, total: downloads.length, progress: downloads.filter((x) => x.state === 'progressing').reduce((a, x) => a + (x.total ? x.got / x.total : 0), 0) }
+    });
+  }
+
+  /* ---------- Popup-Ebene ---------- */
+  function openPop(kind, data, rect) {
+    if (!win.contentView.children.includes(pop)) win.contentView.addChildView(pop);
+    else { win.contentView.removeChildView(pop); win.contentView.addChildView(pop); } // ganz nach oben
+    const [w, h] = win.getContentSize();
+    // Standardplätze
+    const R = rect || {
+      downloads: { x: w - 380, y: CHROME_H - 6, width: 370, height: 420 },
+      history: { x: w - 460, y: CHROME_H - 6, width: 450, height: Math.min(560, h - CHROME_H) },
+      menu: { x: w - 290, y: CHROME_H - 6, width: 280, height: 470 },
+      find: { x: w - 380, y: CHROME_H - 2, width: 370, height: 64 },
+      perm: { x: 110, y: CHROME_H - 6, width: 380, height: 170 }
+    }[kind] || { x: 0, y: CHROME_H, width: 300, height: 300 };
+    const r = { x: Math.max(0, Math.round(R.x)), y: Math.round(R.y), width: Math.round(R.width), height: Math.round(Math.min(R.height, h - R.y)) };
+    pop.setBounds(r);
+    popOpen = kind;
+    const extra = kind === 'downloads' ? { list: dlList() } : kind === 'history' ? { list: history.slice(-300).reverse() } : kind === 'menu' ? { zoom: (active() || {}).zoom || 1, adblock: d.settings().adblock !== false, dev: !!d.settings().dev, bookmarks: bookmarks.slice(0, 12) } : {};
+    pop.webContents.send('pop:show', { kind, ...extra, ...(data || {}), w: r.width, h: r.height });
+    if (kind !== 'suggest') pop.webContents.focus();
+  }
+  function closePop() {
+    if (!popOpen) return;
+    const was = popOpen;
+    popOpen = null;
+    pop.webContents.send('pop:hide');
+    setTimeout(() => { if (!popOpen) try { win.contentView.removeChildView(pop); } catch (e) { /* egal */ } }, 160);
+    if (was === 'find') { const t = active(); if (t && t.view) t.view.webContents.stopFindInPage('clearSelection'); }
+    if (was === 'perm' && pending.length) { /* nicht beantwortet = ablehnen */ const p = pending.shift(); p.cb(false); }
+    win.webContents.send('b:popClosed', was);
+  }
+  const sendPop = (c, x) => { if (popOpen) pop.webContents.send(c, x); };
+  pop.webContents.on('blur', () => { if (popOpen && popOpen !== 'suggest' && popOpen !== 'perm' && popOpen !== 'ai') setTimeout(() => { if (!pop.webContents.isFocused()) closePop(); }, 60); });
+  pop.webContents.on('before-input-event', (e, input) => { if (shortcut(input)) e.preventDefault(); });
+  function openFind() { openPop('find'); }
+
+  /* ---------- Rechtsklick auf Webseiten ---------- */
+  function contextMenu(t, p) {
+    const items = [];
+    if (p.linkURL) items.push(['link-tab', 'Link in neuem Tab öffnen'], ['link-copy', 'Link kopieren']);
+    if (p.mediaType === 'image' && p.srcURL) items.push(['img-tab', 'Bild in neuem Tab öffnen'], ['img-copy', 'Bild kopieren'], ['img-save', 'Bild speichern']);
+    if (p.selectionText) items.push(['copy', 'Kopieren'], ['search', `„${p.selectionText.trim().slice(0, 24)}${p.selectionText.trim().length > 24 ? '…' : ''}“ suchen`], ['claude-sel', 'Mit Claude erklären'], ['claude-tr', 'Mit Claude übersetzen']);
+    if (p.isEditable) items.push(['paste', 'Einfügen'], ['cut', 'Ausschneiden'], ['selectall', 'Alles auswählen']);
+    if (!items.length) items.push(['back', 'Zurück'], ['reload', 'Neu laden'], ['claude-page', 'Seite mit Claude zusammenfassen'], ['bookmark', isBookmarked(t.url) ? 'Lesezeichen entfernen' : 'Lesezeichen setzen']);
+    items.push(['inspect', 'Untersuchen']);
+    const [w, h] = win.getContentSize();
+    const H = items.length * 36 + 14, W = 250;
+    const vb = t.view.getBounds();
+    let x = vb.x + p.x, y = vb.y + p.y;
+    if (x + W > w) x = w - W - 6;
+    if (y + H > h) y = h - H - 6;
+    ctxParams = { t, p };
+    openPop('ctx', { items }, { x, y, width: W, height: H });
+  }
+  let ctxParams = null;
+  function ctxAction(id) {
+    const c = ctxParams; closePop();
+    if (!c) return;
+    const { t, p } = c;
+    const wc = t.view && t.view.webContents;
+    if (!wc) return;
+    switch (id) {
+      case 'link-tab': newTab({ url: p.linkURL, activate: false, after: t.id }); break;
+      case 'link-copy': clipboard.writeText(p.linkURL); break;
+      case 'img-tab': newTab({ url: p.srcURL, after: t.id }); break;
+      case 'img-copy': wc.copyImageAt(p.x, p.y); break;
+      case 'img-save': wc.downloadURL(p.srcURL); break;
+      case 'copy': wc.copy(); break;
+      case 'paste': wc.paste(); break;
+      case 'cut': wc.cut(); break;
+      case 'selectall': wc.selectAll(); break;
+      case 'search': newTab({ url: toUrl(p.selectionText.trim()), after: t.id }); break;
+      case 'claude-sel': ask('Erklärung', `Erkläre mir das bitte kurz:\n\n„${p.selectionText.trim().slice(0, 4000)}“\n\n(von ${t.url})`); break;
+      case 'claude-tr': ask('Übersetzung', `Übersetze ins Deutsche (wenn es schon Deutsch ist, ins Englische). Nur die Übersetzung:\n\n${p.selectionText.trim().slice(0, 4000)}`); break;
+      case 'claude-page': summarizePage(); break;
+      case 'back': if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); break;
+      case 'reload': wc.reload(); break;
+      case 'bookmark': toggleBookmark(); break;
+      case 'inspect': wc.inspectElement(p.x, p.y); break;
+    }
+  }
+
+  /* ---------- Claude ---------- */
+  function ensureClaude() {
+    if (claude) return;
+    claude = new WebContentsView({ webPreferences: { partition: 'persist:web', sandbox: true } });
+    claude.setBackgroundColor('#262624');
+    claude.webContents.loadURL('https://claude.ai/new');
+    claude.webContents.setWindowOpenHandler(({ url }) => { newTab({ url }); return { action: 'deny' }; });
+    claude.webContents.on('before-input-event', (e, input) => { if (shortcut(input)) e.preventDefault(); });
+    win.contentView.addChildView(claude);
+  }
+  function toggleClaude(force) {
+    claudeOpen = force != null ? !!force : !claudeOpen;
+    if (claudeOpen) ensureClaude();
+    layout();
+    pushState();
+    if (claudeOpen) claude.webContents.focus();
+  }
+  // Text in das Eingabefeld von claude.ai schreiben (und absenden)
+  async function askClaude(text, send = true) {
+    toggleClaude(true);
+    const wc = claude.webContents;
+    const run = async () => {
+      try {
+        // Neuer Chat, damit die Frage nicht in einem alten Gespräch landet
+        if (!/claude\.ai\/new/.test(wc.getURL())) { await wc.loadURL('https://claude.ai/new'); }
+        const ok = await wc.executeJavaScript(`(async () => {
+          for (let i = 0; i < 40; i++) {
+            const el = document.querySelector('[contenteditable="true"].ProseMirror, div[contenteditable="true"]');
+            if (el) {
+              el.focus();
+              document.execCommand('insertText', false, ${JSON.stringify(text)});
+              ${send ? `await new Promise(r => setTimeout(r, 350));
+              const b = document.querySelector('button[aria-label*="Send"], button[aria-label*="senden"], button[aria-label*="Nachricht senden"]');
+              if (b && !b.disabled) b.click();` : ''}
+              return true;
+            }
+            await new Promise(r => setTimeout(r, 250));
+          }
+          return false;
+        })()`, true);
+        if (!ok) { clipboard.writeText(text); win.webContents.send('b:toast', 'Text kopiert – in Claude einfügen (Strg+V)'); }
+      } catch (e) { clipboard.writeText(text); win.webContents.send('b:toast', 'Text kopiert – in Claude einfügen (Strg+V)'); }
+    };
+    if (wc.isLoading()) wc.once('did-stop-loading', run); else run();
+  }
+  /* ---------- Sofort-KI über die Claude-API (wenn ein Schlüssel eingetragen ist) ---------- */
+  let aiSeq = 0;
+  const hasKey = () => !!(d.settings().claudeKey || '').trim();
+  async function aiAnswer(title, prompt, followUp) {
+    const seq = ++aiSeq;
+    const [w] = win.getContentSize();
+    const cw = claudeOpen ? Math.min(CLAUDE_W, Math.round(w * 0.42)) : 0;
+    openPop('ai', { title, loading: true, followUp }, { x: w - cw - 470, y: CHROME_H - 6, width: 460, height: 220 });
+    let text = '';
+    try {
+      const res = await enet.fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': d.settings().claudeKey.trim(), 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({
+          model: d.settings().claudeModel || 'claude-haiku-5-5',
+          max_tokens: 1500,
+          stream: true,
+          system: 'Du bist die KI im DashOS-Browser. Antworte auf Deutsch, kurz, klar und gut gegliedert (Markdown erlaubt: **fett**, Listen). Keine Einleitungsfloskeln.',
+          messages: [{ role: 'user', content: prompt }]
+        })
+      });
+      if (!res.ok) {
+        const err = await res.text().catch(() => '');
+        const msg = res.status === 401 ? 'Der Claude-Schlüssel stimmt nicht. Bitte in den Einstellungen prüfen.' : res.status === 429 ? 'Gerade zu viele Anfragen – kurz warten.' : `Claude antwortet nicht (Fehler ${res.status}).`;
+        log('KI-Fehler', res.status, err.slice(0, 200));
+        if (seq === aiSeq) sendPop('ai:done', { error: msg });
+        return;
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done || seq !== aiSeq) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const block = buf.slice(0, i); buf = buf.slice(i + 2);
+          const line = block.split('\n').find((l) => l.startsWith('data: '));
+          if (!line) continue;
+          try {
+            const ev = JSON.parse(line.slice(6));
+            if (ev.type === 'content_block_delta' && ev.delta && ev.delta.text) { text += ev.delta.text; sendPop('ai:chunk', ev.delta.text); }
+          } catch (e) { /* unvollständig */ }
+        }
+      }
+      if (seq === aiSeq) sendPop('ai:done', { text });
+    } catch (e) {
+      log('KI:', e.message);
+      if (seq === aiSeq) sendPop('ai:done', { error: 'Keine Verbindung zu Claude.' });
+    }
+  }
+  // Alles, was „Claude fragen“ heißt, läuft hier durch: mit Schlüssel sofort, sonst Seitenleiste
+  function ask(title, prompt) {
+    if (hasKey()) aiAnswer(title, prompt, prompt);
+    else askClaude(prompt);
+  }
+
+  async function pageText(t) {
+    try {
+      return await t.view.webContents.executeJavaScript(`(() => {
+        const m = document.querySelector('article, main') || document.body;
+        return (m.innerText || '').replace(/\\n{3,}/g, '\\n\\n').slice(0, 14000);
+      })()`, true);
+    } catch (e) { return ''; }
+  }
+  async function summarizePage() {
+    const t = active();
+    if (!t || t.kind !== 'web' || !t.view) { toggleClaude(true); return; }
+    const txt = await pageText(t);
+    ask('Zusammenfassung', `Fasse mir diese Webseite kurz und übersichtlich auf Deutsch zusammen (die wichtigsten Punkte als Liste):\n\nTitel: ${t.title}\nAdresse: ${t.url}\n\n${txt}`);
+  }
+
+  /* ---------- Vorschläge für die Adressleiste ---------- */
+  let sugSeq = 0;
+  async function suggest(q, rect) {
+    const seq = ++sugSeq;
+    q = String(q || '').trim();
+    if (!q) { if (popOpen === 'suggest') closePop(); return; }
+    const low = q.toLowerCase();
+    const seen = new Set();
+    const local = [];
+    for (const b of bookmarks) if ((b.url + ' ' + b.title).toLowerCase().includes(low) && !seen.has(b.url)) { seen.add(b.url); local.push({ type: 'bookmark', url: b.url, title: b.title }); }
+    for (let i = history.length - 1; i >= 0 && local.length < 6; i--) {
+      const h = history[i];
+      if ((h.url + ' ' + h.title).toLowerCase().includes(low) && !seen.has(h.url)) { seen.add(h.url); local.push({ type: 'history', url: h.url, title: h.title }); }
+    }
+    const show = (web) => {
+      if (seq !== sugSeq) return;
+      const items = [{ type: 'go', text: q, url: toUrl(q) }].concat(local.slice(0, 5), web.slice(0, 5).filter((s) => s.toLowerCase() !== low).map((s) => ({ type: 'search', text: s, url: toUrl(s) })));
+      items.push({ type: 'claude', text: q });
+      openPop('suggest', { items }, { x: rect.x, y: rect.y, width: rect.width, height: Math.min(items.length * 44 + 16, 480) });
+    };
+    show([]);
+    if (/^https?:|^[^\s]+\.[a-z]{2,}(\/|$)/i.test(q)) return;
+    try {
+      const r = await enet.fetch('https://suggestqueries.google.com/complete/search?client=chrome&hl=de&q=' + encodeURIComponent(q));
+      const j = await r.json();
+      show(Array.isArray(j[1]) ? j[1] : []);
+    } catch (e) { /* offline: nur lokale Vorschläge */ }
+  }
+
+  /* ---------- IPC von der Leiste und den Popups ---------- */
+  const fromChrome = (e) => e.sender === win.webContents;
+  const fromPop = (e) => e.sender === pop.webContents;
+  const fromNewtab = (e) => { const t = byWc(e.sender); return t && t.kind === 'newtab' ? t : null; };
+  const H = {
+    'b:new': () => { newTab(); setTimeout(focusAddress, 60); },
+    'b:activate': (id) => activate_(id),
+    'b:close': (id) => closeTab(id),
+    'b:move': (id, to) => { const i = tabs.findIndex((x) => x.id === id); if (i < 1 || to < 1) return; const [t] = tabs.splice(i, 1); tabs.splice(Math.min(to, tabs.length), 0, t); pushState(); },
+    'b:go': (text) => { const t = active(); if (t) navigate(t, text); closePop(); },
+    'b:back': () => { const wc = active() && active().view && active().view.webContents; if (wc && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); },
+    'b:fwd': () => { const wc = active() && active().view && active().view.webContents; if (wc && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); },
+    'b:reload': () => { const t = active(); if (!t) return; if (t.error && t.view) { t.view.webContents.loadURL(t.error.url); return; } if (t.view) t.loading ? t.view.webContents.stop() : t.view.webContents.reload(); },
+    'b:home': () => { const t = tabs.find((x) => x.kind === 'dash'); if (t) activate_(t.id); },
+    'b:mute': (id) => { const t = byId(id); if (!t) return; t.muted = !t.muted; if (t.view) t.view.webContents.setAudioMuted(t.muted); pushState(); },
+    'b:bookmark': toggleBookmark,
+    'b:claude': () => toggleClaude(),
+    'b:summarize': summarizePage,
+    'b:suggest': (q, rect) => suggest(q, rect),
+    'b:sugKey': (dir) => sendPop('sug:key', dir),
+    'b:pop': (kind, rect) => { if (popOpen === kind) closePop(); else openPop(kind, null, rect); },
+    'b:popClose': () => closePop(),
+    'b:tabMenu': (id, rect) => { tabMenuId = id; openPop('ctx', { items: [['t-reload', 'Neu laden'], ['t-dup', 'Duplizieren'], ['t-mute', byId(id) && byId(id).muted ? 'Ton an' : 'Stummschalten'], ['t-sleep', 'Schlafen legen'], ['t-close', 'Schließen'], ['t-others', 'Andere Tabs schließen']] }, rect); },
+    'b:focusPage': () => { closePop(); const t = active(); if (t && t.view) t.view.webContents.focus(); }
+  };
+  let tabMenuId = null;
+  for (const [ch, fn] of Object.entries(H)) ipcMain.on(ch, (e, ...a) => { if (fromChrome(e) || fromPop(e)) fn(...a); });
+
+  ipcMain.on('pop:size', (e, h) => {
+    if (!fromPop(e) || !popOpen || popOpen === 'suggest') return;
+    const b = pop.getBounds();
+    const [, wh] = win.getContentSize();
+    pop.setBounds({ ...b, height: Math.max(60, Math.min(+h || b.height, wh - b.y - 8)) });
+  });
+  ipcMain.on('pop:action', (e, kind, a, b) => {
+    if (!fromPop(e)) return;
+    const t = active();
+    if (kind === 'ctx') {
+      if (String(a).startsWith('t-')) {
+        const tt = byId(tabMenuId); closePop();
+        if (!tt) return;
+        if (a === 't-reload' && tt.view) tt.view.webContents.reload();
+        if (a === 't-dup' && tt.kind === 'web') newTab({ url: tt.url, after: tt.id });
+        if (a === 't-mute') H['b:mute'](tt.id);
+        if (a === 't-sleep') sleep(tt);
+        if (a === 't-close') closeTab(tt.id);
+        if (a === 't-others') tabs.filter((x) => x.id !== tt.id && x.kind !== 'dash').forEach((x) => closeTab(x.id));
+        return;
+      }
+      ctxAction(a);
+    } else if (kind === 'go') { closePop(); if (t) navigate(t, a); }
+    else if (kind === 'newtab') { closePop(); newTab({ url: a }); }
+    else if (kind === 'claude') { if (popOpen !== 'ai') closePop(); setTimeout(() => ask('Claude', a), popOpen ? 170 : 0); }
+    else if (kind === 'ai-chat') { closePop(); askClaude(a); }
+    else if (kind === 'ai-copy') { clipboard.writeText(String(a || '')); }
+    else if (kind === 'find') { if (t && t.view) { if (a) t.view.webContents.findInPage(a, { forward: b !== false, findNext: true }); else t.view.webContents.stopFindInPage('clearSelection'); } }
+    else if (kind === 'perm') answerPerm(a, b);
+    else if (kind === 'dl-open') { const x = downloads.find((y) => y.id === a); if (x && x.state === 'completed') shell.openPath(x.path); }
+    else if (kind === 'dl-show') { const x = downloads.find((y) => y.id === a); if (x) shell.showItemInFolder(x.path); }
+    else if (kind === 'dl-cancel') { const x = downloads.find((y) => y.id === a); if (x && x.item) x.item.cancel(); }
+    else if (kind === 'menu') {
+      // Zoom und Werbeblocker: Menü bleibt offen
+      if (a === 'zoomin' || a === 'zoomout' || a === 'zoomreset') { zoom(t, a === 'zoomin' ? 0.1 : a === 'zoomout' ? -0.1 : 0); return; }
+      if (a === 'adblock') { const on = d.settings().adblock === false; d.saveSettings({ adblock: on }); setAdblock(on); pushState(); return; }
+      closePop();
+      if (a === 'newtab') newTab();
+      else if (a === 'zoomin') zoom(t, 0.1);
+      else if (a === 'zoomout') zoom(t, -0.1);
+      else if (a === 'zoomreset') zoom(t, 0);
+      else if (a === 'print' && t && t.view) t.view.webContents.print();
+      else if (a === 'history') setTimeout(() => openPop('history'), 180);
+      else if (a === 'downloads') setTimeout(() => openPop('downloads'), 180);
+      else if (a === 'find') setTimeout(openFind, 180);
+      else if (a === 'devtools' && t && t.view) t.view.webContents.toggleDevTools();
+      else if (a === 'settings') d.openSettings();
+      else if (a === 'adblock') { const on = d.settings().adblock === false; d.saveSettings({ adblock: on }); setAdblock(on); pushState(); }
+      else if (a === 'sleepall') tabs.forEach((x) => { if (x.id !== activeId) sleep(x); });
+      else if (a === 'clear') clearData();
+      else if (a === 'claude') toggleClaude(true);
+      else if (a === 'artifacts') newTab({ url: 'https://claude.ai/artifacts' });
+      else if (a === 'summarize') summarizePage();
+      else if (a === 'bm' && b) newTab({ url: b });
+    }
+  });
+
+  // Neuer-Tab-Seite (eingeschränkte Schnittstelle)
+  ipcMain.handle('nt:data', (e) => {
+    if (!fromNewtab(e)) return null;
+    const s = d.settings();
+    const tiles = bookmarks.slice(0, 8).map((b) => ({ url: b.url, title: b.title }));
+    for (const x of topSites(12)) if (tiles.length < 8 && !tiles.some((y) => y.url === x.url)) tiles.push(x);
+    const artifacts = bookmarks.filter((b) => /claude\.(ai|site)\/.*artifact/i.test(b.url)).slice(0, 8).map((b) => ({ url: b.url, title: b.title }));
+    return { name: s.name || '', tiles: tiles.filter((x) => !artifacts.some((y) => y.url === x.url)), artifacts, ai: hasKey(), recent: history.slice(-6).reverse(), music: d.music(), weather: d.weather(), engine: s.searchEngine || 'google' };
+  });
+  ipcMain.on('nt:go', (e, text) => { const t = fromNewtab(e); if (t) navigate(t, text); });
+  ipcMain.on('nt:open', (e, url) => { const t = fromNewtab(e); if (t && /^https?:/.test(url)) navigate(t, url); });
+  ipcMain.on('nt:claude', (e, text) => { if (fromNewtab(e)) ask('Claude', String(text || '').slice(0, 8000)); });
+  ipcMain.on('nt:removeTile', (e, url) => {
+    if (!fromNewtab(e)) return;
+    bookmarks = bookmarks.filter((b) => b.url !== url);
+    writeJson('bookmarks.json', bookmarks);
+    d.saveSettings({ hiddenTiles: [...(d.settings().hiddenTiles || []), url].slice(-50) });
+  });
+
+  async function clearData() {
+    const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Löschen', 'Abbrechen'], defaultId: 1, cancelId: 1, title: 'Browserdaten löschen', message: 'Verlauf, Cookies und Cache löschen?', detail: 'Du wirst auf allen Webseiten abgemeldet.' });
+    if (r.response !== 0) return;
+    history = []; writeJson('history.json', history);
+    await web.clearStorageData();
+    await web.clearCache();
+    win.webContents.send('b:toast', 'Browserdaten gelöscht');
+  }
+
+  /* ---------- Start ---------- */
+  win.webContents.on('before-input-event', (e, input) => { if (shortcut(input)) e.preventDefault(); });
+  win.webContents.on('did-finish-load', () => { pushState(); layout(); });
+  const dashTab = newTab({ kind: 'dash', activate: true });
+  // letzte Sitzung wiederherstellen (schlafend, lädt erst beim Anklicken)
+  const saved = readJson('session.json', []);
+  for (const s of saved) if (s && /^https?:/.test(s.url)) {
+    const t = { id: nextId++, kind: 'web', url: s.url, title: s.title || s.url, favicon: s.favicon || '', loading: false, audible: false, muted: false, sleeping: true, lastActive: 0, zoom: 1, canBack: false, canFwd: false, view: null, error: null };
+    tabs.push(t);
+  }
+  setInterval(saveSession, 15000);
+  function saveSession() { writeJson('session.json', tabs.filter((t) => t.kind === 'web' && t.url).map((t) => ({ url: t.url, title: t.title, favicon: t.favicon }))); }
+  startBlocker();
+
+  return {
+    win,
+    dashTab,
+    dashWC: () => dashTab.view && dashTab.view.webContents,
+    showDash() { activate_(dashTab.id); },
+    isDashActive: () => activeId === dashTab.id,
+    openUrl(url) { newTab({ url }); },
+    // vorhandenen Tab mit dieser Seite nach vorne holen, sonst neu öffnen
+    focusOrOpen(url) {
+      let host = ''; try { host = new URL(url).host; } catch (e) { /* egal */ }
+      const t = tabs.find((x) => x.kind === 'web' && x.url && (() => { try { return new URL(x.url).host === host; } catch (e) { return false; } })());
+      if (t) activate_(t.id); else newTab({ url });
+    },
+    isWebContents: (wc) => tabs.some((t) => t.kind === 'web' && t.view && t.view.webContents === wc) || (claude && claude.webContents === wc),
+    layout, pushState, saveSession, toggleClaude, askClaude,
+    allViews: () => [win.webContents, pop.webContents].concat(tabs.filter((t) => t.view && t.kind !== 'web').map((t) => t.view.webContents)),
+    setAdblock,
+    clearData,
+    async testKey() {
+      if (!hasKey()) return { ok: false, msg: 'Kein Schlüssel eingetragen' };
+      try {
+        const r = await enet.fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': d.settings().claudeKey.trim(), 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: d.settings().claudeModel || 'claude-haiku-5-5', max_tokens: 5, messages: [{ role: 'user', content: 'Hi' }] }) });
+        return r.ok ? { ok: true, msg: 'Verbunden' } : { ok: false, msg: r.status === 401 ? 'Schlüssel ungültig' : `Fehler ${r.status}` };
+      } catch (e) { return { ok: false, msg: 'Keine Verbindung' }; }
+    },
+    stats: () => ({ tabs: tabs.length, awake: tabs.filter((t) => t.view).length, sleeping: tabs.filter((t) => !t.view).length, blocked: [...blockedBy.values()].reduce((a, b) => a + b, 0) })
+  };
+}
+
+module.exports = { createBrowser, CHROME_H };

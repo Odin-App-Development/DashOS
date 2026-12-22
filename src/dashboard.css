@@ -387,6 +387,15 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rg
 .seg button:active { transform: scale(.92); }
 .seg button:focus-visible { border-radius: 16px; outline-offset: 0; }
 
+/* Browser & KI */
+.key-wrap { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.key-wrap .field { width: 220px; }
+.key-wrap [hidden] { display: none; }
+.key-msg { flex-basis: 100%; display: flex; justify-content: flex-end; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; padding-right: 6px; }
+.key-msg:empty { display: none; }
+.key-msg.bad { color: #c4453f; }
+.key-msg svg { width: 18px; height: 18px; padding: 3px; border-radius: 50%; background: var(--text); fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
 /* PC-Status */
 .pc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
 .pc-card { padding: 24px 26px; display: flex; flex-direction: column; min-height: 230px; }
@@ -718,3 +727,8 @@ body.onb-open .update-pill { visibility: hidden; }
   .blob { animation: none !important; }
   .onb-logo .ol-w { stroke-dashoffset: 0; }
 }
+
+/* Als Tab im DashOS-Browser: Titelleiste kommt vom Browser */
+.embedded .titlebar { display: none; }
+.embedded .app { grid-template-rows: 0 minmax(0, 1fr); }
+.embedded .side { padding-top: 14px; }

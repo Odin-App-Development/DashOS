@@ -21,6 +21,7 @@ if (!gotLock) app.exit(0);
 const { startMedia } = require('./media');
 const { startVoice, modelPath } = require('./voice');
 const { getWeather, getLyrics, getCover } = require('./services');
+const { createBrowser } = require('./browser');
 const { startDesk } = require('./desk');
 
 /* ---------------- Protokoll + Absturzschutz ---------------- */
@@ -47,7 +48,9 @@ const DEV_HASH = '695354485072ddd2937262b3a930df70c8e5e487fe07183d11f173241ca438
 const AUTOSTART = { args: ['--hidden'] };
 
 let dockWin = null;
-let dashWin = null;
+let dashWin = null;   // Browser-Fenster (Dashboard ist sein erster Tab)
+let browser = null;
+const dashWC = () => (browser && browser.dashWC()) || null;
 let splashWin = null;
 let taskWin = null;
 let lyricsWin = null;
@@ -64,7 +67,13 @@ let tray = null;
 let quitting = false;
 let updateState = { status: 'idle', version: null, percent: 0 };
 
-if (gotLock) app.on('second-instance', () => openDashboard());
+// Zweiter Start (oder ein Link aus einem anderen Programm): DashOS nach vorne, Link als Tab
+const urlArg = (argv) => (argv || []).find((a) => /^https?:\/\//i.test(a));
+if (gotLock) app.on('second-instance', (_e, argv) => {
+  openDashboard();
+  const u = urlArg(argv);
+  if (u && browser) browser.openUrl(u);
+});
 
 /* ---------------- Einstellungen (sicher gespeichert) ---------------- */
 
@@ -97,6 +106,12 @@ const DEFAULTS = {
   devStart: false,
   taskbarMode: 'windows', // 'windows' | 'win11' | 'own'
   barPins: [],
+  adblock: true,
+  searchEngine: 'google',
+  sleepAfter: 10,
+  hiddenTiles: [],
+  claudeKey: '',          // optional: eigener Claude-API-Schlüssel für Sofort-Antworten
+  claudeModel: 'claude-haiku-5-5',
   startPins: null // null = noch nie angepasst -> Vorschläge
 };
 let settings = { ...DEFAULTS };
@@ -147,7 +162,8 @@ function saveSettings() {
   broadcast('settings', publicSettings());
   updateTrayMenu();
 }
-const publicSettings = () => ({ ...settings });
+// Der Claude-Schlüssel verlässt das Hauptprogramm nie – Fenster sehen nur, ob einer da ist
+const publicSettings = () => ({ ...settings, claudeKey: settings.claudeKey ? '•gespeichert' : '' });
 
 /* ---------------- Fenster: gemeinsame Helfer ---------------- */
 
@@ -406,9 +422,9 @@ function setReactive(on) {
   else if (alive(audioWin)) { audioWin.destroy(); audioWin = null; }
 }
 ipcMain.on('audio:level', (_e, lv) => {
-  for (const w of [dashWin, lyricsWin]) {
-    if (alive(w) && w.isVisible()) w.webContents.send('audio:level', lv);
-  }
+  if (alive(lyricsWin) && lyricsWin.isVisible()) lyricsWin.webContents.send('audio:level', lv);
+  const wc = dashWC();
+  if (wc && alive(dashWin) && dashWin.isVisible() && browser.isDashActive()) wc.send('audio:level', lv);
 });
 ipcMain.on('audio:error', (_e, m) => log('Audio-Mithören:', m));
 
@@ -611,40 +627,54 @@ function pollNet() {
 
 let hideDashT = null;
 function createDashboard(show) {
-  dashWin = new BrowserWindow({
-    width: 1240, height: 780, minWidth: 900, minHeight: 600,
-    frame: false, show: false, backgroundColor: '#f2f2f3', icon: ICON, title: 'DashOS',
-    webPreferences: { preload: path.join(__dirname, 'preload.js') }
+  browser = createBrowser({
+    src: path.join(__dirname, 'src'),
+    preload: path.join(__dirname, 'preload.js'),
+    dataDir: DATA(),
+    icon: ICON,
+    log,
+    settings: () => settings,
+    saveSettings: (patch) => { settings = cleanSettings({ ...settings, ...patch }); saveSettings(); },
+    onDashLoad: () => {},
+    openSettings: () => openDashboard('settings'),
+    music: () => (lastMusic && lastMusic.ready && lastMusic.title ? { title: lastMusic.title, artist: lastMusic.artist, playing: !!lastMusic.playing, art: lastMusic.art || '' } : null),
+    weather: () => (weather ? { temp: weather.temp, text: weather.text } : null)
   });
-  dashWin.loadFile(path.join(__dirname, 'src', 'dashboard.html'));
-  guard(dashWin, 'Dashboard');
+  dashWin = browser.win;
+  guard(dashWin, 'Browser-Leiste');
   ['show', 'resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach((ev) => dashWin.on(ev, roundDash));
-  dashWin.on('maximize', () => dashWin.webContents.send('win:max', true));
-  dashWin.on('unmaximize', () => dashWin.webContents.send('win:max', false));
   dashWin.once('ready-to-show', () => { if (show) openDashboard(); });
   dashWin.on('close', (e) => {
     if (quitting) return;
     e.preventDefault();
-    dashWin.webContents.send('dash:closing');
+    const wc = dashWC();
+    if (wc) wc.send('dash:closing');
+    browser.saveSession();
     clearTimeout(hideDashT);
-    hideDashT = setTimeout(() => { if (alive(dashWin)) dashWin.hide(); }, 260);
+    hideDashT = setTimeout(() => { if (alive(dashWin)) dashWin.hide(); }, 200);
   });
-  dashWin.on('closed', () => { dashWin = null; });
+  dashWin.on('closed', () => { dashWin = null; browser = null; });
 }
 
+// Browser öffnen; mit page (z. B. 'settings') direkt den DashOS-Tab auf dieser Seite
 function openDashboard(page) {
   clearTimeout(hideDashT); // Schließen gerade erst geklickt? Dann bleibt es offen
   if (!alive(dashWin)) createDashboard(false);
   if (dashWin.isMinimized()) dashWin.restore();
+  const wasVisible = dashWin.isVisible();
   dashWin.show();
   dashWin.focus();
-  dashWin.webContents.send('dash:opened', page || null);
+  if (page || !wasVisible) browser.showDash();
+  const wc = dashWC();
+  if (wc) wc.send('dash:opened', page || null);
 }
 
 function broadcast(channel, data) {
-  for (const w of [dockWin, dashWin, taskWin, lyricsWin, barWin, startWin]) {
+  for (const w of [dockWin, taskWin, lyricsWin, barWin, startWin]) {
     if (alive(w)) w.webContents.send(channel, data);
   }
+  const wc = dashWC();
+  if (wc && !wc.isDestroyed()) wc.send(channel, data);
 }
 
 /* ---------------- Musik + Lyrics ---------------- */
@@ -893,7 +923,8 @@ ipcMain.handle('dev:lock', () => {
 const isDev = () => !!settings.dev;
 const startAllowed = () => (isDev() && settings.devStart) || settings.taskbarMode === 'own';
 function winByName(name) {
-  return { dashboard: dashWin, dock: dockWin, taskbar: taskWin, lyrics: lyricsWin, start: startWin, audio: audioWin, bar: barWin }[name];
+  if (name === 'dashboard') return dashWC() ? { webContents: dashWC(), isDestroyed: () => dashWC().isDestroyed() } : null;
+  return { browser: dashWin, dock: dockWin, taskbar: taskWin, lyrics: lyricsWin, start: startWin, audio: audioWin, bar: barWin }[name];
 }
 ipcMain.on('dev:devtools', (_e, name) => {
   if (!isDev()) return;
@@ -903,7 +934,7 @@ ipcMain.on('dev:devtools', (_e, name) => {
 ipcMain.on('dev:reload', () => {
   if (!isDev()) return;
   for (const w of [dockWin, taskWin, lyricsWin, startWin, barWin, ...wallWins]) if (alive(w)) w.reload();
-  if (alive(dashWin)) setTimeout(() => alive(dashWin) && dashWin.reload(), 300);
+  if (alive(dashWin)) setTimeout(() => { if (dashWC()) dashWC().reload(); if (alive(dashWin)) dashWin.webContents.reload(); }, 300);
 });
 ipcMain.on('dev:folder', () => { if (isDev()) shell.openPath(DATA()); });
 ipcMain.on('dev:restartHelpers', () => {
@@ -1163,7 +1194,9 @@ ipcMain.on('start:open', (_e, p) => {
 });
 ipcMain.on('start:web', (_e, text) => {
   if (!startAllowed() || typeof text !== 'string' || !text.trim()) return;
-  shell.openExternal('https://www.google.com/search?q=' + encodeURIComponent(text.trim().slice(0, 500)));
+  // Websuche im eigenen Browser
+  openDashboard();
+  if (browser) browser.openUrl('https://www.google.com/search?q=' + encodeURIComponent(text.trim().slice(0, 500)));
   if (alive(startWin)) startWin.hide();
 });
 ipcMain.on('start:hide', () => { if (alive(startWin)) startWin.hide(); if (alive(barWin)) barWin.webContents.send('bar:start', false); });
@@ -1190,6 +1223,45 @@ ipcMain.on('start:action', (_e, name) => {
   else if (name === 'quit-dashos') { quitting = true; app.quit(); }
 });
 
+/* ---------------- Browser-Einstellungen aus dem Dashboard ---------------- */
+const fromDash = (e) => dashWC() && e.sender === dashWC();
+// DashOS bei Windows als Browser anmelden (nur für den aktuellen Benutzer), dann die Windows-Auswahl öffnen
+function registerAsBrowser() {
+  if (process.platform !== 'win32') return;
+  const exe = process.execPath;
+  const q = (v) => '"' + String(v).replace(/"/g, '\\"') + '"';
+  const base = 'HKCU\\Software\\Clients\\StartMenuInternet\\DashOS';
+  const cmds = [
+    ['HKCU\\Software\\Classes\\DashOSHTML', '', 'DashOS Webseite'],
+    ['HKCU\\Software\\Classes\\DashOSHTML\\DefaultIcon', '', `${exe},0`],
+    ['HKCU\\Software\\Classes\\DashOSHTML\\shell\\open\\command', '', `"${exe}" "%1"`],
+    [base, '', 'DashOS'],
+    [base + '\\DefaultIcon', '', `${exe},0`],
+    [base + '\\shell\\open\\command', '', `"${exe}"`],
+    [base + '\\Capabilities', 'ApplicationName', 'DashOS'],
+    [base + '\\Capabilities', 'ApplicationDescription', 'Der cleane, sparsame Browser'],
+    [base + '\\Capabilities', 'ApplicationIcon', `${exe},0`],
+    [base + '\\Capabilities\\StartMenu', 'StartMenuInternet', 'DashOS'],
+    [base + '\\Capabilities\\URLAssociations', 'http', 'DashOSHTML'],
+    [base + '\\Capabilities\\URLAssociations', 'https', 'DashOSHTML'],
+    [base + '\\Capabilities\\FileAssociations', '.html', 'DashOSHTML'],
+    [base + '\\Capabilities\\FileAssociations', '.htm', 'DashOSHTML'],
+    ['HKCU\\Software\\RegisteredApplications', 'DashOS', 'Software\\Clients\\StartMenuInternet\\DashOS\\Capabilities']
+  ];
+  let left = cmds.length;
+  for (const [key, name, val] of cmds) {
+    const args = name ? `/v ${q(name)}` : '/ve';
+    exec(`reg add ${q(key)} ${args} /t REG_SZ /d ${q(val)} /f`, { windowsHide: true }, (err) => {
+      if (err) log('Standardbrowser:', err.message);
+      if (--left === 0) shell.openExternal('ms-settings:defaultapps?registeredAppUser=DashOS');
+    });
+  }
+}
+ipcMain.on('browser:default', (e) => { if (fromDash(e)) registerAsBrowser(); });
+ipcMain.on('browser:clear', (e) => { if (fromDash(e) && browser) browser.clearData(); });
+ipcMain.handle('ai:test', (e) => (fromDash(e) && browser ? browser.testKey() : { ok: false, msg: '' }));
+ipcMain.handle('browser:stats', (e) => (fromDash(e) && browser ? browser.stats() : null));
+
 /* ---------------- IPC ---------------- */
 
 ipcMain.on('dock:interactive', (_e, on) => { if (alive(dockWin)) dockWin.setIgnoreMouseEvents(!on, { forward: true }); });
@@ -1212,10 +1284,10 @@ ipcMain.on('win:close', () => alive(dashWin) && dashWin.close());
 ipcMain.on('win:fullscreen', () => {
   if (!alive(dashWin)) return;
   dashWin.setFullScreen(!dashWin.isFullScreen());
-  setTimeout(() => alive(dashWin) && dashWin.webContents.send('win:fullscreen', dashWin.isFullScreen()), 300);
+  setTimeout(() => { if (dashWC()) dashWC().send('win:fullscreen', alive(dashWin) && dashWin.isFullScreen()); }, 300);
 });
 ipcMain.on('music:cmd', (_e, cmd, arg) => media && media.send(cmd, arg));
-ipcMain.on('music:open', () => shell.openExternal(YT_URL));
+ipcMain.on('music:open', () => { openDashboard(); if (browser) browser.focusOrOpen(YT_URL); });
 ipcMain.on('explorer:open', () => shell.openPath(os.homedir()));
 ipcMain.on('app:quit', () => { quitting = true; app.quit(); });
 ipcMain.on('update:install', () => { if (updateState.status === 'ready') showUpdateScreen(); });
@@ -1240,6 +1312,8 @@ ipcMain.handle('settings:set', (_e, patch) => {
   if (!patch || typeof patch !== 'object') return publicSettings();
   patch = { ...patch };
   LOCKED_KEYS.forEach((k) => delete patch[k]); // Entwicklermodus nur per Passwort
+  if (patch.claudeKey === '•gespeichert') delete patch.claudeKey;
+  if ('claudeKey' in patch) patch.claudeKey = String(patch.claudeKey || '').trim().slice(0, 300);
   const cityChanged = 'city' in patch && patch.city !== settings.city;
   settings = cleanSettings({ ...settings, ...patch });
   saveSettings();
@@ -1261,6 +1335,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
     lyricsWin.setBounds(lyricsBounds(settings.lyricsMode, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), true);
   }
   if ('devStart' in patch) applyStartShortcut();
+  if ('adblock' in patch && browser) browser.setAdblock(settings.adblock !== false);
   if ('taskbarMode' in patch) setTaskbarMode(settings.taskbarMode);
   if ('barPins' in patch) sendBarWins();
   return publicSettings();
@@ -1272,7 +1347,7 @@ function updateTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Dashboard öffnen', click: () => openDashboard() },
-    { label: 'YouTube Music öffnen', click: () => shell.openExternal(YT_URL) },
+    { label: 'YouTube Music öffnen', click: () => { openDashboard(); if (browser) browser.focusOrOpen(YT_URL); } },
     { label: 'Lyrics auf dem Bildschirm', type: 'checkbox', checked: !!settings.lyricsWidget, click: (i) => { settings.lyricsWidget = i.checked; saveSettings(); setLyricsWidget(i.checked); } },
     { type: 'separator' },
     { label: 'DashOS beenden', click: () => { quitting = true; app.quit(); } }
@@ -1293,11 +1368,19 @@ const RUN_MARK = () => path.join(DATA(), 'laeuft');
 if (gotLock) {
   // Sicherheit: keine fremden Seiten in DashOS-Fenstern, keine neuen Fenster
   app.on('web-contents-created', (_e, wc) => {
-    wc.on('will-navigate', (e) => e.preventDefault());
-    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // Webseiten im Browser dürfen natürlich navigieren – nur DashOS-eigene Fenster nicht
+    const isWeb = () => wc.session === session.fromPartition('persist:web');
+    wc.on('will-navigate', (e) => { if (!isWeb()) e.preventDefault(); });
+    if (!isWeb()) wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    // Kopierschutz-Baustein (Widevine) für Netflix & Co. – gibt es nur in der castlabs-Version von Electron
+    try {
+      const { components } = require('electron');
+      // im Hintergrund laden, damit der Start nicht wartet
+      if (components && components.whenReady) components.whenReady().then(() => log('Widevine bereit:', JSON.stringify(components.status()))).catch((e) => log('Widevine:', e && e.message));
+    } catch (e) { log('Widevine nicht verfügbar:', e.message); }
     Menu.setApplicationMenu(null); // keine versteckten Tastenkürzel wie Strg+W oder Strg+R
     loadSettings();
     if (fs.existsSync(RUN_MARK())) log('Hinweis: DashOS wurde beim letzten Mal nicht sauber beendet');
@@ -1332,7 +1415,8 @@ if (gotLock) {
 
     createDock();
     createSplash(splashText);
-    createDashboard(!settings.onboarded); // neue Nutzer sehen gleich die Einrichtung
+    createDashboard(!settings.onboarded || !!urlArg(process.argv)); // neue Nutzer sehen gleich die Einrichtung
+    if (urlArg(process.argv)) setTimeout(() => browser && browser.openUrl(urlArg(process.argv)), 600);
     createTray();
     setupUpdates();
 
@@ -1364,6 +1448,7 @@ if (gotLock) {
   });
 
   app.on('before-quit', () => {
+    try { if (browser) browser.saveSession(); } catch (e) { /* egal */ }
     if (!quitting) log('DashOS wird beendet');
     quitting = true;
     // Helfer räumen selbst auf (Taskleiste, Hintergrund) und beenden sich dann

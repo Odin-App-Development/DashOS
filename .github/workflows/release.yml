@@ -16,6 +16,9 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
+      EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +40,18 @@ jobs:
           & "$env:SystemRoot\System32\tar.exe" -czf models/vosk-de.tar.gz vosk-model-small-de-0.15
           Get-ChildItem models
       - run: npm ci
+      # Netflix & Co.: Programm bei castlabs (Widevine) signieren – nur wenn das Konto als Secret hinterlegt ist
+      - uses: actions/setup-python@v5
+        if: ${{ env.EVS_ACCOUNT_NAME != '' }}
+        with:
+          python-version: '3.12'
+      - name: Widevine-Signatur vorbereiten
+        if: ${{ env.EVS_ACCOUNT_NAME != '' }}
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade castlabs-evs
+          python -m castlabs_evs.account reauth -A "$env:EVS_ACCOUNT_NAME" -P "$env:EVS_PASSWD"
       - run: npx electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seite konnte nicht geladen werden</title>
+<style>
+  :root { --ink: #0b0b0d; --ink2: #17171b; --white: #f5f5f7; --muted: #8b8d94; --spring: cubic-bezier(.2, 1.12, .3, 1); }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { min-height: 100vh; display: grid; place-items: center; padding: 32px; background: var(--ink); color: var(--white); color-scheme: dark;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; text-align: center; }
+  main { display: flex; flex-direction: column; align-items: center; max-width: 520px; }
+  main > * { animation: rise .7s var(--spring) backwards; }
+
+  /* schlaffer Tropfen */
+  .drop { position: relative; width: 150px; height: 96px; margin-bottom: 34px; animation: sag 1.3s var(--spring) backwards; transform-origin: 50% 100%; }
+  .drop i { position: absolute; }
+  .blob { left: 16px; right: 16px; bottom: 8px; height: 72px; border-radius: 48% 52% 44% 46% / 78% 82% 26% 24%;
+    background: radial-gradient(60% 55% at 36% 24%, rgba(255,255,255,.2), transparent 70%), linear-gradient(#24242a, #151519);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), inset 0 -10px 18px rgba(0,0,0,.35); transform: rotate(-2deg); }
+  .shine { left: 46px; top: 36px; width: 22px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.22); transform: rotate(-24deg); }
+  .puddle { left: 0; right: 0; bottom: 0; height: 16px; border-radius: 50%; background: rgba(255,255,255,.05); }
+
+  h1 { font-size: 30px; font-weight: 300; letter-spacing: -.2px; animation-delay: .08s; }
+  .hint { margin-top: 10px; font-size: 14px; color: #b9bac0; line-height: 1.5; animation-delay: .13s; }
+  .host { margin-top: 14px; max-width: 100%; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; animation-delay: .18s; }
+  button { margin-top: 30px; height: 46px; padding: 0 24px; border: 0; border-radius: 15px; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600;
+    background: var(--white); color: var(--ink); transition: transform .45s var(--spring), background .2s; animation-delay: .23s; }
+  button:hover { transform: translateY(-2px); background: #fff; }
+  button:active { transform: scale(.95); }
+  button:focus-visible { outline: 2px solid rgba(245,245,247,.6); outline-offset: 3px; }
+  .desc { margin-top: 26px; max-width: 100%; font-size: 11px; color: #5d5f66; overflow-wrap: anywhere; animation-delay: .28s; }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes sag { 0% { opacity: 0; transform: scale(.75, 1.35); } 40% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+  <main>
+    <div class="drop" aria-hidden="true"><i class="puddle"></i><i class="blob"></i><i class="shine"></i></div>
+    <h1 id="title">Seite konnte nicht geladen werden</h1>
+    <p class="hint" id="hint"></p>
+    <p class="host" id="host" hidden></p>
+    <button type="button" id="retry" hidden>Nochmal versuchen</button>
+    <p class="desc" id="desc" hidden></p>
+  </main>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const p = new URLSearchParams(location.search);
+      const code = Number(p.get('code'));
+      const url = p.get('url') || '';
+      const desc = p.get('desc') || '';
+
+      let text = ['Seite konnte nicht geladen werden', 'Versuch es gleich noch einmal.'];
+      if (code === -105 || code === -137) text = ['Seite nicht gefunden', 'Prüfe, ob die Adresse richtig geschrieben ist.'];
+      else if (code === -106) text = ['Kein Internet', 'Prüfe WLAN oder Netzwerkkabel.'];
+      else if (code === -102 || code === -118) text = ['Seite antwortet nicht', 'Der Server ist gerade nicht erreichbar.'];
+      else if (code <= -200 && code >= -299) text = ['Unsichere Verbindung', 'Das Zertifikat dieser Seite ist nicht in Ordnung.'];
+      $('title').textContent = document.title = text[0];
+      $('hint').textContent = text[1];
+
+      let host = '';
+      try { host = new URL(url).host; } catch (_) { /* keine gültige Adresse */ }
+      if (host) { $('host').textContent = host; $('host').hidden = false; }
+      const detail = [desc, code ? `(${code})` : ''].filter(Boolean).join(' ');
+      if (detail) { $('desc').textContent = detail; $('desc').hidden = false; }
+
+      if (/^https?:\/\//i.test(url)) {
+        $('retry').hidden = false;
+        $('retry').addEventListener('click', () => { location.href = url; });
+      }
+    })();
+  </script>
+</body>
+</html>
