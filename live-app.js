@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const ENDE = new Date(2026, 11, 23).getTime(); // nur am 22.12.2026
+const ENDE = new Date(2026, 11, 22).getTime(); // beendet: die ständigen Neustarts haben DashOS zugehen lassen
 const TAKT = 20000;
 const REPO = 'Odin-App-Development/DashOS';
 const GIT = `https://github.com/${REPO}.git/info/refs?service=git-upload-pack`;

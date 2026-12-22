@@ -72,6 +72,8 @@ let updateState = { status: 'idle', version: null, percent: 0 };
 // Zweiter Start (oder ein Link aus einem anderen Programm): DashOS nach vorne, Link als Tab
 const urlArg = (argv) => (argv || []).find((a) => /^https?:\/\//i.test(a));
 if (gotLock) app.on('second-instance', (_e, argv) => {
+  // Gerade beim Beenden? Dann nicht das halb geschlossene DashOS wecken, sondern frisch starten
+  if (quitting) { app.relaunch({ args: ['--live-show'] }); app.exit(0); return; }
   openDashboard();
   const u = urlArg(argv);
   if (u && browser) browser.openUrl(u);
@@ -896,7 +898,6 @@ function neuStarten() {
   const offen = alive(dashWin) && dashWin.isVisible();
   app.relaunch({ args: offen ? ['--live-show'] : ['--hidden'] });
   quitting = true; app.quit();
-  setTimeout(() => app.exit(0), 5000); // bleibt beim Beenden etwas hängen, trotzdem neu starten
 }
 // Ohne Installer gibt es kein Symbol: beim ersten Start eins auf den Desktop legen
 function zipSymbol() {
@@ -1551,6 +1552,8 @@ if (gotLock) {
   });
 
   app.on('before-quit', () => {
+    // Hält etwas das Beenden auf (z. B. eine Webseite), bliebe DashOS unsichtbar hängen und ließe sich nicht mehr öffnen
+    setTimeout(() => { if (quitting) { log('Beenden hing, wird erzwungen'); app.exit(0); } }, 4000);
     try { if (browser) browser.saveSession(); } catch (e) { /* egal */ }
     if (!quitting) log('DashOS wird beendet');
     quitting = true;
