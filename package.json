@@ -44,7 +44,8 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "DashOS"
+      "shortcutName": "DashOS",
+      "include": "build/installer.nsh"
     },
     "publish": [
       {
