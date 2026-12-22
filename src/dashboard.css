@@ -730,5 +730,5 @@ body.onb-open .update-pill { visibility: hidden; }
 
 /* Als Tab im DashOS-Browser: Titelleiste kommt vom Browser */
 .embedded .titlebar { display: none; }
-.embedded .app { grid-template-rows: 0 minmax(0, 1fr); }
+.embedded .app { grid-template-rows: minmax(0, 1fr); }
 .embedded .side { padding-top: 14px; }
