@@ -924,12 +924,15 @@ $('dvFolder').addEventListener('click', () => api.send('dev:folder'));
 $('dvLog').addEventListener('click', () => api.send('log:open'));
 $('dvUpdate').addEventListener('click', () => api.send('update:check'));
 $('devStartSw').addEventListener('click', () => set({ devStart: !settings.devStart }));
-$('dvLock').addEventListener('click', async () => {
+async function devLogout() {
   const s = await api.invoke('dev:lock');
   goTo('settings');
   applySettings(s && typeof s === 'object' ? s : { ...settings, dev: false });
   if (settings.dev) applySettings({ ...settings, dev: false });
-});
+  $('devPw').value = '';
+  toast('Vom Entwicklermodus abgemeldet');
+}
+['dvLock', 'dvOut', 'devOut'].forEach((id) => $(id).addEventListener('click', devLogout));
 function devPoll() {
   const want = !!settings.dev && activePage() === 'dev' && !document.hidden;
   if (want && !devTimer) { devRefresh(); devTimer = setInterval(devRefresh, 2000); }

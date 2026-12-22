@@ -457,7 +457,7 @@
             <input class="field" id="devPw" type="password" placeholder="Passwort" aria-label="Passwort für den Entwicklermodus" autocomplete="off">
             <button class="btn" type="submit" id="devBtn">Entsperren</button>
           </form>
-          <div class="dev-on" id="devOn" hidden><span class="dev-badge">Aktiv</span><button class="btn" type="button" id="devGo">Öffnen</button></div>
+          <div class="dev-on" id="devOn" hidden><span class="dev-badge">Aktiv</span><button class="btn" type="button" id="devGo">Öffnen</button><button class="btn" type="button" id="devOut">Abmelden</button></div>
         </div>
         <div class="dev-err" id="devErr" aria-live="polite"></div>
       </section>
@@ -466,7 +466,8 @@
       <section class="page" data-page="dev">
         <div class="page-head">
           <h1 class="page-title">Entwickler</h1>
-          <span class="dev-live" id="devLive"><i></i>Live</span>
+          <div style="display:flex;align-items:center;gap:16px"><span class="dev-live" id="devLive"><i></i>Live</span>
+          <button class="btn" type="button" id="dvOut">Abmelden</button></div>
         </div>
         <div class="dev-grid" id="devGrid">
           <div class="card dev-card"><div class="eyebrow">Versionen</div><div class="dev-kv" id="dvVersions"></div></div>
@@ -511,8 +512,8 @@
         </div>
 
         <div class="setting danger">
-          <div><div class="s-title">Entwicklermodus sperren</div><div class="s-sub">Blendet diese Seite wieder aus.</div></div>
-          <button class="btn" id="dvLock">Sperren</button>
+          <div><div class="s-title">Vom Entwicklermodus abmelden</div><div class="s-sub">Blendet diese Seite wieder aus. Zum Zurückkommen braucht man wieder das Passwort.</div></div>
+          <button class="btn" id="dvLock">Abmelden</button>
         </div>
       </section>
     </main>
