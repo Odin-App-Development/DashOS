@@ -672,12 +672,14 @@ let introDone = false;
 const INTRO = 1; // hochzählen, wenn alle die lange Fassung nochmal sehen sollen
 function openDashboard(page) {
   clearTimeout(hideDashT); // Schließen gerade erst geklickt? Dann bleibt es offen
-  if (!alive(dashWin)) createDashboard(false);
+  if (!alive(dashWin)) { quitting = false; createDashboard(false); }
   if (dashWin.isMinimized()) dashWin.restore();
   const wasVisible = dashWin.isVisible();
   dashWin.show();
   dashWin.focus();
-  if (page || (!wasVisible && settings.extras) || !settings.onboarded) browser.showDash();
+  const surfen = page === 'browser' && settings.onboarded; // vom Dock direkt zu den Tabs
+  if (surfen) { if (!wasVisible || browser.isDashActive()) browser.showBrowser(); page = null; }
+  else if (page || (!wasVisible && settings.extras) || !settings.onboarded) browser.showDash();
   if (!introDone) {
     introDone = true;
     const neu = settings.introSeen !== INTRO; // einmal die lange Fassung, danach nur noch kurz
@@ -1526,6 +1528,7 @@ if (gotLock) {
       const offen = alive(dashWin) && dashWin.isVisible();
       app.relaunch({ args: offen ? ['--live-show'] : ['--hidden'] });
       quitting = true; app.quit();
+      setTimeout(() => app.exit(0), 5000); // bleibt beim Beenden etwas hängen, trotzdem neu starten
     } });
     if (process.argv.includes('--live-show')) setTimeout(() => { openDashboard(); browser.showLastTab(); }, 300);
     if (!app.isPackaged && process.env.DASHOS_LIVE) startLive(process.env.DASHOS_LIVE);

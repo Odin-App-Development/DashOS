@@ -19,6 +19,13 @@ const SEARCH = {
 function createBrowser(d) {
   // d: { src, preload, dataDir, icon, log, settings(), saveSettings(), onDashLoad(), sendToDash(), onClose() }
   const log = d.log;
+  // Geht das Fenster zu, wird alles hier wieder abgemeldet: sonst lässt es sich nicht neu öffnen
+  const weg = [];
+  const ipc = {
+    on(ch, fn) { ipcMain.on(ch, fn); weg.push(() => ipcMain.removeListener(ch, fn)); },
+    handle(ch, fn) { ipcMain.handle(ch, fn); weg.push(() => ipcMain.removeHandler(ch)); }
+  };
+  const immer = (fn, ms) => { const t = setInterval(fn, ms); weg.push(() => clearInterval(t)); };
   const file = (n) => path.join(d.dataDir, n);
   const readJson = (n, def) => { try { return JSON.parse(fs.readFileSync(file(n), 'utf8')); } catch (e) { return def; } };
   const writeJson = (n, v) => { try { fs.writeFileSync(file(n) + '.tmp', JSON.stringify(v)); fs.renameSync(file(n) + '.tmp', file(n)); } catch (e) { log('Speichern ' + n, e); } };
@@ -159,7 +166,7 @@ function createBrowser(d) {
     t.loading = false;
     pushState();
   }
-  setInterval(() => {
+  immer(() => {
     const mins = +(d.settings().sleepAfter || SLEEP_MIN_DEFAULT);
     if (!mins) return;
     const limit = Date.now() - mins * 60000;
@@ -236,7 +243,7 @@ function createBrowser(d) {
     setTimeout(start, 500);
     view.webContents.loadFile(path.join(d.src, 'search.html'), { query: { q: text.slice(0, 120), host } });
   }
-  ipcMain.on('search:done', (e) => { if (searchFx && e.sender === searchFx.view.webContents) endSearch(); });
+  ipc.on('search:done', (e) => { if (searchFx && e.sender === searchFx.view.webContents) endSearch(); });
   const isSearch = (url) => url.startsWith(SEARCH[d.settings().searchEngine] || SEARCH.google);
 
   function navigate(t, text) {
@@ -388,7 +395,7 @@ function createBrowser(d) {
 
   /* ---------- Downloads ---------- */
   const downloads = [];
-  web.on('will-download', (_e, item) => {
+  const onDownload = (_e, item) => {
     const dir = app.getPath('downloads');
     let name = item.getFilename(), p = path.join(dir, name), n = 1;
     while (fs.existsSync(p)) { const ext = path.extname(name); p = path.join(dir, `${path.basename(name, ext)} (${n++})${ext}`); }
@@ -400,7 +407,9 @@ function createBrowser(d) {
     item.on('updated', (_e2, st) => { dl.got = item.getReceivedBytes(); dl.total = item.getTotalBytes(); dl.state = st === 'interrupted' ? 'interrupted' : 'progressing'; refresh(); });
     item.once('done', (_e2, st) => { dl.state = st; dl.got = dl.total; delete dl.item; refresh(); });
     pushState();
-  });
+  };
+  web.on('will-download', onDownload);
+  weg.push(() => web.removeListener('will-download', onDownload));
   const dlList = () => downloads.map(({ item, ...x }) => x);
 
   /* ---------- Berechtigungen (Kamera, Mikro, Standort, Mitteilungen) ---------- */
@@ -455,6 +464,7 @@ function createBrowser(d) {
   let stateT = null;
   function pushStateSoon() { if (!stateT) stateT = setTimeout(pushState, 120); }
   function pushState() {
+    if (win.isDestroyed()) return;
     clearTimeout(stateT); stateT = null;
     if (win.isDestroyed()) return;
     const t = active();
@@ -731,15 +741,15 @@ function createBrowser(d) {
     'b:focusPage': () => { closePop(); const t = active(); if (t && t.view) t.view.webContents.focus(); }
   };
   let tabMenuId = null;
-  for (const [ch, fn] of Object.entries(H)) ipcMain.on(ch, (e, ...a) => { if (fromChrome(e) || fromPop(e)) fn(...a); });
+  for (const [ch, fn] of Object.entries(H)) ipc.on(ch, (e, ...a) => { if (fromChrome(e) || fromPop(e)) fn(...a); });
 
-  ipcMain.on('pop:size', (e, h) => {
+  ipc.on('pop:size', (e, h) => {
     if (!fromPop(e) || !popOpen || popOpen === 'suggest') return;
     const b = pop.getBounds();
     const [, wh] = win.getContentSize();
     pop.setBounds({ ...b, height: Math.max(60, Math.min(+h || b.height, wh - b.y - 8)) });
   });
-  ipcMain.on('pop:action', (e, kind, a, b) => {
+  ipc.on('pop:action', (e, kind, a, b) => {
     if (!fromPop(e)) return;
     const t = active();
     if (kind === 'ctx') {
@@ -791,7 +801,7 @@ function createBrowser(d) {
   // Neuer-Tab-Seite (eingeschränkte Schnittstelle)
   const START_TILES = [['https://www.youtube.com/', 'YouTube'], ['https://claude.ai/', 'Claude'], ['https://de.wikipedia.org/', 'Wikipedia'], ['https://www.netflix.com/', 'Netflix'], ['https://www.tiktok.com/', 'TikTok'], ['https://www.roblox.com/', 'Roblox']];
   const hostKey = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
-  ipcMain.handle('nt:data', (e) => {
+  ipc.handle('nt:data', (e) => {
     if (!fromNewtab(e)) return null;
     const s = d.settings();
     const tiles = bookmarks.slice(0, 8).map((b) => ({ url: b.url, title: b.title }));
@@ -801,10 +811,10 @@ function createBrowser(d) {
     const artifacts = bookmarks.filter((b) => /claude\.(ai|site)\/.*artifact/i.test(b.url)).slice(0, 8).map((b) => ({ url: b.url, title: b.title }));
     return { name: s.name || '', tiles: tiles.filter((x) => !artifacts.some((y) => y.url === x.url)), artifacts, ai: hasKey(), recent: history.slice(-6).reverse(), music: d.music(), weather: d.weather(), engine: s.searchEngine || 'google' };
   });
-  ipcMain.on('nt:go', (e, text) => { const t = fromNewtab(e); if (t) navigate(t, text); });
-  ipcMain.on('nt:open', (e, url) => { const t = fromNewtab(e); if (t && /^https?:/.test(url)) navigate(t, url); });
-  ipcMain.on('nt:claude', (e, text) => { if (fromNewtab(e)) ask('Claude', String(text || '').slice(0, 8000)); });
-  ipcMain.on('nt:removeTile', (e, url) => {
+  ipc.on('nt:go', (e, text) => { const t = fromNewtab(e); if (t) navigate(t, text); });
+  ipc.on('nt:open', (e, url) => { const t = fromNewtab(e); if (t && /^https?:/.test(url)) navigate(t, url); });
+  ipc.on('nt:claude', (e, text) => { if (fromNewtab(e)) ask('Claude', String(text || '').slice(0, 8000)); });
+  ipc.on('nt:removeTile', (e, url) => {
     if (!fromNewtab(e)) return;
     bookmarks = bookmarks.filter((b) => b.url !== url);
     writeJson('bookmarks.json', bookmarks);
@@ -830,7 +840,7 @@ function createBrowser(d) {
     const t = { id: nextId++, kind: 'web', url: s.url, title: s.title || s.url, favicon: s.favicon || '', loading: false, audible: false, muted: false, sleeping: true, lastActive: 0, zoom: 1, canBack: false, canFwd: false, view: null, error: null };
     tabs.push(t);
   }
-  setInterval(saveSession, 15000);
+  immer(saveSession, 15000);
   function saveSession() { writeJson('session.json', tabs.filter((t) => t.kind === 'web' && t.url).map((t) => ({ url: t.url, title: t.title, favicon: t.favicon, active: t.id === activeId }))); }
 
   /* ---------- Intro beim Öffnen ---------- */
@@ -855,8 +865,15 @@ function createBrowser(d) {
     introView.webContents.once('did-finish-load', () => { if (introView) introView.webContents.focus(); });
     setTimeout(endIntro, 12000); // hängt nie fest
   }
-  ipcMain.on('intro:done', (e) => { if (introView && e.sender === introView.webContents) endIntro(); });
+  ipc.on('intro:done', (e) => { if (introView && e.sender === introView.webContents) endIntro(); });
   startBlocker();
+  win.on('closed', () => {
+    weg.forEach((f) => { try { f(); } catch (e) { /* egal */ } });
+    clearTimeout(stateT);
+    try { if (blocker) blocker.disableBlockingInSession(web); } catch (e) { /* war aus */ }
+    tabs.forEach((t) => { try { if (t.view) t.view.webContents.close(); } catch (e) { /* schon weg */ } });
+    log('Browser-Fenster geschlossen');
+  });
 
   return {
     win,
@@ -866,6 +883,8 @@ function createBrowser(d) {
     // nach einem kurzen Neustart wieder denselben Tab zeigen
     showLastTab() { const i = saved.findIndex((s) => s && s.active); const t = i >= 0 && tabs.find((x) => x.kind === 'web' && x.url === saved[i].url); if (t) activate_(t.id); return !!t; },
     showDash() { activate_(dashTab.id); },
+    // zuletzt benutzter Tab, sonst ein neuer
+    showBrowser() { const t = tabs.filter((x) => x.kind !== 'dash').sort((a, c) => c.lastActive - a.lastActive)[0]; if (t) activate_(t.id); else newTab(); },
     showNewTab() { const t = tabs.find((x) => x.kind === 'newtab'); if (t) activate_(t.id); else newTab(); },
     isDashActive: () => activeId === dashTab.id,
     openUrl(url) { newTab({ url }); },

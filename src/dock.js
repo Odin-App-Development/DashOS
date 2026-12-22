@@ -184,7 +184,7 @@ document.querySelectorAll('[data-cmd]').forEach((b) =>
   b.addEventListener('click', () => api.send('music:cmd', b.dataset.cmd))
 );
 $('art').addEventListener('click', () => { api.send('dash:open', 'music'); setTimeout(close, 250); });
-$('btnDash').addEventListener('click', () => { api.send('dash:open'); setTimeout(close, 250); });
+$('btnDash').addEventListener('click', () => { api.send('dash:open', 'browser'); setTimeout(close, 250); });
 $('btnExplorer').addEventListener('click', () => { api.send('explorer:open'); setTimeout(close, 250); });
 toastEl.addEventListener('click', () => { if (toastEl.dataset.action === 'install') api.send('update:install'); });
 
