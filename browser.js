@@ -948,6 +948,7 @@ function createBrowser(d) {
     allViews: () => [win.webContents, pop.webContents].concat(tabs.filter((t) => t.view && t.kind !== 'web').map((t) => t.view.webContents)),
     setAdblock,
     clearData,
+    sleepAll() { tabs.forEach((x) => { if (x.id !== activeId) sleep(x); }); },
     async testKey() {
       if (!hasKey()) return { ok: false, msg: 'Kein Schlüssel eingetragen' };
       try {

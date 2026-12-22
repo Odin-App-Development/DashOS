@@ -84,7 +84,7 @@
   let i = 0;
   setTimeout(function next() {
     if (i >= steps.length) {
-      if (!done) { done = true; setTimeout(() => { document.body.classList.add('out'); api.send('update:go'); }, 900); }
+      if (!done) { done = true; setTimeout(() => { document.body.classList.add('out'); api.send(q.get('demo') ? 'update:demoDone' : 'update:go'); }, 900); }
       return;
     }
     target = steps[i][0];
