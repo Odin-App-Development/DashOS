@@ -23,10 +23,8 @@ const lesen = () => { try { return JSON.parse(fs.readFileSync(INFO(), 'utf8')); 
 const merken = (x) => { fs.mkdirSync(BASE(), { recursive: true }); fs.writeFileSync(INFO(), JSON.stringify({ ...lesen(), ...x })); };
 const laufzeit = (f) => (/^[\w-]+\.js$/.test(f) && f !== 'live.js') || (/^src\/[\w./-]+$/.test(f) && !f.includes('..')) || f === 'build/icon.png';
 // Prüfsumme wie bei Git; Windows-Zeilenenden zählen nicht als Unterschied
-function gitHash(buf) {
-  if (!buf.includes(0)) buf = Buffer.from(buf.toString('latin1').replace(/\r\n/g, '\n'), 'latin1');
-  return crypto.createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
-}
+const gitHash = (buf) => crypto.createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
+const gleich = (buf, sha) => gitHash(buf) === sha || gitHash(Buffer.from(buf.toString('latin1').replace(/\r\n/g, '\n'), 'latin1')) === sha;
 
 // Ganz am Anfang von main.js: gibt es neueren Live-Code, wird der gestartet
 exports.boot = () => {
@@ -78,13 +76,13 @@ exports.start = ({ log, neuladen, neustart }) => {
       const geaendert = [];
       for (const x of baum) {
         let alt = null; try { alt = fs.readFileSync(path.join(__dirname, x.path)); } catch (e) { /* neu */ }
-        if (!alt || gitHash(alt) !== x.sha) geaendert.push(x);
+        if (!alt || !gleich(alt, x.sha)) geaendert.push(x);
       }
       if (!geaendert.length) { fertig = sha; if (global.__dashosLive) merken({ sha }); return; }
       const neu = new Map();
       for (const x of geaendert) {
         const buf = await hol(RAW(sha, x.path));
-        if (gitHash(buf) !== x.sha) throw new Error('Prüfsumme passt nicht: ' + x.path);
+        if (!gleich(buf, x.sha)) throw new Error('Prüfsumme passt nicht: ' + x.path);
         if (/^[\w-]+\.js$/.test(x.path)) new vm.Script(`(function(){${buf.toString('utf8')}\n})`, { filename: x.path }); // Tippfehler abfangen
         neu.set(x.path, buf);
       }
