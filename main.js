@@ -867,6 +867,8 @@ function setupUpdates() {
 let autoT = null;
 let updWin = null;
 let updProbe = false;
+let updSeit = 0, updVersuche = 0, updNetz = null;
+let amBeenden = false; // before-quit ist gelaufen, DashOS geht wirklich zu
 function scheduleAutoInstall() {
   clearTimeout(autoT);
   if (updateState.status !== 'ready' || quitting) return;
@@ -877,7 +879,11 @@ function scheduleAutoInstall() {
   autoT = setTimeout(scheduleAutoInstall, 5000);
 }
 function showUpdateScreen(probe) {
-  if (alive(updWin)) return;
+  if (alive(updWin)) {
+    if (Date.now() - updSeit < 14000) return;
+    updWin.destroy(); // hängen geblieben: sonst täte jeder weitere Klick nichts
+  }
+  updSeit = Date.now();
   updProbe = probe === true;
   if (!updProbe) log('Update wird automatisch installiert:', updateState.version);
   const area = screen.getPrimaryDisplay().bounds;
@@ -892,7 +898,7 @@ function showUpdateScreen(probe) {
   updWin.loadFile(path.join(__dirname, 'src', 'update.html'), { query: { v: updateState.version || app.getVersion() } });
   updWin.once('ready-to-show', () => { if (alive(updWin)) updWin.showInactive(); });
   // Sicherheitsnetz: installiert auch, wenn die Animation hängt
-  if (updProbe) setTimeout(endProbe, 9000); else setTimeout(() => installUpdate(), 9000);
+  if (updProbe) setTimeout(endProbe, 9000); else updNetz = setTimeout(() => installUpdate(), 9000);
 }
 // Vorschau aus dem Admin-Modus: nur ansehen, nichts installieren
 function endProbe() { if (updProbe && alive(updWin)) updWin.destroy(); updProbe = false; }
@@ -911,11 +917,28 @@ function zipSymbol() {
 
 function installUpdate() {
   if (updateState.status !== 'ready' || quitting) return;
+  clearTimeout(updNetz); // nur einmal pro Klick
   log('Installiere Update', updateState.version);
   if (liveApp.zip()) { neuStarten(); return; }
   if (!autoUpdater) return;
   quitting = true;
-  try { autoUpdater.quitAndInstall(true, true); } catch (e) { log('Update-Installation:', e); quitting = false; }
+  updVersuche++;
+  // Läuft DashOS gleich immer noch, hat es nicht geklappt: aufräumen und den Installer sichtbar öffnen
+  const datei = autoUpdater.installerPath;
+  setTimeout(() => updateHing(datei), 3000);
+  if (updVersuche > 1) return; // beim zweiten Klick gleich sichtbar
+  try { autoUpdater.quitAndInstall(true, true); } catch (e) { log('Update-Installation:', e); }
+}
+async function updateHing(datei) {
+  if (amBeenden) return; // Installer läuft schon
+  log('Update hat sich nicht von selbst installiert, öffne den Installer');
+  if (alive(updWin)) updWin.destroy();
+  const fehler = datei && fs.existsSync(datei) ? await shell.openPath(datei) : 'Datei fehlt';
+  if (!fehler) { quitting = true; app.quit(); return; } // Installer läuft: Platz machen
+  log('Installer lässt sich nicht öffnen:', fehler);
+  quitting = false;
+  const n = new Notification({ title: 'Update klappt gerade nicht', body: 'Klick hier und lade die neue Version von der Webseite.' });
+  n.on('click', () => shell.openExternal('https://odin-app-development.github.io/DashOS/')); n.show();
 }
 
 /* ---------------- Autostart ---------------- */
@@ -1562,6 +1585,7 @@ if (gotLock) {
   });
 
   app.on('before-quit', () => {
+    amBeenden = true;
     // Hält etwas das Beenden auf (z. B. eine Webseite), bliebe DashOS unsichtbar hängen und ließe sich nicht mehr öffnen
     setTimeout(() => { if (quitting) { log('Beenden hing, wird erzwungen'); app.exit(0); } }, 4000);
     try { if (browser) browser.saveSession(); } catch (e) { /* egal */ }
