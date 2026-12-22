@@ -732,3 +732,4 @@ body.onb-open .update-pill { visibility: hidden; }
 .embedded .titlebar { display: none; }
 .embedded .app { grid-template-rows: minmax(0, 1fr); }
 .embedded .side { padding-top: 14px; }
+.embedded .onb { inset: 0; }
