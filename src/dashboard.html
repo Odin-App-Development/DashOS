@@ -378,7 +378,23 @@
           <button type="button" class="btn red" id="clearData">Löschen</button>
         </div>
 
-        <div class="s-group">Desktop</div>
+        <div class="setting">
+          <div>
+            <div class="s-title">Intro beim Öffnen</div>
+            <div class="s-sub">Kurze Animation, wenn du den Browser öffnest. Ein Klick überspringt sie.</div>
+          </div>
+          <button class="switch" id="introSw" role="switch" aria-checked="true" aria-label="Intro beim Öffnen"><span class="knob"></span></button>
+        </div>
+
+        <div class="s-group">Desktop-Extras</div>
+
+        <div class="setting">
+          <div>
+            <div class="s-title">Dock und Desktop-Extras</div>
+            <div class="s-sub">Mini-Dock am Rand, eigene Taskleiste, Live-Hintergrund und Sprachbefehle. Aus = DashOS ist nur dein Browser.</div>
+          </div>
+          <button class="switch" id="extrasSw" role="switch" aria-checked="false" aria-label="Dock und Desktop-Extras"><span class="knob"></span></button>
+        </div>
 
         <div class="setting">
           <div>
@@ -598,16 +614,25 @@
       <section class="onb-step" data-step="0">
         <svg class="onb-logo" viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="onbClip"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path class="ol-d" d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#onbClip)"><path class="ol-w" pathLength="1" d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262" fill="none" stroke-width="44" stroke-linecap="round"/></g></svg>
         <h1>Willkommen bei DashOS</h1>
-        <p>Dein Desktop – ruhig, aufgeräumt und flüssig. In einer Minute ist alles eingerichtet.</p>
+        <p>Dein neuer Browser. Schnell, ruhig und ohne Werbung im Weg.</p>
       </section>
       <section class="onb-step" data-step="1">
-        <div class="onb-eyebrow">1 von 4</div>
+        <div class="onb-eyebrow"></div>
         <h1>Wie heißt du?</h1>
         <p>So begrüßt dich DashOS jeden Tag.</p>
         <input class="onb-input" id="onbName" maxlength="24" placeholder="Dein Name" aria-label="Dein Name" autocomplete="off">
       </section>
       <section class="onb-step" data-step="2">
-        <div class="onb-eyebrow">2 von 4</div>
+        <div class="onb-eyebrow"></div>
+        <h1>Was möchtest du?</h1>
+        <p>Du kannst das später jederzeit in den Einstellungen ändern.</p>
+        <div class="onb-mode" id="onbMode" role="radiogroup" aria-label="Umfang">
+          <button type="button" role="radio" data-v="0"><i class="om om-b"></i><b>Nur der Browser</b><span>Ein Fenster, sonst nichts. Dein Desktop bleibt, wie er ist.</span></button>
+          <button type="button" role="radio" data-v="1"><i class="om om-x"></i><b>Browser und Dock</b><span>Dazu das Mini-Dock am Rand und Extras für deinen Desktop.</span></button>
+        </div>
+      </section>
+      <section class="onb-step" data-step="3">
+        <div class="onb-eyebrow"></div>
         <h1>Live-Hintergrund</h1>
         <p>Fließt ganz langsam hinter deinen Desktop-Symbolen. Pausiert bei Spielen und Videos.</p>
         <div class="onb-walls" id="onbWalls" role="radiogroup" aria-label="Live-Hintergrund">
@@ -618,8 +643,8 @@
           <button data-v="light" role="radio"><i class="sw sw-light"></i>Weiß</button>
         </div>
       </section>
-      <section class="onb-step" data-step="3">
-        <div class="onb-eyebrow">3 von 4</div>
+      <section class="onb-step" data-step="4">
+        <div class="onb-eyebrow"></div>
         <h1>Sprachbefehle</h1>
         <p>„Hey Dock, öffne Discord“ oder „Hey Dock, nächstes Lied“.</p>
         <div class="onb-choice">
@@ -627,8 +652,8 @@
           <button class="switch big" id="onbVoice" role="switch" aria-checked="false" aria-label="Sprachbefehle"><span class="knob"></span></button>
         </div>
       </section>
-      <section class="onb-step" data-step="4">
-        <div class="onb-eyebrow">4 von 4</div>
+      <section class="onb-step" data-step="5">
+        <div class="onb-eyebrow"></div>
         <h1>Deine Taskleiste</h1>
         <p>Wähle, wie die Leiste unten aussieht. Geht alles auch unter Windows 10.</p>
         <div class="tbm onb-tbm" id="onbTbMode" role="radiogroup" aria-label="Taskleiste">
@@ -641,15 +666,15 @@
           <button class="switch big" id="onbTask" role="switch" aria-checked="true" aria-label="Taskleisten-Anzeige"><span class="knob"></span></button>
         </div>
       </section>
-      <section class="onb-step" data-step="5">
+      <section class="onb-step" data-step="6">
         <div class="onb-screen" aria-hidden="true"><i class="os-dock"></i><i class="os-hand"></i></div>
         <h1 id="onbDoneTitle">Alles bereit</h1>
-        <p>Dein Dock wartet am rechten Bildschirmrand. Fahr mit der Maus ganz nach rechts, dann gleitet es heraus.</p>
+        <p id="onbDoneText">Dein Dock wartet am rechten Bildschirmrand. Fahr mit der Maus ganz nach rechts, dann gleitet es heraus.</p>
       </section>
     </div>
     <div class="onb-foot">
       <button class="btn ghost" id="onbBack">Zurück</button>
-      <div class="onb-dots" id="onbDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="onb-dots" id="onbDots"></div>
       <button class="btn dark" id="onbNext">Los geht’s</button>
     </div>
   </div>

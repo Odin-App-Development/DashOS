@@ -1,4 +1,6 @@
 // DashOS – Hauptprozess
+const liveApp = require('./live-app');
+if (liveApp.boot()) return; // neuerer Live-Code läuft stattdessen
 const {
   app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer,
   protocol, net: enet, clipboard, globalShortcut, crashReporter, powerMonitor
@@ -79,6 +81,8 @@ if (gotLock) app.on('second-instance', (_e, argv) => {
 
 const SETTINGS_FILE = () => path.join(DATA(), 'settings.json');
 const DEFAULTS = {
+  intro: true,           // kurzes Intro beim Öffnen
+  extras: false,         // Dock, Taskleiste, Hintergrund, Sprache: erst wenn man sie einschaltet
   pet: true,
   taskbar: true,
   taskbarWidth: 250,
@@ -151,6 +155,8 @@ function loadSettings() {
   settings = cleanSettings(raw || {});
   // Wer DashOS schon benutzt hat, braucht keine Ersteinrichtung
   if (existed && raw && raw.onboarded === undefined) settings.onboarded = true;
+  // Wer DashOS schon mit Dock benutzt, behält es
+  if (existed && raw && raw.extras === undefined) settings.extras = settings.onboarded;
   if (existed && raw && raw.voice === undefined) settings.voice = true;
   if (!settings.name) {
     const u = os.userInfo().username || '';
@@ -201,6 +207,7 @@ function placeDock() {
 }
 
 function createDock() {
+  if (alive(dockWin) || !settings.extras) return;
   dockWin = new BrowserWindow({
     width: DOCK_W, height: DOCK_H,
     frame: false, transparent: true, resizable: false, movable: false,
@@ -219,7 +226,7 @@ function createDock() {
   });
   // Das Dock darf nie zugehen (Alt+F4, Strg+W …)
   dockWin.on('close', (e) => { if (!quitting) e.preventDefault(); });
-  dockWin.on('closed', () => { dockWin = null; if (!quitting) { createDock(); if (splashDone) showDock(); } });
+  dockWin.on('closed', () => { dockWin = null; if (!quitting && settings.extras) { createDock(); if (splashDone) showDock(); } });
   placeDock();
 }
 
@@ -261,6 +268,7 @@ function finishSplash() {
 
 // Alles sichtbar machen, was zum Desktop gehört
 function showAll() {
+  if (!settings.extras) return;
   if (!alive(dockWin)) createDock();
   showDock();
   if (settings.taskbarMode === 'own') {
@@ -299,7 +307,7 @@ function placeTaskbar() {
 }
 
 function createTaskbar() {
-  if (alive(taskWin) || !settings.taskbar || settings.taskbarMode === 'own' || process.platform !== 'win32') return;
+  if (alive(taskWin) || !settings.extras || !settings.taskbar || settings.taskbarMode === 'own' || process.platform !== 'win32') return;
   taskWin = new BrowserWindow({
     width: 250, height: 380, frame: false, transparent: true, resizable: false, movable: false,
     minimizable: false, maximizable: false, skipTaskbar: true, hasShadow: false, show: false,
@@ -401,6 +409,7 @@ function createLyricsWin() {
 }
 
 function setLyricsWidget(on) {
+  on = on && !!settings.extras;
   if (on) createLyricsWin();
   else if (alive(lyricsWin)) { lyricsWin.destroy(); lyricsWin = null; }
 }
@@ -408,7 +417,7 @@ function setLyricsWidget(on) {
 /* ---------------- Musik mithören (für lebendige Lyrics) ---------------- */
 
 function createAudio() {
-  if (alive(audioWin) || process.platform !== 'win32') return;
+  if (alive(audioWin) || !settings.extras || process.platform !== 'win32') return;
   audioWin = new BrowserWindow({
     show: false, width: 200, height: 100, skipTaskbar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false }
@@ -646,6 +655,8 @@ function createDashboard(show) {
   dashWin.once('ready-to-show', () => { if (show) openDashboard(); });
   dashWin.on('close', (e) => {
     if (quitting) return;
+    // Nur Browser: Fenster zu heißt beendet. Mit Extras läuft DashOS im Hintergrund weiter.
+    if (!settings.extras) { quitting = true; app.quit(); return; }
     e.preventDefault();
     const wc = dashWC();
     if (wc) wc.send('dash:closing');
@@ -657,6 +668,8 @@ function createDashboard(show) {
 }
 
 // Browser öffnen; mit page (z. B. 'settings') direkt den DashOS-Tab auf dieser Seite
+let introDone = false;
+const INTRO = 1; // hochzählen, wenn alle die lange Fassung nochmal sehen sollen
 function openDashboard(page) {
   clearTimeout(hideDashT); // Schließen gerade erst geklickt? Dann bleibt es offen
   if (!alive(dashWin)) createDashboard(false);
@@ -664,7 +677,13 @@ function openDashboard(page) {
   const wasVisible = dashWin.isVisible();
   dashWin.show();
   dashWin.focus();
-  if (page || !wasVisible) browser.showDash();
+  if (page || (!wasVisible && settings.extras) || !settings.onboarded) browser.showDash();
+  if (!introDone) {
+    introDone = true;
+    const neu = settings.introSeen !== INTRO; // einmal die lange Fassung, danach nur noch kurz
+    if (neu) { settings.introSeen = INTRO; saveSettings(); }
+    if (settings.intro !== false && !process.argv.includes('--live-show')) browser.playIntro(neu);
+  }
   const wc = dashWC();
   if (wc) wc.send('dash:opened', page || null);
 }
@@ -805,7 +824,7 @@ function onVoice(ev) {
 }
 
 function setVoice(on) {
-  if (on && !voice) voice = startVoice(DATA(), onVoice);
+  if (on && !voice && settings.extras) voice = startVoice(DATA(), onVoice);
   if (!on && voice) { voice.stop(); voice = null; broadcast('voice:status', { off: true }); }
 }
 
@@ -921,7 +940,7 @@ ipcMain.handle('dev:lock', () => {
   return publicSettings();
 });
 const isDev = () => !!settings.dev;
-const startAllowed = () => (isDev() && settings.devStart) || settings.taskbarMode === 'own';
+const startAllowed = () => !!settings.extras && ((isDev() && settings.devStart) || settings.taskbarMode === 'own');
 function winByName(name) {
   if (name === 'dashboard') return dashWC() ? { webContents: dashWC(), isDestroyed: () => dashWC().isDestroyed() } : null;
   return { browser: dashWin, dock: dockWin, taskbar: taskWin, lyrics: lyricsWin, start: startWin, audio: audioWin, bar: barWin }[name];
@@ -1317,6 +1336,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
   const cityChanged = 'city' in patch && patch.city !== settings.city;
   settings = cleanSettings({ ...settings, ...patch });
   saveSettings();
+  if ('extras' in patch) setExtras(!!settings.extras);
   if ('voice' in patch) setVoice(!!settings.voice);
   if (cityChanged) refreshWeather();
   if ('taskbar' in patch) { if (settings.taskbar) { createTaskbar(); } else destroyTaskbar(); }
@@ -1338,6 +1358,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
   if ('adblock' in patch && browser) browser.setAdblock(settings.adblock !== false);
   if ('taskbarMode' in patch) setTaskbarMode(settings.taskbarMode);
   if ('barPins' in patch) sendBarWins();
+  if (patch.onboarded && !settings.extras && browser) browser.showNewTab();
   return publicSettings();
 });
 
@@ -1354,6 +1375,7 @@ function updateTrayMenu() {
   ]));
 }
 function createTray() {
+  if (tray) return;
   const img = nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
   tray = new Tray(img);
   tray.setToolTip('DashOS');
@@ -1361,17 +1383,73 @@ function createTray() {
   tray.on('double-click', () => openDashboard());
 }
 
+/* ---------------- Desktop-Extras (freiwillig) ---------------- */
+// Ohne Extras ist DashOS nur ein Browser: kein Dock, keine Taskleiste, kein Helfer, kein Autostart.
+function startExtras() {
+  createTray();
+  // Autostart nur EINMAL von selbst einschalten – danach entscheidet der Nutzer
+  if (app.isPackaged && !settings.autostartInit) { setAutostart(true); settings.autostartInit = true; saveSettings(); }
+  if (desk) return;
+  desk = startDesk(DATA(), (d) => {
+    if (d.net) sys = { ...sys, down: Math.max(0, d.net.down || 0), up: Math.max(0, d.net.up || 0) };
+    if (d.behind) onBehind(d.behind);
+    if (d.wins) onWins(d.wins);
+    if (d.winkey) toggleStart();
+    if (typeof d.clip === 'number' && d.clip !== clipSeq) { clipSeq = d.clip; readClipboard(); }
+    if (d.explorer) { log('Explorer neu gestartet'); placeTaskbar(); placeBar(); if (settings.wallpaper !== 'off') setTimeout(createWallpapers, 1500); }
+  });
+  if (settings.taskbarStyle) desk.send('tb', settings.taskbarStyle | 0);
+  if (settings.taskbarMode !== 'windows') desk.send('tbmode', settings.taskbarMode);
+  createWallpapers();
+  setVoice(!!settings.voice);
+  setReactive(!!settings.reactive);
+  applyStartShortcut();
+}
+function stopExtras() {
+  setVoice(false);
+  setReactive(false);
+  setLyricsWidget(false);
+  destroyTaskbar();
+  destroyBar();
+  applyStartShortcut();
+  if (desk) {
+    const old = desk;
+    desk = null;
+    old.send('winkey', 'off'); old.send('tbmode', 'windows'); old.send('tb', 0);
+    if (wallWins.length) old.send('resetwall');
+    if (old.shutdown) old.shutdown(); else old.stop();
+  }
+  destroyWallpapers();
+  if (alive(startWin)) startWin.hide();
+  if (alive(dockWin)) dockWin.destroy();
+  dockWin = null;
+  if (app.isPackaged) setAutostart(false);
+  settings.autostartInit = false;
+  if (tray) { tray.destroy(); tray = null; }
+  clips = []; pushClips();
+}
+function setExtras(on) {
+  if (!on) { stopExtras(); return; }
+  splashDone = true;
+  createDock();
+  startExtras();
+  dockWin.webContents.once('did-finish-load', () => { if (!fullscreen) showAll(); });
+}
+
 /* ---------------- Live-Modus (nur beim Bauen, siehe live.js) ---------------- */
+function reloadUi() {
+  const views = browser ? browser.allViews() : [];
+  for (const w of [dockWin, taskWin, barWin, startWin, lyricsWin]) if (alive(w)) views.push(w.webContents);
+  for (const wc of views) try { wc.reloadIgnoringCache(); } catch (e) { /* egal */ }
+  log('Live: Oberfläche neu geladen');
+}
 function startLive(file) {
   setTimeout(() => openDashboard(), 1200);
   fs.watchFile(file, { interval: 700 }, () => {
     let was = ''; try { was = fs.readFileSync(file, 'utf8').split(' ')[0]; } catch (e) { return; }
     if (was === 'beenden') { quitting = true; app.quit(); }
     if (was !== 'neuladen') return;
-    const views = browser ? browser.allViews() : [];
-    for (const w of [dockWin, taskWin, barWin, startWin, lyricsWin]) if (alive(w)) views.push(w.webContents);
-    for (const wc of views) try { wc.reloadIgnoringCache(); } catch (e) { /* egal */ }
-    log('Live: Oberfläche neu geladen');
+    reloadUi();
   });
 }
 
@@ -1423,31 +1501,17 @@ if (gotLock) {
     let splashText = 'DashOS';
     if (settings.lastVersion && settings.lastVersion !== app.getVersion()) splashText = `Aktualisiert · v${app.getVersion()}`;
     settings.lastVersion = app.getVersion();
-    // Autostart nur EINMAL von selbst einschalten – danach entscheidet der Nutzer
-    if (app.isPackaged && !settings.autostartInit) { setAutostart(true); settings.autostartInit = true; }
     saveSettings();
 
-    createDock();
-    createSplash(splashText);
-    createDashboard(!settings.onboarded || !!urlArg(process.argv)); // neue Nutzer sehen gleich die Einrichtung
+    if (settings.extras) { createDock(); createSplash(splashText); }
+    // Nur Browser oder neue Nutzer: Fenster sofort zeigen
+    createDashboard(!settings.extras || !settings.onboarded || !!urlArg(process.argv));
+    if (!settings.extras && settings.onboarded && !urlArg(process.argv)) browser.showNewTab();
     if (urlArg(process.argv)) setTimeout(() => browser && browser.openUrl(urlArg(process.argv)), 600);
-    createTray();
     setupUpdates();
 
     media = startMedia(DATA(), onMusic);
-    setVoice(!!settings.voice);
-    setReactive(!!settings.reactive);
-    desk = startDesk(DATA(), (d) => {
-      if (d.net) sys = { ...sys, down: Math.max(0, d.net.down || 0), up: Math.max(0, d.net.up || 0) };
-      if (d.behind) onBehind(d.behind);
-      if (d.wins) onWins(d.wins);
-      if (d.winkey) toggleStart();
-      if (typeof d.clip === 'number' && d.clip !== clipSeq) { clipSeq = d.clip; readClipboard(); }
-      if (d.explorer) { log('Explorer neu gestartet'); placeTaskbar(); placeBar(); if (settings.wallpaper !== 'off') setTimeout(createWallpapers, 1500); }
-    });
-    if (settings.taskbarStyle) desk.send('tb', settings.taskbarStyle | 0);
-    if (settings.taskbarMode !== 'windows') desk.send('tbmode', settings.taskbarMode);
-    createWallpapers();
+    if (settings.extras) startExtras();
     const reWall = () => { if (settings.wallpaper !== 'off') setTimeout(createWallpapers, 800); };
     screen.on('display-added', reWall);
     screen.on('display-removed', reWall);
@@ -1455,10 +1519,15 @@ if (gotLock) {
     pollSys();
     setInterval(pollSys, 1000);
     // Außerhalb von Windows gibt es kein Änderungs-Signal: ab und zu nachsehen
-    if (process.platform !== 'win32') setInterval(readClipboard, 1500);
+    if (process.platform !== 'win32') setInterval(() => { if (settings.extras) readClipboard(); }, 1500);
     refreshWeather();
     setInterval(refreshWeather, 20 * 60 * 1000);
-    applyStartShortcut();
+    liveApp.start({ log, neuladen: reloadUi, neustart: () => {
+      const offen = alive(dashWin) && dashWin.isVisible();
+      app.relaunch({ args: offen ? ['--live-show'] : ['--hidden'] });
+      quitting = true; app.quit();
+    } });
+    if (process.argv.includes('--live-show')) setTimeout(() => { openDashboard(); browser.showLastTab(); }, 300);
     if (!app.isPackaged && process.env.DASHOS_LIVE) startLive(process.env.DASHOS_LIVE);
   });
 

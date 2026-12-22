@@ -45,16 +45,30 @@
   tick();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 
+  // Suchen oder Claude fragen: umschalten per Klick oder Tab-Taste
   const q = $('q');
-  const ask = () => { const t = q.value.trim(); if (t) nt.claude(t); else q.focus(); };
+  const siteIcon = (host) => `https://www.google.com/s2/favicons?domain=${host}&sz=64`;
+  const ENG = { google: ['Google', 'google.com'], duckduckgo: ['DuckDuckGo', 'duckduckgo.com'], bing: ['Bing', 'bing.com'], ecosia: ['Ecosia', 'ecosia.org'] };
+  const putIcon = (id, host) => { const i = new Image(); i.alt = ''; i.onload = () => $(id).replaceChildren(i); i.src = siteIcon(host); };
+  let claude = false;
+  function setMode(on) {
+    claude = on;
+    $('mClaude').classList.toggle('on', on); $('mSearch').classList.toggle('on', !on);
+    $('mClaude').setAttribute('aria-checked', String(on)); $('mSearch').setAttribute('aria-checked', String(!on));
+    q.placeholder = on ? 'Frag Claude etwas' : 'Suchen oder Adresse eingeben';
+    q.focus();
+  }
+  $('mClaude').addEventListener('click', () => setMode(true));
+  $('mSearch').addEventListener('click', () => setMode(false));
+  putIcon('clIco', 'claude.ai');
+  const go = (other) => { const t = q.value.trim(); if (!t) { q.focus(); return; } if (claude !== !!other) nt.claude(t); else nt.go(t); };
+  $('form').addEventListener('submit', (e) => { e.preventDefault(); go(); });
   q.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.isComposing) return;
-    e.preventDefault();
-    if (e.shiftKey) return ask();
-    const t = q.value.trim();
-    if (t) nt.go(t);
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); go(true); }
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && q.value.trim()) { e.preventDefault(); setMode(!claude); }
   });
-  $('ask').addEventListener('click', ask);
+  q.addEventListener('input', () => $('form').classList.toggle('full', !!q.value.trim()));
   q.focus();
 
   function tile(t, i) {
@@ -104,6 +118,9 @@
   nt.data().then((d) => {
     if (!d) return;
     name = d.name || '';
+    const en = ENG[d.engine] || ENG.google;
+    $('engName').textContent = en[0];
+    putIcon('engIco', en[1]);
     tick();
     if (d.weather) {
       const temp = d.weather.temp;

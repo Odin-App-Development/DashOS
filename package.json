@@ -1,7 +1,7 @@
 {
   "name": "dashos",
   "productName": "DashOS",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "DashOS – dein eigenes Dashboard mit flüssigem Mini-Dock",
   "main": "main.js",
   "author": "DashOS",
@@ -26,6 +26,7 @@
       "browser.js",
       "build/icon.png",
       "desk.js",
+      "live-app.js",
       "main.js",
       "media.js",
       "preload-newtab.js",

@@ -221,6 +221,13 @@ function favicon(url) {
   return i;
 }
 
+// Claude-Knöpfe zeigen das Symbol von claude.ai, wie ein Lesezeichen
+function claudeIcon() {
+  const i = el('img', { class: 'fav', alt: '', src: 'https://www.google.com/s2/favicons?domain=claude.ai&sz=64' });
+  i.addEventListener('error', () => i.replaceWith(icon('claude')));
+  return i;
+}
+
 /* ---------- Auswahl per Tastatur ---------- */
 let rows = [], sel = -1;
 function select(i, scroll) {
@@ -334,7 +341,7 @@ const views = {
       if (it.type === 'claude') main = 'Claude fragen: „' + it.text + '“';
       if (it.type === 'bookmark' || it.type === 'history') url = it.url;
       const r = btn('row', () => (it.type === 'claude' ? act('claude', it.text) : act('go', it.url)),
-        icon(P[it.type] ? it.type : 'go'), el('span', { class: 'cut main' }, main),
+        it.type === 'claude' ? claudeIcon() : icon(P[it.type] ? it.type : 'go'), el('span', { class: 'cut main' }, main),
         url && el('span', { class: 'cut muted url' }, url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')));
       r.tabIndex = -1;
       // mousedown abfangen: Fokus bleibt in der Adresszeile
@@ -365,7 +372,7 @@ const views = {
   menu(d) {
     const list = el('div', { class: 'scroll' });
     const send = (id) => act('menu', id);
-    const row = (ic, label, id) => btn('row', () => send(id), icon(ic), el('span', { class: 'cut' }, label));
+    const row = (ic, label, id) => btn('row', () => send(id), ic === 'claude' ? claudeIcon() : icon(ic), el('span', { class: 'cut' }, label));
     const sep = () => el('div', { class: 'sep' });
 
     // main liefert den Zoom als Faktor (1 = 100 %)
@@ -490,7 +497,7 @@ const views = {
     copy.disabled = true;
     ai = { text: '', len: 0, marks: [], done: false, inner, body, copy };
     panel.replaceChildren(
-      el('div', { class: 'ai-head' }, icon('claude'), el('h1', { class: 'cut grow' }, d.title || 'Claude'), copy, iconBtn('x', 'Schließen', close)),
+      el('div', { class: 'ai-head' }, claudeIcon(), el('h1', { class: 'cut grow' }, d.title || 'Claude'), copy, iconBtn('x', 'Schließen', close)),
       body,
       el('div', { class: 'ai-foot' }, btn('btn', () => act('ai-chat', d.followUp), 'Im Claude-Chat weiter')));
   },

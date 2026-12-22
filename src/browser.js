@@ -184,6 +184,8 @@ $('fwd').addEventListener('click', () => api.send('b:fwd'));
 $('reload').addEventListener('click', () => api.send('b:reload'));
 $('star').addEventListener('click', () => api.send('b:bookmark'));
 $('claude').addEventListener('click', () => api.send('b:claude'));
+// Symbol von claude.ai zeigen, sobald es geladen ist (ohne Internet bleibt das eigene Zeichen)
+{ const i = $('claude').querySelector('.cl'), ok = () => { i.hidden = false; $('claude').querySelector('svg').style.display = 'none'; }; if (i.complete && i.naturalWidth) ok(); else i.addEventListener('load', ok); }
 $('shield').addEventListener('click', () => api.send('b:pop', 'menu'));
 $('menu').addEventListener('click', () => api.send('b:pop', 'menu'));
 $('dl').addEventListener('click', () => api.send('b:pop', 'downloads'));

@@ -8,17 +8,23 @@
 <link rel="stylesheet" href="newtab.css">
 </head>
 <body>
+  <svg class="lines" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="800" cy="470" r="330"/><circle cx="800" cy="470" r="560"/><path d="M0 470H1600M1290 0V1000"/><path class="star" d="M1290 432C1294 464 1296 466 1328 470C1296 474 1294 476 1290 508C1286 476 1284 474 1252 470C1284 466 1286 464 1290 432Z"/></svg>
   <main>
     <header class="head">
-      <h1 id="clock" class="in" style="--d:0"></h1>
-      <p id="greet" class="greet in" style="--d:1"></p>
+      <p id="greet" class="greet in" style="--d:0"></p>
+      <h1 id="clock" class="in" style="--d:1"></h1>
       <p id="weather" class="weather" hidden></p>
     </header>
-    <div class="search">
-      <svg class="glass" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
-      <input id="q" type="text" placeholder="Suchen oder Adresse eingeben" aria-label="Suchen oder Adresse eingeben" autocomplete="off" spellcheck="false" autofocus>
-      <button id="ask" type="button" title="Umschalt + Eingabe">Claude fragen</button>
-    </div>
+    <form class="search" id="form">
+      <input id="q" type="text" placeholder="Suchen oder fragen" aria-label="Suchen oder Adresse eingeben" autocomplete="off" spellcheck="false" autofocus>
+      <div class="tools">
+        <div class="mode" role="radiogroup" aria-label="Womit suchen">
+          <button type="button" role="radio" id="mSearch" class="on" aria-checked="true"><span class="ico" id="engIco"></span><span id="engName">Google</span></button>
+          <button type="button" role="radio" id="mClaude" aria-checked="false"><span class="ico" id="clIco"></span>Claude</button>
+        </div>
+        <button id="send" aria-label="Los"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500 12 5l6.500 6.500"/></svg></button>
+      </div>
+    </form>
     <ul id="tiles" class="tiles"></ul>
     <section id="artifacts" class="artifacts" aria-labelledby="artLabel" hidden>
       <h2 id="artLabel">Deine Artifacts</h2>
@@ -29,7 +35,6 @@
     <div class="cover"><img id="art" alt="" hidden></div>
     <span class="track"><b id="mTitle"></b><span id="mArtist"></span></span>
   </div>
-  <div class="brand"><svg class="logo" viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="lgc"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#lgc)"><path class="wave" d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262"/></g></svg><span>DashOS</span></div>
   <script src="newtab.js"></script>
 </body>
 </html>

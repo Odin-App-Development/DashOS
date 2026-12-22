@@ -48,7 +48,12 @@ playIntro();
 let hiddenAt = 0;
 api.on('dash:closing', () => { hiddenAt = Date.now(); $('app').classList.add('closing'); });
 api.on('dash:opened', (page) => {
-  if (page) goTo(page);
+  if (page) { // direkt zeigen, ohne Überblendung: sonst blitzt kurz die Startseite auf
+    document.documentElement.classList.add('snap');
+    goTo(page);
+    void document.body.offsetWidth;
+    setTimeout(() => document.documentElement.classList.remove('snap'), 60);
+  }
   const away = hiddenAt ? Date.now() - hiddenAt : 0;
   hiddenAt = 0;
   if (away > 2000) playIntro();
@@ -405,6 +410,8 @@ function applySettings(s) {
   if (document.activeElement !== $('setName')) $('setName').value = settings.name || '';
   if (document.activeElement !== $('setCity')) $('setCity').value = settings.city || '';
   setSwitch($('voiceSw'), !!settings.voice);
+  showExtras(!!settings.extras);
+  setSwitch($('introSw'), settings.intro !== false);
   setSwitch($('petSw'), settings.pet !== false);
   segSet('segWall', settings.wallpaper || 'off');
   segSet('segTb', settings.taskbarStyle || 0);
@@ -438,6 +445,20 @@ function applySettings(s) {
   if (settings.onboarded === false && !onbShown) openOnboarding();
   tick();
 }
+// Ohne Desktop-Extras alles ausblenden, was nur mit Dock und Co. Sinn ergibt
+const EXTRA_ROWS = ['voiceSw', 'segWall', 'dockDisp', 'tbMode', 'wgList', 'roundSw', 'clipSw', 'reactSw', 'petSw', 'taskSw', 'taskWidth', 'autostart'];
+function showExtras(on) {
+  setSwitch($('extrasSw'), on);
+  document.documentElement.classList.toggle('no-extras', !on);
+  EXTRA_ROWS.forEach((id) => { const r = $(id) && $(id).closest('.setting'); if (r) r.classList.add('x-only'); });
+  $('tbStyleRow').classList.add('x-only');
+  const clip = document.querySelector('.nav-item[data-page="clips"], .nav-item[data-page="clipboard"]');
+  if (clip) clip.classList.add('x-only');
+  const act = document.querySelector('.nav-item.active');
+  if (act) moveIndicator(act, false);
+}
+$('introSw').addEventListener('click', () => set({ intro: settings.intro === false }));
+$('extrasSw').addEventListener('click', () => set({ extras: !settings.extras }));
 const set = (patch) => api.invoke('settings:set', patch).then(applySettings);
 api.on('settings', applySettings);
 $('setName').addEventListener('change', (e) => set({ name: e.target.value.trim() }));
@@ -1013,18 +1034,21 @@ async function devRefresh() {
 
 /* ---------- Willkommen ---------- */
 let onbShown = false, onbStep = 0;
-const onbChoice = { name: '', wallpaper: 'dark', voice: false, taskbar: true, taskbarMode: 'windows' };
-const ONB_N = 6;
+const onbChoice = { name: '', extras: false, wallpaper: 'dark', voice: false, taskbar: true, taskbarMode: 'windows' };
+// Nur der Browser: die Schritte für Hintergrund, Sprache und Taskleiste fallen weg
+const onbOrder = () => (onbChoice.extras ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 6]);
 function openOnboarding() {
   onbShown = true;
   onbChoice.name = settings.name || '';
-  onbChoice.wallpaper = settings.wallpaper || 'dark';
+  onbChoice.extras = !!settings.extras;
+  onbChoice.wallpaper = settings.wallpaper && settings.wallpaper !== 'off' ? settings.wallpaper : 'dark';
   onbChoice.voice = false; // Mikrofon nur nach Zustimmung
   onbChoice.taskbar = settings.taskbar !== false;
   onbChoice.taskbarMode = settings.taskbarMode || 'windows';
   tbModeSet('onbTbMode', onbChoice.taskbarMode);
   $('onbName').value = onbChoice.name;
   segOnb();
+  modeOnb();
   setSwitch($('onbVoice'), onbChoice.voice);
   setSwitch($('onbTask'), onbChoice.taskbar);
   $('onb').hidden = false;
@@ -1037,30 +1061,39 @@ function segOnb() {
   $$('#onbWalls button').forEach((b) => { const on = b.dataset.v === onbChoice.wallpaper; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
 }
 function onbGo(i, first) {
-  i = Math.max(0, Math.min(ONB_N - 1, i));
+  const order = onbOrder(), last = order.length - 1;
+  i = Math.max(0, Math.min(last, i));
+  const page = order[i];
   const dir = i >= onbStep ? 1 : -1;
   onbStep = i;
   $$('.onb-step').forEach((s, k) => {
-    s.classList.toggle('now', k === i);
-    s.classList.toggle('prev', k < i);
-    s.classList.toggle('next', k > i);
-    s.inert = k !== i;
+    s.classList.toggle('now', k === page);
+    s.classList.toggle('prev', k < page);
+    s.classList.toggle('next', k > page);
+    s.inert = k !== page;
+    const e = s.querySelector('.onb-eyebrow');
+    if (e && k === page) e.textContent = `${i} von ${last - 1}`;
   });
-  $('onb').dataset.step = i;
+  $('onb').dataset.step = page;
   $('onb').style.setProperty('--dir', dir);
+  if ($('onbDots').children.length !== order.length) $('onbDots').innerHTML = '<i></i>'.repeat(order.length);
   $$('#onbDots i').forEach((d, k) => d.classList.toggle('on', k === i));
-  $('onbBack').style.visibility = i === 0 || i === ONB_N - 1 ? 'hidden' : 'visible';
-  $('onbSkip').style.visibility = i === ONB_N - 1 ? 'hidden' : 'visible';
-  $('onbNext').textContent = i === 0 ? 'Los geht’s' : i === ONB_N - 1 ? 'Loslegen' : 'Weiter';
-  if (i === ONB_N - 1) $('onbDoneTitle').textContent = onbChoice.name ? `Alles bereit, ${onbChoice.name}` : 'Alles bereit';
+  $('onbBack').style.visibility = i === 0 || i === last ? 'hidden' : 'visible';
+  $('onbSkip').style.visibility = i === last ? 'hidden' : 'visible';
+  $('onbNext').textContent = i === 0 ? 'Los geht’s' : i === last ? 'Loslegen' : 'Weiter';
+  if (i === last) {
+    $('onbDoneTitle').textContent = onbChoice.name ? `Alles bereit, ${onbChoice.name}` : 'Alles bereit';
+    $('onbDoneText').textContent = onbChoice.extras ? 'Dein Dock wartet am rechten Bildschirmrand. Fahr mit der Maus ganz nach rechts, dann gleitet es heraus.' : 'Viel Spaß beim Surfen. Das Mini-Dock findest du in den Einstellungen, falls du es mal ausprobieren willst.';
+    $('onb').classList.toggle('only', !onbChoice.extras);
+  }
   setTimeout(() => {
-    if (i === 1) $('onbName').focus();
+    if (page === 1) $('onbName').focus();
     else if (!first || i === 0) $('onbNext').focus();
   }, first ? 400 : 460);
 }
 async function onbFinish(skip) {
-  const patch = skip ? { onboarded: true } : {
-    onboarded: true, name: onbChoice.name.trim(), wallpaper: onbChoice.wallpaper, voice: !!onbChoice.voice, taskbar: !!onbChoice.taskbar, taskbarMode: onbChoice.taskbarMode
+  const patch = skip ? { onboarded: true } : !onbChoice.extras ? { onboarded: true, name: onbChoice.name.trim(), extras: false } : {
+    onboarded: true, name: onbChoice.name.trim(), extras: true, wallpaper: onbChoice.wallpaper, voice: !!onbChoice.voice, taskbar: !!onbChoice.taskbar, taskbarMode: onbChoice.taskbarMode
   };
   $('onb').classList.add('leaving');
   const s = await api.invoke('settings:set', patch);
@@ -1077,7 +1110,7 @@ async function onbFinish(skip) {
 }
 $('onbNext').addEventListener('click', () => {
   if (onbStep === 1) onbChoice.name = $('onbName').value.trim();
-  if (onbStep === ONB_N - 1) onbFinish(false);
+  if (onbStep === onbOrder().length - 1) onbFinish(false);
   else onbGo(onbStep + 1);
 });
 $('onbBack').addEventListener('click', () => onbGo(onbStep - 1));
@@ -1088,7 +1121,9 @@ $$('#onbWalls button').forEach((b) => b.addEventListener('click', () => { onbCho
 $('onbVoice').addEventListener('click', () => { onbChoice.voice = !onbChoice.voice; setSwitch($('onbVoice'), onbChoice.voice); });
 $$('#onbTbMode button').forEach((b) => b.addEventListener('click', () => { onbChoice.taskbarMode = b.dataset.v; tbModeSet('onbTbMode', b.dataset.v); }));
 $('onbTask').addEventListener('click', () => { onbChoice.taskbar = !onbChoice.taskbar; setSwitch($('onbTask'), onbChoice.taskbar); });
-$$('#onbDots i').forEach((d, k) => d.addEventListener('click', () => { if (k < onbStep) onbGo(k); }));
+$('onbDots').addEventListener('click', (e) => { const k = [...$('onbDots').children].indexOf(e.target); if (k >= 0 && k < onbStep) onbGo(k); });
+function modeOnb() { $$('#onbMode button').forEach((b) => { const on = (b.dataset.v === '1') === onbChoice.extras; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }); }
+$$('#onbMode button').forEach((b) => b.addEventListener('click', () => { onbChoice.extras = b.dataset.v === '1'; modeOnb(); onbGo(onbStep); }));
 
 /* ---------- Tastatur ---------- */
 document.addEventListener('keydown', (e) => {
@@ -1130,7 +1165,7 @@ function mockApi() {
     name: 'Alex', city: '', voice: true, wallpaper: 'dark', taskbarStyle: 3, taskbarMode: q.get('tbmode') || 'windows', tbWidgets: { cpu: true, weather: true }, roundDash: true,
     clipboard: !has('cliphistoff'), lyrics: has('lyrics'), musicLayout: has('wide') ? 'wide' : 'compact',
     countdown: has('past') ? { label: 'Release', date: '2026-01-10T12:00' } : { label: 'Silvester', date: '' },
-    onboarded: !has('onboarding'), dev: has('dev'), devStart: false, lyricsOffset: 0,
+    extras: !has('nur'), onboarded: !has('onboarding'), dev: has('dev'), devStart: false, lyricsOffset: 0,
     searchEngine: 'google', adblock: true, sleepAfter: 10, claudeKey: has('key') ? '•gespeichert' : '', claudeModel: 'claude-haiku-5-5'
   };
   let notesDb = has('nonotes') ? [] : [

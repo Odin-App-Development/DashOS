@@ -100,6 +100,7 @@ function createBrowser(d) {
   pop.setBackgroundColor('#00000000');
   pop.webContents.loadFile(path.join(d.src, 'browser-pop.html'));
   let popOpen = null;
+  let popGone = { kind: null, t: 0 }; // zuletzt durch Wegklicken geschlossen
 
   // Claude-Seitenleiste (claude.ai mit deinem Konto)
   let claude = null;
@@ -452,7 +453,7 @@ function createBrowser(d) {
     win.webContents.send('b:popClosed', was);
   }
   const sendPop = (c, x) => { if (popOpen) pop.webContents.send(c, x); };
-  pop.webContents.on('blur', () => { if (popOpen && popOpen !== 'suggest' && popOpen !== 'perm' && popOpen !== 'ai') setTimeout(() => { if (!pop.webContents.isFocused()) closePop(); }, 60); });
+  pop.webContents.on('blur', () => { if (popOpen && popOpen !== 'suggest' && popOpen !== 'perm' && popOpen !== 'ai') { const k = popOpen; setTimeout(() => { if (popOpen === k && !pop.webContents.isFocused()) { closePop(); popGone = { kind: k, t: Date.now() }; } }, 60); } });
   pop.webContents.on('before-input-event', (e, input) => { if (shortcut(input)) e.preventDefault(); });
   function openFind() { openPop('find'); }
 
@@ -669,7 +670,11 @@ function createBrowser(d) {
     'b:summarize': summarizePage,
     'b:suggest': (q, rect) => suggest(q, rect),
     'b:sugKey': (dir) => sendPop('sug:key', dir),
-    'b:pop': (kind, rect) => { if (popOpen === kind) closePop(); else openPop(kind, null, rect); },
+    'b:pop': (kind, rect) => {
+      if (popOpen === kind) { closePop(); return; }
+      if (popGone.kind === kind && Date.now() - popGone.t < 350) { popGone.kind = null; return; }
+      openPop(kind, null, rect);
+    },
     'b:popClose': () => closePop(),
     'b:tabMenu': (id, rect) => { tabMenuId = id; openPop('ctx', { items: [['t-reload', 'Neu laden'], ['t-dup', 'Duplizieren'], ['t-mute', byId(id) && byId(id).muted ? 'Ton an' : 'Stummschalten'], ['t-sleep', 'Schlafen legen'], ['t-close', 'Schließen'], ['t-others', 'Andere Tabs schließen']] }, rect); },
     'b:focusPage': () => { closePop(); const t = active(); if (t && t.view) t.view.webContents.focus(); }
@@ -713,15 +718,13 @@ function createBrowser(d) {
       // Zoom und Werbeblocker: Menü bleibt offen
       if (a === 'zoomin' || a === 'zoomout' || a === 'zoomreset') { zoom(t, a === 'zoomin' ? 0.1 : a === 'zoomout' ? -0.1 : 0); return; }
       if (a === 'adblock') { const on = d.settings().adblock === false; d.saveSettings({ adblock: on }); setAdblock(on); pushState(); return; }
+      if (a === 'history' || a === 'downloads' || a === 'find') { openPop(a); return; }
       closePop();
       if (a === 'newtab') newTab();
       else if (a === 'zoomin') zoom(t, 0.1);
       else if (a === 'zoomout') zoom(t, -0.1);
       else if (a === 'zoomreset') zoom(t, 0);
       else if (a === 'print' && t && t.view) t.view.webContents.print();
-      else if (a === 'history') setTimeout(() => openPop('history'), 180);
-      else if (a === 'downloads') setTimeout(() => openPop('downloads'), 180);
-      else if (a === 'find') setTimeout(openFind, 180);
       else if (a === 'devtools' && t && t.view) t.view.webContents.toggleDevTools();
       else if (a === 'settings') d.openSettings();
       else if (a === 'adblock') { const on = d.settings().adblock === false; d.saveSettings({ adblock: on }); setAdblock(on); pushState(); }
@@ -735,11 +738,15 @@ function createBrowser(d) {
   });
 
   // Neuer-Tab-Seite (eingeschränkte Schnittstelle)
+  const START_TILES = [['https://www.youtube.com/', 'YouTube'], ['https://claude.ai/', 'Claude'], ['https://de.wikipedia.org/', 'Wikipedia'], ['https://www.netflix.com/', 'Netflix'], ['https://www.tiktok.com/', 'TikTok'], ['https://www.roblox.com/', 'Roblox']];
+  const hostKey = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
   ipcMain.handle('nt:data', (e) => {
     if (!fromNewtab(e)) return null;
     const s = d.settings();
     const tiles = bookmarks.slice(0, 8).map((b) => ({ url: b.url, title: b.title }));
     for (const x of topSites(12)) if (tiles.length < 8 && !tiles.some((y) => y.url === x.url)) tiles.push(x);
+    // Am Anfang ist noch nichts da: ein paar bekannte Seiten vorschlagen
+    for (const [url, title] of START_TILES) if (tiles.length < 6 && !(s.hiddenTiles || []).includes(url) && !tiles.some((y) => hostKey(y.url) === hostKey(url))) tiles.push({ url, title });
     const artifacts = bookmarks.filter((b) => /claude\.(ai|site)\/.*artifact/i.test(b.url)).slice(0, 8).map((b) => ({ url: b.url, title: b.title }));
     return { name: s.name || '', tiles: tiles.filter((x) => !artifacts.some((y) => y.url === x.url)), artifacts, ai: hasKey(), recent: history.slice(-6).reverse(), music: d.music(), weather: d.weather(), engine: s.searchEngine || 'google' };
   });
@@ -773,14 +780,42 @@ function createBrowser(d) {
     tabs.push(t);
   }
   setInterval(saveSession, 15000);
-  function saveSession() { writeJson('session.json', tabs.filter((t) => t.kind === 'web' && t.url).map((t) => ({ url: t.url, title: t.title, favicon: t.favicon }))); }
+  function saveSession() { writeJson('session.json', tabs.filter((t) => t.kind === 'web' && t.url).map((t) => ({ url: t.url, title: t.title, favicon: t.favicon, active: t.id === activeId }))); }
+
+  /* ---------- Intro beim Öffnen ---------- */
+  let introView = null;
+  function endIntro() {
+    if (!introView) return;
+    const v = introView; introView = null;
+    win.removeListener('resize', fitIntro);
+    try { win.contentView.removeChildView(v); v.webContents.close(); } catch (e) { /* egal */ }
+    const t = active(); if (t && t.view) t.view.webContents.focus();
+  }
+  const fitIntro = () => { if (introView) { const [w, h] = win.getContentSize(); introView.setBounds({ x: 0, y: 0, width: w, height: h }); } };
+  function playIntro(long) {
+    if (introView || win.isDestroyed()) return;
+    introView = new WebContentsView({ webPreferences: { preload: d.preload } });
+    introView.setBackgroundColor('#00000000');
+    introView.webContents.on('render-process-gone', endIntro);
+    introView.webContents.loadFile(path.join(d.src, 'intro.html'), { query: { lang: long ? '1' : '0' } });
+    win.contentView.addChildView(introView);
+    fitIntro();
+    win.on('resize', fitIntro);
+    introView.webContents.once('did-finish-load', () => { if (introView) introView.webContents.focus(); });
+    setTimeout(endIntro, 12000); // hängt nie fest
+  }
+  ipcMain.on('intro:done', (e) => { if (introView && e.sender === introView.webContents) endIntro(); });
   startBlocker();
 
   return {
     win,
     dashTab,
     dashWC: () => dashTab.view && dashTab.view.webContents,
+    playIntro,
+    // nach einem kurzen Neustart wieder denselben Tab zeigen
+    showLastTab() { const i = saved.findIndex((s) => s && s.active); const t = i >= 0 && tabs.find((x) => x.kind === 'web' && x.url === saved[i].url); if (t) activate_(t.id); return !!t; },
     showDash() { activate_(dashTab.id); },
+    showNewTab() { const t = tabs.find((x) => x.kind === 'newtab'); if (t) activate_(t.id); else newTab(); },
     isDashActive: () => activeId === dashTab.id,
     openUrl(url) { newTab({ url }); },
     // vorhandenen Tab mit dieser Seite nach vorne holen, sonst neu öffnen

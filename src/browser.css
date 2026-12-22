@@ -92,6 +92,7 @@ body.full { display: none; }
 .tb .ic-stop { display: none; }
 .loading #reload .ic-stop { display: block; }
 .loading #reload .ic-reload { display: none; }
+.tb.claude .cl { width: 16px; height: 16px; border-radius: 4px; }
 .tb.claude span { font-size: 12px; font-weight: 600; }
 .tb.claude.on { background: var(--white); color: var(--ink); }
 .tb.claude.on svg { stroke: var(--ink); }
