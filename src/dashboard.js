@@ -996,11 +996,239 @@ async function devLogout() {
   toast('Vom Entwicklermodus abgemeldet');
 }
 ['dvLock', 'dvOut', 'devOut'].forEach((id) => $(id).addEventListener('click', devLogout));
+/* Reiter: nur der sichtbare fragt Daten ab */
+let devTab = 'over', devRunning = '';
+const DEV_POLL = { over: 2000, perf: 1500, log: 2000, events: 1000, browser: 2000 };
+const devLoad = { over: () => devRefresh(), perf: () => perfRefresh(), log: () => logRefresh(), events: () => eventsRefresh(), browser: () => browserRefresh(), raw: () => { if (!rawDirty) rawLoad(); } };
 function devPoll() {
-  const want = !!settings.dev && activePage() === 'dev' && !document.hidden;
-  if (want && !devTimer) { devRefresh(); devTimer = setInterval(devRefresh, 2000); }
-  if (!want && devTimer) { clearInterval(devTimer); devTimer = null; }
+  const want = !!settings.dev && activePage() === 'dev' && !document.hidden && $('onb').hidden ? devTab : '';
+  if (want === devRunning) return;
+  clearInterval(devTimer);
+  devTimer = null;
+  devRunning = want;
+  if (!want) return;
+  if (devLoad[want]) devLoad[want]();
+  if (DEV_POLL[want]) devTimer = setInterval(devLoad[want], DEV_POLL[want]);
+  $('devLive').hidden = !DEV_POLL[want];
 }
+async function devGet(ch, ...args) {
+  let r = null;
+  try { r = await api.invoke(ch, ...args); } catch (_) { r = null; }
+  $('devLive').classList.toggle('off', r === null || r === undefined);
+  return r;
+}
+function devThumb() {
+  const b = $('dvt-' + devTab);
+  if (!b || !b.offsetWidth) return;
+  const t = $('dvThumb');
+  t.style.width = b.offsetWidth + 'px';
+  t.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`;
+}
+function devShow(tab) {
+  devTab = tab;
+  $$('#dvTabs button').forEach((b) => {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    b.tabIndex = on ? 0 : -1;
+  });
+  $$('.dv-pane').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
+  devThumb();
+  devPoll();
+  if (tab === 'perf') drawMetrics();
+  if (tab === 'log' && logStick) $('dvTerm').scrollTop = $('dvTerm').scrollHeight;
+}
+$$('#dvTabs button').forEach((b) => b.addEventListener('click', () => devShow(b.dataset.tab)));
+$('dvTabs').addEventListener('keydown', (e) => {
+  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  if (!step) return;
+  e.preventDefault();
+  const all = [...$$('#dvTabs button')];
+  const next = all[(all.findIndex((b) => b.dataset.tab === devTab) + step + all.length) % all.length];
+  devShow(next.dataset.tab);
+  next.focus();
+});
+new ResizeObserver(devThumb).observe($('dvTabs'));
+
+/* Leistung */
+const perfHist = { ram: [], cpu: [], sys: [] };
+function devSpark(id, data, max) {
+  const c = $(id), w = c.clientWidth, h = c.clientHeight;
+  if (!w) return;
+  const r = devicePixelRatio || 1;
+  if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  const g = c.getContext('2d');
+  g.setTransform(r, 0, 0, r, 0, 0);
+  g.clearRect(0, 0, w, h);
+  if (data.length < 2) return;
+  const step = w / 59, x0 = w - step * (data.length - 1);
+  const y = (v) => h - 3 - Math.min(1, v / max) * (h - 6);
+  g.beginPath();
+  data.forEach((v, i) => (i ? g.lineTo(x0 + i * step, y(v)) : g.moveTo(x0, y(v))));
+  g.strokeStyle = '#111214'; g.lineWidth = 1.6; g.lineJoin = 'round'; g.stroke();
+  g.lineTo(w, h); g.lineTo(x0, h); g.closePath();
+  g.fillStyle = 'rgba(17,18,20,.07)'; g.fill();
+}
+function drawMetrics() {
+  devSpark('dvSparkRam', perfHist.ram, Math.max(100, ...perfHist.ram) * 1.2);
+  devSpark('dvSparkCpu', perfHist.cpu, Math.max(10, ...perfHist.cpu) * 1.2);
+  devSpark('dvSparkSys', perfHist.sys, 100);
+}
+async function perfRefresh() {
+  const m = await devGet('dev:metrics');
+  if (!m) return;
+  const push = (k, v) => { perfHist[k].push(+v || 0); if (perfHist[k].length > 60) perfHist[k].shift(); };
+  push('ram', m.totalMB); push('cpu', m.totalCPU); push('sys', m.sysCPU);
+  $('dvRam').textContent = Math.round(m.totalMB || 0);
+  $('dvCpu').textContent = num1(m.totalCPU || 0);
+  $('dvSys').textContent = Math.round(m.sysCPU || 0);
+  drawMetrics();
+  const list = [...(m.list || [])].sort((a, b) => b.memMB - a.memMB);
+  const top = list.length ? list[0].memMB || 1 : 1;
+  $('dvProcs').innerHTML = list.map((p) => `<div class="dv-proc"><span title="${esc(p.name)}"><b>${esc(p.name)}</b><small>${esc(p.type)} · ${esc(p.pid)}</small></span><span>${num1(p.cpu || 0)} %</span><span>${Math.round(p.memMB || 0)} MB</span><span class="dv-bar"><i style="transform:scaleX(${Math.min(1, (p.memMB || 0) / top)})"></i></span></div>`).join('');
+}
+
+/* Protokoll */
+let logText = '', logShown = null, logStick = true;
+const logLines = () => {
+  const f = $('dvLogFilter').value.toLowerCase();
+  return logText.replace(/\n+$/, '').split('\n').filter((l) => l && (!f || l.toLowerCase().includes(f)));
+};
+function logRender() {
+  const lines = logLines();
+  const key = lines.join('\n');
+  if (key === logShown) return;
+  logShown = key;
+  const t = $('dvTerm');
+  t.innerHTML = lines.map((l) => (/fehler|error/i.test(l) ? `<span class="err">${esc(l)}</span>` : esc(l))).join('\n') ||
+    `<span class="none">${logText.trim() ? 'Keine Zeile passt zum Filter.' : 'Das Protokoll ist leer.'}</span>`;
+  if (logStick) t.scrollTop = t.scrollHeight;
+}
+async function logRefresh() {
+  const s = await devGet('dev:log', 400);
+  if (typeof s !== 'string') return;
+  logText = s;
+  logRender();
+}
+$('dvTerm').addEventListener('scroll', () => {
+  const t = $('dvTerm');
+  if (t.clientHeight) logStick = t.scrollHeight - t.scrollTop - t.clientHeight < 24;
+}, { passive: true });
+$('dvLogFilter').addEventListener('input', () => { logStick = true; logRender(); });
+$('dvLogCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(logLines().join('\n')); toast('Protokoll kopiert'); } catch (_) { toast('Kopieren hat nicht geklappt'); }
+});
+$('dvLogClear').addEventListener('click', async () => {
+  await devGet('dev:logClear');
+  logStick = true;
+  logRefresh();
+});
+$('dvLogOpen').addEventListener('click', () => api.send('log:open'));
+
+/* Ereignisse */
+let eventsShown = '';
+const kb = (n) => num1((n || 0) / 1024) + ' KB';
+const stamp = (t) => { const d = new Date(t); return d.toLocaleTimeString('de-DE') + '.' + String(d.getMilliseconds()).padStart(3, '0'); };
+async function eventsRefresh() {
+  const list = await devGet('dev:events');
+  if (!Array.isArray(list)) return;
+  const sorted = [...list].sort((a, b) => b.t - a.t);
+  const key = sorted.length ? `${sorted.length}:${sorted[0].t}:${sorted[0].ch}` : '0';
+  if (key === eventsShown) return;
+  eventsShown = key;
+  const count = {};
+  sorted.forEach((e) => { count[e.ch] = (count[e.ch] || 0) + 1; });
+  $('dvChips').innerHTML = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 8)
+    .map(([ch, n]) => `<span class="dv-chip">${esc(ch)}<b>${n}</b></span>`).join('');
+  $('dvEvents').innerHTML = sorted.map((e) => `<div class="dv-ev"><span>${stamp(e.t)}</span><span>${esc(e.ch)}</span><span>${kb(e.size)}</span></div>`).join('') || '<span class="pc-sub">Noch keine Ereignisse</span>';
+}
+
+/* Einstellungen (roh) */
+let rawDirty = false;
+function rawValidate() {
+  let err = '';
+  try {
+    const o = JSON.parse($('dvRaw').value);
+    if (!o || typeof o !== 'object' || Array.isArray(o)) err = 'Muss ein Objekt { … } sein';
+  } catch (_) { err = 'Kein gültiges JSON'; }
+  $('dvValid').classList.toggle('bad', !!err);
+  $('dvValid').lastElementChild.textContent = err || 'Gültiges JSON';
+}
+function rawMsg(text, bad) {
+  const m = $('dvRawMsg');
+  m.textContent = text;
+  m.classList.toggle('err', !!bad);
+}
+async function rawLoad() {
+  const s = await devGet('dev:settingsRaw');
+  if (typeof s !== 'string') return;
+  $('dvRaw').value = s;
+  rawDirty = false;
+  rawValidate();
+}
+$('dvRaw').addEventListener('input', () => { rawDirty = true; rawMsg(''); rawValidate(); });
+$('dvRawLoad').addEventListener('click', () => { rawMsg(''); rawLoad(); });
+$('dvRawSave').addEventListener('click', async () => {
+  const r = (await devGet('dev:settingsSave', $('dvRaw').value)) || { ok: false, msg: 'Speichern hat nicht geklappt' };
+  rawMsg(r.msg || (r.ok ? 'Gespeichert' : 'Fehler'), !r.ok);
+  if (!r.ok) return;
+  await rawLoad();
+  const info = await devGet('app:info');
+  if (info && info.settings) applySettings(info.settings);
+});
+
+/* Abspielen + Simulieren */
+$('dvPlayOnb').addEventListener('click', () => openOnboarding());
+$('dvPlaySplash').addEventListener('click', () => api.send('dev:play', 'splash'));
+$('dvPlayUpdate').addEventListener('click', () => api.send('dev:play', 'update'));
+$('dvResetOnb').addEventListener('click', () => {
+  onbShown = true; // erst beim nächsten Start, nicht sofort
+  api.send('dev:resetOnboarding');
+  toast('Die Einrichtung kommt beim nächsten Start');
+});
+$$('[data-sim]').forEach((b) => b.addEventListener('click', () => api.send('dev:simulate', b.dataset.sim)));
+
+/* Browser */
+async function browserRefresh() {
+  const s = await devGet('dev:browser');
+  [['dvbTabs', 'tabs'], ['dvbAwake', 'awake'], ['dvbSleep', 'sleeping'], ['dvbBlocked', 'blocked']]
+    .forEach(([id, k]) => { $(id).textContent = s && s[k] != null ? Number(s[k]).toLocaleString('de-DE') : '–'; });
+}
+const BROWSER_DONE = { sleepall: 'Alle Tabs schlafen', clearCache: 'Cache wird geleert', reloadAdblock: 'Listen werden beim nächsten Start neu geladen' };
+$$('[data-browser]').forEach((b) => b.addEventListener('click', () => {
+  api.send('dev:browserAction', b.dataset.browser);
+  toast(BROWSER_DONE[b.dataset.browser]);
+  setTimeout(browserRefresh, 500);
+}));
+
+/* Werkzeuge: Absturz-Test mit Rückfrage, Diagnose */
+let crashArm = null;
+function crashReset() {
+  clearTimeout(crashArm);
+  crashArm = null;
+  $('dvCrash').classList.remove('armed');
+  $('dvCrash').textContent = 'Abstürzen lassen';
+}
+$('dvCrash').addEventListener('click', () => {
+  if (!crashArm) {
+    $('dvCrash').classList.add('armed');
+    $('dvCrash').textContent = 'Wirklich?';
+    crashArm = setTimeout(crashReset, 3000);
+    return;
+  }
+  crashReset();
+  api.send('dev:crash', $('dvCrashTarget').value);
+  toast('Absturz ausgelöst');
+});
+$('dvCrashTarget').addEventListener('change', crashReset);
+$('dvDiag').addEventListener('click', async () => {
+  $('dvDiag').disabled = true;
+  const file = await devGet('dev:diag');
+  $('dvDiag').disabled = false;
+  $('dvDiagSub').textContent = file ? `Auf dem Desktop gespeichert: ${file}` : 'Export hat nicht geklappt.';
+});
+devShow(devTab);
+
 const dur = (s) => {
   s = Math.floor(s || 0);
   const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
@@ -1033,16 +1261,18 @@ async function devRefresh() {
 }
 
 /* ---------- Willkommen ---------- */
-let onbShown = false, onbStep = 0;
+let onbShown = false, onbStep = 0, onbReplay = false;
 const onbChoice = { name: '', extras: false, wallpaper: 'dark', voice: false, taskbar: true, taskbarMode: 'windows' };
 // Nur der Browser: die Schritte für Hintergrund, Sprache und Taskleiste fallen weg
 const onbOrder = () => (onbChoice.extras ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 6]);
 function openOnboarding() {
   onbShown = true;
+  // schon eingerichtet -> reine Wiederholung, speichert nichts
+  onbReplay = settings.onboarded !== false;
   onbChoice.name = settings.name || '';
   onbChoice.extras = !!settings.extras;
   onbChoice.wallpaper = settings.wallpaper && settings.wallpaper !== 'off' ? settings.wallpaper : 'dark';
-  onbChoice.voice = false; // Mikrofon nur nach Zustimmung
+  onbChoice.voice = onbReplay && !!settings.voice; // Mikrofon nur nach Zustimmung
   onbChoice.taskbar = settings.taskbar !== false;
   onbChoice.taskbarMode = settings.taskbarMode || 'windows';
   tbModeSet('onbTbMode', onbChoice.taskbarMode);
@@ -1056,6 +1286,7 @@ function openOnboarding() {
   document.querySelector('.pages').inert = true;
   document.body.classList.add('onb-open');
   onbGo(0, true);
+  devPoll();
 }
 function segOnb() {
   $$('#onbWalls button').forEach((b) => { const on = b.dataset.v === onbChoice.wallpaper; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
@@ -1096,17 +1327,19 @@ async function onbFinish(skip) {
     onboarded: true, name: onbChoice.name.trim(), extras: true, wallpaper: onbChoice.wallpaper, voice: !!onbChoice.voice, taskbar: !!onbChoice.taskbar, taskbarMode: onbChoice.taskbarMode
   };
   $('onb').classList.add('leaving');
-  const s = await api.invoke('settings:set', patch);
+  const replay = onbReplay;
+  const s = replay ? { ...settings } : await api.invoke('settings:set', patch);
   setTimeout(() => {
     $('onb').hidden = true;
     $('onb').classList.remove('leaving');
     document.querySelector('.side').inert = false;
     document.querySelector('.pages').inert = false;
     document.body.classList.remove('onb-open');
+    if (replay) { devPoll(); return; }
     goTo('home');
     playIntro();
   }, reduceMotion.matches ? 0 : 560);
-  applySettings(s && typeof s === 'object' ? s : { ...settings, ...patch });
+  if (!replay) applySettings(s && typeof s === 'object' ? s : { ...settings, ...patch });
 }
 $('onbNext').addEventListener('click', () => {
   if (onbStep === 1) onbChoice.name = $('onbName').value.trim();
@@ -1192,8 +1425,22 @@ function mockApi() {
     if (has('notes')) goTo('notes');
     if (has('devpage')) goTo('dev');
   }, 60);
+  // Entwickler-Vorschau: erfundene Werte
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const hhmm = (ms) => new Date(ms).toLocaleTimeString('de-DE');
+  let mockLog = ['DashOS 0.8.0 gestartet', 'Einstellungen geladen', 'Dock bereit', 'Taskleiste bereit', 'Musik-Helfer gestartet', 'Desktop-Helfer gestartet', 'Werbeblocker: Listen geladen', 'Wetter: Fehler beim Abruf, neuer Versuch in 60 s', 'Wetter aktualisiert', 'Lyrics gefunden: Neon Rain', 'Update-Prüfung: aktuell', 'error: net::ERR_CONNECTION_RESET (example.com)', 'Tab schläft: example.org']
+    .map((m, i) => `[${hhmm(t0 - (13 - i) * 21000)}] ${m}`);
+  const CHANNELS = [['music:state', 420], ['music:state', 420], ['sys', 310], ['sys', 310], ['net', 90], ['lyrics', 2400], ['settings', 1300], ['weather', 640], ['clips', 1800], ['update:state', 70]];
+  const mockEvents = [];
+  const addEvent = (t) => { const [ch, size] = CHANNELS[Math.floor(Math.random() * CHANNELS.length)]; mockEvents.push({ t, ch, size: Math.round(size * rnd(0.8, 1.2)) }); if (mockEvents.length > 120) mockEvents.shift(); };
+  for (let i = 60; i > 0; i--) addEvent(t0 - i * 437);
+  const mockBrowser = { tabs: 7, awake: 3, sleeping: 4, blocked: 1284 };
   return {
     send: (ch, cmd) => {
+      if (ch === 'dev:resetOnboarding') st.onboarded = false;
+      if (ch === 'dev:browserAction' && cmd === 'sleepall') { mockBrowser.awake = 1; mockBrowser.sleeping = mockBrowser.tabs - 1; }
+      if (ch === 'dev:simulate' && cmd === 'update') emit('update:state', { status: 'ready', version: '9.9.9', percent: 100 });
+      if (ch === 'dev:simulate' && cmd === 'updateEnd') emit('update:state', { status: 'latest' });
       if (ch === 'music:cmd' && cmd === 'toggle') demo.playing = !demo.playing;
       if (ch === 'notes:save') notesDb = cmd;
     },
@@ -1210,6 +1457,24 @@ function mockApi() {
           helpers: { media: { running: true, lastAt: Date.now() - 900 }, desk: { running: true, lastAt: Date.now() - 2100 }, voice: { running: false, ready: false, error: null } },
           windows: [{ name: 'dashboard', visible: true }, { name: 'dock', visible: true }, { name: 'taskbar', visible: true }, { name: 'lyrics', visible: false }, { name: 'start', visible: false }, { name: 'voice', visible: false }] };
       }
+      if (ch === 'dev:metrics') {
+        const list = [['Browser', 'Hauptprogramm', 128, 1.6], ['Tab', 'DashOS-Tab', 164, 2.4], ['GPU', 'Grafik', 96, 1.9], ['Tab', 'Dock', 58, 0.4], ['Tab', 'Taskleiste', 52, 0.3], ['Tab', 'Tab: example.com', 143, 3.1], ['Tab', 'Lyrics', 47, 0.2], ['Utility', 'Hilfsdienst', 31, 0.1]]
+          .map(([type, name, mem, cpu], i) => ({ pid: 4100 + i * 212, type, name, memMB: Math.round(mem * rnd(0.97, 1.03)), cpu: Math.round(cpu * rnd(0.4, 1.8) * 10) / 10 })).sort((x, y) => y.memMB - x.memMB);
+        return { list, totalMB: list.reduce((n, p) => n + p.memMB, 0), totalCPU: Math.round(list.reduce((n, p) => n + p.cpu, 0) * 10) / 10, sysCPU: Math.round(rnd(12, 38)), sysRAM: 58 };
+      }
+      if (ch === 'dev:log') {
+        if (Math.random() < 0.4) mockLog.push(`[${hhmm(Date.now())}] ${['Wetter aktualisiert', 'Zwischenablage: neuer Eintrag', 'Tab schläft: example.com'][Math.floor(Math.random() * 3)]}`);
+        return mockLog.slice(-(a || 400)).join('\n');
+      }
+      if (ch === 'dev:logClear') { mockLog = [`[${hhmm(Date.now())}] Protokoll geleert (Entwicklermodus)`]; return true; }
+      if (ch === 'dev:events') { addEvent(Date.now() - 500); addEvent(Date.now()); return mockEvents.slice(); }
+      if (ch === 'dev:settingsRaw') return JSON.stringify(st, null, 2);
+      if (ch === 'dev:settingsSave') {
+        try { const o = JSON.parse(a); if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, msg: 'Muss ein Objekt { … } sein' }; delete o.dev; Object.assign(st, o); broadcast(); return { ok: true, msg: 'Gespeichert' }; }
+        catch (x) { return { ok: false, msg: 'Kein gültiges JSON: ' + x.message }; }
+      }
+      if (ch === 'dev:browser') { mockBrowser.blocked += Math.round(rnd(0, 3)); return { ...mockBrowser }; }
+      if (ch === 'dev:diag') return 'C:\\Users\\Alex\\Desktop\\DashOS-Diagnose.txt';
       if (ch === 'app:autostart') return !!a;
       return true;
     },

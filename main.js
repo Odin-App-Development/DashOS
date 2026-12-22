@@ -692,7 +692,12 @@ function openDashboard(page) {
   if (wc) wc.send('dash:opened', page || null);
 }
 
+const events = []; // Entwicklermodus: was gerade an die Fenster geschickt wird
 function broadcast(channel, data) {
+  if (settings.dev) {
+    events.push({ t: Date.now(), ch: channel, size: (() => { try { return JSON.stringify(data).length; } catch (e) { return 0; } })() });
+    if (events.length > 200) events.splice(0, events.length - 200);
+  }
   for (const w of [dockWin, taskWin, lyricsWin, barWin, startWin]) {
     if (alive(w)) w.webContents.send(channel, data);
   }
@@ -728,8 +733,10 @@ let stableState = null;
 
 function withCover(state, key) { return key && covers.get(key) ? { ...state, art: covers.get(key) } : state; }
 
+let simulateUntil = 0;
 async function onMusic(state) {
   lastMediaAt = Date.now();
+  if (Date.now() < simulateUntil) return; // Entwicklermodus spielt gerade einen Test-Song
   if (typeof state.fs === 'boolean') setFullscreen(state.fs);
   const key = state.ready && state.title ? `${state.title}|${state.artist}` : '';
   if (key === lastTrackKey) {
@@ -875,7 +882,7 @@ function scheduleAutoInstall() {
   if (!fullscreen && (fresh || idle >= 20)) { showUpdateScreen(); return; }
   autoT = setTimeout(scheduleAutoInstall, 5000);
 }
-function showUpdateScreen() {
+function showUpdateScreen(demo) {
   if (alive(updWin)) return;
   log('Update wird automatisch installiert:', updateState.version);
   const area = screen.getPrimaryDisplay().bounds;
@@ -887,12 +894,14 @@ function showUpdateScreen() {
   });
   updWin.setAlwaysOnTop(true, 'screen-saver');
   updWin.setIgnoreMouseEvents(true);
-  updWin.loadFile(path.join(__dirname, 'src', 'update.html'), { query: { v: updateState.version || '' } });
+  updWin.loadFile(path.join(__dirname, 'src', 'update.html'), { query: { v: demo ? app.getVersion() : (updateState.version || ''), ...(demo ? { demo: '1' } : {}) } });
   updWin.once('ready-to-show', () => { if (alive(updWin)) updWin.showInactive(); });
-  // Sicherheitsnetz: installiert auch, wenn die Animation hängt
-  setTimeout(() => installUpdate(), 9000);
+  updWin.on('closed', () => { updWin = null; });
+  // Sicherheitsnetz: installiert auch, wenn die Animation hängt (im Test nur schließen)
+  setTimeout(() => { if (demo) { if (alive(updWin)) updWin.destroy(); } else installUpdate(); }, 9000);
 }
 ipcMain.on('update:go', () => installUpdate());
+ipcMain.on('update:demoDone', () => { if (alive(updWin)) setTimeout(() => alive(updWin) && updWin.destroy(), 500); });
 
 function neuStarten() {
   const offen = alive(dashWin) && dashWin.isVisible();
@@ -998,6 +1007,148 @@ ipcMain.handle('dev:status', () => {
     fullscreen, update: updateState.status
   };
 });
+
+/* ---------------- Entwicklermodus: Werkzeuge ---------------- */
+
+// Nur der DashOS-Tab darf diese Werkzeuge benutzen – und nur im Entwicklermodus
+const devOk = (e) => isDev() && dashWC() && e.sender === dashWC();
+const maskKey = (o) => ({ ...o, claudeKey: o.claudeKey ? '•gespeichert' : '' });
+
+ipcMain.handle('dev:log', (e, lines) => {
+  if (!devOk(e)) return '';
+  try {
+    const txt = fs.readFileSync(LOG(), 'utf8').split('\n');
+    return txt.slice(-Math.max(20, Math.min(2000, +lines || 400))).join('\n');
+  } catch (x) { return ''; }
+});
+ipcMain.handle('dev:logClear', (e) => {
+  if (!devOk(e)) return false;
+  try { fs.writeFileSync(LOG(), ''); log('Protokoll geleert (Entwicklermodus)'); return true; } catch (x) { return false; }
+});
+
+ipcMain.handle('dev:settingsRaw', (e) => (devOk(e) ? JSON.stringify(maskKey(settings), null, 2) : ''));
+ipcMain.handle('dev:settingsSave', (e, text) => {
+  if (!devOk(e)) return { ok: false, msg: 'Nicht erlaubt' };
+  let obj;
+  try { obj = JSON.parse(String(text)); } catch (x) { return { ok: false, msg: 'Kein gültiges JSON: ' + x.message }; }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, msg: 'Muss ein Objekt { … } sein' };
+  delete obj.dev; delete obj.lastVersion; delete obj.autostartInit;
+  if (obj.claudeKey === '•gespeichert' || obj.claudeKey === undefined) delete obj.claudeKey;
+  settings = cleanSettings({ ...settings, ...obj });
+  saveSettings();
+  return { ok: true, msg: 'Gespeichert – manche Änderungen wirken erst nach Neustart' };
+});
+
+// Arbeitsspeicher und CPU pro Prozess, mit Namen der Fenster
+ipcMain.handle('dev:metrics', (e) => {
+  if (!devOk(e)) return null;
+  const names = new Map();
+  const add = (wc, n) => { try { if (wc && !wc.isDestroyed()) names.set(wc.getOSProcessId(), n); } catch (x) { /* egal */ } };
+  add(dockWin && dockWin.webContents, 'Dock'); add(taskWin && taskWin.webContents, 'Taskleiste'); add(lyricsWin && lyricsWin.webContents, 'Lyrics');
+  add(barWin && barWin.webContents, 'Eigene Taskleiste'); add(startWin && startWin.webContents, 'Startmenü'); add(audioWin && audioWin.webContents, 'Audio');
+  add(dashWin && dashWin.webContents, 'Browser-Leiste'); add(dashWC(), 'DashOS-Tab');
+  wallWins.forEach((w, i) => add(w.webContents, `Hintergrund ${i + 1}`));
+  try {
+    require('electron').webContents.getAllWebContents().forEach((wc) => {
+      const pid = wc.getOSProcessId();
+      if (names.has(pid)) return;
+      const raw = wc.getURL();
+      const own = { 'intro.html': 'Intro', 'search.html': 'Suche', 'browser-pop.html': 'Browser-Popups', 'newtab.html': 'Neuer Tab', 'error.html': 'Fehlerseite', 'update.html': 'Update-Bildschirm', 'splash.html': 'Start-Tropfen' };
+      const k = Object.keys(own).find((f) => raw.includes(f));
+      let u = raw; try { u = new URL(raw).hostname || raw; } catch (x) { /* egal */ }
+      names.set(pid, k ? own[k] : 'Tab: ' + (u || '?'));
+    });
+  } catch (x) { /* egal */ }
+  const list = app.getAppMetrics().map((m) => ({
+    pid: m.pid, type: m.type, name: names.get(m.pid) || ({ Browser: 'Hauptprogramm', GPU: 'Grafik', Utility: 'Hilfsdienst' }[m.type] || m.type),
+    cpu: Math.round((m.cpu ? m.cpu.percentCPUUsage : 0) * 10) / 10,
+    memMB: Math.round((m.memory ? m.memory.workingSetSize : 0) / 1024)
+  })).sort((a, b) => b.memMB - a.memMB);
+  return { list, totalMB: list.reduce((a, x) => a + x.memMB, 0), totalCPU: Math.round(list.reduce((a, x) => a + x.cpu, 0) * 10) / 10, sysCPU: sys.cpu, sysRAM: sys.ram };
+});
+
+ipcMain.handle('dev:browser', (e) => (devOk(e) && browser ? browser.stats() : null));
+ipcMain.on('dev:browserAction', async (e, what) => {
+  if (!devOk(e) || !browser) return;
+  if (what === 'sleepall') browser.sleepAll && browser.sleepAll();
+  if (what === 'clearCache') { try { await session.fromPartition('persist:web').clearCache(); } catch (x) { /* egal */ } }
+  if (what === 'reloadAdblock') { try { fs.unlinkSync(path.join(DATA(), 'adblock.bin')); } catch (x) { /* egal */ } log('Werbeblocker-Listen werden beim nächsten Start neu geladen'); }
+});
+
+ipcMain.handle('dev:events', (e) => (devOk(e) ? events.slice(-120) : []));
+
+// Abspielen: Start-Tropfen und Update-Bildschirm (ohne etwas zu installieren)
+ipcMain.on('dev:play', (e, what) => {
+  if (!devOk(e)) return;
+  if (what === 'splash') {
+    const area = dockDisplay().workArea;
+    const w = new BrowserWindow({
+      x: area.x, y: area.y, width: area.width, height: area.height, frame: false, transparent: true, resizable: false, movable: false,
+      skipTaskbar: true, hasShadow: false, alwaysOnTop: true, focusable: false, show: false, webPreferences: { preload: path.join(__dirname, 'preload.js') }
+    });
+    w.setAlwaysOnTop(true, 'screen-saver');
+    w.setIgnoreMouseEvents(true);
+    w.loadFile(path.join(__dirname, 'src', 'splash.html'), { query: { text: 'DashOS', tx: String(area.width), ty: String(Math.round(area.height / 2)) } });
+    w.once('ready-to-show', () => w.showInactive());
+    const done = (ev) => { if (ev.sender === w.webContents) { ipcMain.removeListener('splash:done', done); setTimeout(() => !w.isDestroyed() && w.destroy(), 320); } };
+    ipcMain.on('splash:done', done);
+    setTimeout(() => { ipcMain.removeListener('splash:done', done); if (!w.isDestroyed()) w.destroy(); }, 7000);
+  }
+  if (what === 'update') showUpdateScreen(true);
+});
+
+// Simulieren: zum Testen von Dock, Taskleiste und Lyrics ohne echte Musik
+ipcMain.on('dev:simulate', (e, what) => {
+  if (!devOk(e)) return;
+  if (what === 'song') {
+    simulateUntil = Date.now() + 25000;
+    const t0 = Date.now();
+    const fake = { ready: true, title: 'Testsong', artist: 'DashOS Entwickler', album: 'Simulation', playing: true, duration: 25, position: 0, volume: lastMusic.volume != null ? lastMusic.volume : 0.5, art: '' };
+    broadcast('music:track', fake);
+    broadcast('lyrics', { key: 'sim', level: 'line', source: 'Simulation', loading: false, plain: '', lines: [0, 4, 8, 12, 16, 20].map((t, i) => ({ t, text: ['Das ist ein Test', 'Die Lyrics laufen mit', 'Alles ist simuliert', 'Gleich ist es vorbei', 'Noch ein bisschen', 'Fertig!'][i] })) });
+    const tick = setInterval(() => {
+      const pos = (Date.now() - t0) / 1000;
+      if (pos > 25) { clearInterval(tick); simulateUntil = 0; return; }
+      broadcast('music:state', { ...fake, position: pos });
+    }, 500);
+  }
+  if (what === 'voice') broadcast('voice:heard', { text: 'Test-Befehl erkannt', sub: 'Entwicklermodus' });
+  if (what === 'update') broadcast('update:state', { status: 'ready', version: '9.9.9', percent: 100, fake: true });
+  if (what === 'updateEnd') broadcast('update:state', updateState);
+  if (what === 'fullscreen') { setFullscreen(true); setTimeout(() => setFullscreen(false), 5000); }
+});
+
+// Absturz-Test: prüft, ob sich ein Fenster selbst wieder fängt
+ipcMain.on('dev:crash', (e, name) => {
+  if (!devOk(e)) return;
+  const w = name === 'dashboard' ? null : winByName(name);
+  if (alive(w)) { log('Absturz-Test:', name); w.webContents.forcefullyCrashRenderer(); }
+});
+
+// Diagnose-Datei auf den Desktop (ohne Claude-Schlüssel)
+ipcMain.handle('dev:diag', (e) => {
+  if (!devOk(e)) return null;
+  let logTxt = '';
+  try { logTxt = fs.readFileSync(LOG(), 'utf8').split('\n').slice(-600).join('\n'); } catch (x) { /* egal */ }
+  const m = app.getAppMetrics().map((x) => `${x.type} pid ${x.pid}: ${Math.round((x.memory ? x.memory.workingSetSize : 0) / 1024)} MB, CPU ${(x.cpu ? x.cpu.percentCPUUsage : 0).toFixed(1)} %`).join('\n');
+  const txt = [
+    `DashOS Diagnose – ${new Date().toLocaleString('de-DE')}`,
+    `Version ${app.getVersion()} · Electron ${process.versions.electron} · Chrome ${process.versions.chrome} · ${os.type()} ${os.release()}`,
+    `Laufzeit ${Math.round(process.uptime())} s · Vollbild ${fullscreen} · Update ${updateState.status}`,
+    '', '== Einstellungen ==', JSON.stringify(maskKey(settings), null, 2),
+    '', '== Prozesse ==', m,
+    '', '== Browser ==', JSON.stringify(browser ? browser.stats() : null),
+    '', '== Protokoll (letzte 600 Zeilen) ==', logTxt
+  ].join('\n');
+  let dir = app.getPath('desktop');
+  if (!fs.existsSync(dir)) dir = app.getPath('downloads');
+  if (!fs.existsSync(dir)) dir = DATA();
+  const file = path.join(dir, `DashOS-Diagnose-${Date.now()}.txt`);
+  try { fs.writeFileSync(file, txt); shell.showItemInFolder(file); return file; } catch (x) { return null; }
+});
+
+// Einrichtung beim nächsten Start wieder zeigen
+ipcMain.on('dev:resetOnboarding', (e) => { if (devOk(e)) { settings.onboarded = false; saveSettings(); } });
 
 
 /* ---------------- Eigene Taskleiste (ersetzt die von Windows) ---------------- */

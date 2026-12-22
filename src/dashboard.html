@@ -555,6 +555,18 @@
           <div style="display:flex;align-items:center;gap:16px"><span class="dev-live" id="devLive"><i></i>Live</span>
           <button class="btn" type="button" id="dvOut">Abmelden</button></div>
         </div>
+        <div class="dv-tabs" id="dvTabs" role="tablist" aria-label="Entwicklerbereiche"><i class="dv-thumb" id="dvThumb"></i>
+          <button type="button" role="tab" id="dvt-over" aria-controls="dvp-over" data-tab="over">Übersicht</button>
+          <button type="button" role="tab" id="dvt-perf" aria-controls="dvp-perf" data-tab="perf">Leistung</button>
+          <button type="button" role="tab" id="dvt-log" aria-controls="dvp-log" data-tab="log">Protokoll</button>
+          <button type="button" role="tab" id="dvt-events" aria-controls="dvp-events" data-tab="events">Ereignisse</button>
+          <button type="button" role="tab" id="dvt-raw" aria-controls="dvp-raw" data-tab="raw">Einstellungen (roh)</button>
+          <button type="button" role="tab" id="dvt-play" aria-controls="dvp-play" data-tab="play">Abspielen</button>
+          <button type="button" role="tab" id="dvt-sim" aria-controls="dvp-sim" data-tab="sim">Simulieren</button>
+          <button type="button" role="tab" id="dvt-browser" aria-controls="dvp-browser" data-tab="browser">Browser</button>
+          <button type="button" role="tab" id="dvt-tools" aria-controls="dvp-tools" data-tab="tools">Werkzeuge</button>
+        </div>
+        <div class="dv-pane" role="tabpanel" id="dvp-over" aria-labelledby="dvt-over" data-pane="over" hidden>
         <div class="dev-grid" id="devGrid">
           <div class="card dev-card"><div class="eyebrow">Versionen</div><div class="dev-kv" id="dvVersions"></div></div>
           <div class="card dev-card"><div class="eyebrow">Laufzeit</div><div class="dev-big" id="dvUptime">–</div><div class="pc-sub" id="dvPlatform">–</div></div>
@@ -562,14 +574,94 @@
           <div class="card dev-card"><div class="eyebrow">Hilfsprogramme</div><div class="dev-list" id="dvHelpers"></div></div>
           <div class="card dev-card wide"><div class="eyebrow">Fenster</div><div class="dev-wins" id="dvWins"></div></div>
         </div>
-
-        <div class="s-group">Werkzeuge</div>
+        </div>
+        <div class="dv-pane" role="tabpanel" id="dvp-perf" aria-labelledby="dvt-perf" data-pane="perf" hidden>
+          <div class="dv-three">
+            <div class="card dv-panel dv-metric"><div class="eyebrow">DashOS Arbeitsspeicher</div><div class="dev-big"><span id="dvRam">–</span><sup>MB</sup></div><canvas id="dvSparkRam" aria-hidden="true"></canvas></div>
+            <div class="card dv-panel dv-metric"><div class="eyebrow">DashOS CPU</div><div class="dev-big"><span id="dvCpu">–</span><sup>%</sup></div><canvas id="dvSparkCpu" aria-hidden="true"></canvas></div>
+            <div class="card dv-panel dv-metric"><div class="eyebrow">PC CPU</div><div class="dev-big"><span id="dvSys">–</span><sup>%</sup></div><canvas id="dvSparkSys" aria-hidden="true"></canvas></div>
+          </div>
+          <div class="card dv-panel dv-procs">
+            <div class="dv-proc dv-proc-head"><span>Prozess</span><span>CPU</span><span>Speicher</span><span></span></div>
+            <div id="dvProcs"></div>
+          </div>
+        </div>
+        <div class="dv-pane" role="tabpanel" id="dvp-log" aria-labelledby="dvt-log" data-pane="log" hidden>
+          <div class="dv-toolbar">
+            <input class="field small dv-grow" id="dvLogFilter" type="search" placeholder="Protokoll filtern" aria-label="Protokoll filtern" autocomplete="off" spellcheck="false">
+            <button class="btn small" type="button" id="dvLogCopy">Kopieren</button>
+            <button class="btn small" type="button" id="dvLogClear">Leeren</button>
+            <button class="btn small" type="button" id="dvLogOpen">In Datei öffnen</button>
+          </div>
+          <pre class="dv-term" id="dvTerm" tabindex="0" aria-label="Protokoll"></pre>
+        </div>
+        <div class="dv-pane" role="tabpanel" id="dvp-events" aria-labelledby="dvt-events" data-pane="events" hidden>
+          <div class="dv-chips" id="dvChips"></div>
+          <div class="card dv-panel dv-events" id="dvEvents" tabindex="0" aria-label="Ereignisse"></div>
+        </div>
+        <div class="dv-pane" role="tabpanel" id="dvp-raw" aria-labelledby="dvt-raw" data-pane="raw" hidden>
+          <div class="dv-toolbar">
+            <span class="dv-valid" id="dvValid"><i></i><span>–</span></span>
+            <span class="dv-msg" id="dvRawMsg" role="status"></span>
+            <button class="btn small" type="button" id="dvRawLoad">Neu laden</button>
+            <button class="btn small dark" type="button" id="dvRawSave">Speichern</button>
+          </div>
+          <textarea class="dv-term dv-editor" id="dvRaw" spellcheck="false" autocomplete="off" aria-label="Einstellungen als JSON"></textarea>
+        </div>
+        <div class="dv-pane" role="tabpanel" id="dvp-play" aria-labelledby="dvt-play" data-pane="play" hidden>
+          <div class="dv-three">
+            <div class="card dv-panel dv-play"><div class="dv-play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></div>
+              <div class="s-title">Willkommen-Einrichtung</div><div class="s-sub">Die Anfangssequenz vom allerersten Start. Ändert nichts an deinen Einstellungen.</div><button class="btn dark" type="button" id="dvPlayOnb" aria-label="Willkommen-Einrichtung abspielen">Abspielen</button></div>
+            <div class="card dv-panel dv-play"><div class="dv-play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></div>
+              <div class="s-title">Start-Tropfen</div><div class="s-sub">Die Animation, mit der DashOS startet.</div><button class="btn dark" type="button" id="dvPlaySplash" aria-label="Start-Tropfen abspielen">Abspielen</button></div>
+            <div class="card dv-panel dv-play"><div class="dv-play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></div>
+              <div class="s-title">Update-Bildschirm (Test)</div><div class="s-sub">Zeigt den Bildschirm, ohne etwas zu installieren.</div><button class="btn dark" type="button" id="dvPlayUpdate" aria-label="Update-Bildschirm abspielen">Abspielen</button></div>
+          </div>
+          <div class="setting">
+            <div><div class="s-title">Einrichtung beim nächsten Start zeigen</div><div class="s-sub">DashOS begrüßt dich dann wieder wie beim ersten Mal.</div></div>
+            <button class="btn" type="button" id="dvResetOnb">Vormerken</button>
+          </div>
+        </div>
+        <div class="dv-pane" role="tabpanel" id="dvp-sim" aria-labelledby="dvt-sim" data-pane="sim" hidden>
+          <div class="setting">
+            <div><div class="s-title">Test-Song</div><div class="s-sub">Spielt 25 Sekunden lang einen erfundenen Song mit Lyrics.</div></div>
+            <div class="dev-row"><button class="btn" type="button" data-sim="song">Test-Song (25 s)</button></div>
+          </div>
+          <div class="setting">
+            <div><div class="s-title">Sprachbefehl</div><div class="s-sub">Zeigt den Hinweis, als wäre ein Befehl erkannt worden.</div></div>
+            <div class="dev-row"><button class="btn" type="button" data-sim="voice">Sprachbefehl-Hinweis</button></div>
+          </div>
+          <div class="setting">
+            <div><div class="s-title">Update-Hinweis</div><div class="s-sub">Tut so, als läge eine neue Version bereit.</div></div>
+            <div class="dev-row"><button class="btn" type="button" data-sim="update">Update-Hinweis zeigen</button><button class="btn" type="button" data-sim="updateEnd">zurücksetzen</button></div>
+          </div>
+          <div class="setting">
+            <div><div class="s-title">Vollbild</div><div class="s-sub">Verhält sich 5 Sekunden lang wie bei einem Spiel oder Video.</div></div>
+            <div class="dev-row"><button class="btn" type="button" data-sim="fullscreen">Vollbild 5 s</button></div>
+          </div>
+        </div>
+        <div class="dv-pane" role="tabpanel" id="dvp-browser" aria-labelledby="dvt-browser" data-pane="browser" hidden>
+          <div class="dv-four"><div class="card dv-panel dv-stat"><div class="eyebrow">Tabs</div><div class="dev-big" id="dvbTabs">–</div></div><div class="card dv-panel dv-stat"><div class="eyebrow">Wach</div><div class="dev-big" id="dvbAwake">–</div></div><div class="card dv-panel dv-stat"><div class="eyebrow">Schlafend</div><div class="dev-big" id="dvbSleep">–</div></div><div class="card dv-panel dv-stat"><div class="eyebrow">Blockiert</div><div class="dev-big" id="dvbBlocked">–</div></div></div>
+          <div class="setting">
+            <div><div class="s-title">Alle Tabs schlafen</div><div class="s-sub">Gibt den Speicher der Tabs frei.</div></div>
+            <button class="btn" type="button" data-browser="sleepall">Schlafen legen</button>
+          </div>
+          <div class="setting">
+            <div><div class="s-title">Cache leeren</div><div class="s-sub">Löscht zwischengespeicherte Seiteninhalte.</div></div>
+            <button class="btn" type="button" data-browser="clearCache">Leeren</button>
+          </div>
+          <div class="setting">
+            <div><div class="s-title">Werbeblocker-Listen neu laden</div><div class="s-sub">Wirkt beim nächsten Start.</div></div>
+            <button class="btn" type="button" data-browser="reloadAdblock">Neu laden</button>
+          </div>
+        </div>
+        <div class="dv-pane" role="tabpanel" id="dvp-tools" aria-labelledby="dvt-tools" data-pane="tools" hidden>
         <div class="setting">
           <div><div class="s-title">DevTools öffnen</div><div class="s-sub">Konsole und Elemente für ein Fenster.</div></div>
           <div class="dev-row">
             <select class="field small" id="dvTarget" aria-label="Fenster für DevTools">
               <option value="dashboard">Dashboard</option><option value="dock">Dock</option><option value="taskbar">Taskleiste</option>
-              <option value="lyrics">Lyrics</option><option value="start">Startmenü</option><option value="voice">Sprache</option><option value="audio">Audio</option>
+              <option value="lyrics">Lyrics</option><option value="start">Startmenü</option><option value="audio">Audio</option><option value="browser">Browser-Leiste</option><option value="bar">Eigene Taskleiste</option>
             </select>
             <button class="btn" id="dvTools">Öffnen</button>
           </div>
@@ -591,6 +683,20 @@
           <button class="btn" id="dvUpdate">Jetzt suchen</button>
         </div>
 
+        <div class="setting">
+          <div><div class="s-title">Absturz-Test</div><div class="s-sub">Lässt ein Fenster abstürzen, um zu prüfen, ob es sich wieder fängt.</div></div>
+          <div class="dev-row">
+            <select class="field small" id="dvCrashTarget" aria-label="Fenster für Absturz-Test">
+              <option value="dock">Dock</option><option value="taskbar">Taskleiste</option><option value="lyrics">Lyrics</option><option value="bar">Eigene Taskleiste</option><option value="start">Startmenü</option>
+            </select>
+            <button class="btn dv-confirm" type="button" id="dvCrash">Abstürzen lassen</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div><div class="s-title">Diagnose exportieren</div><div class="s-sub" id="dvDiagSub">Version, Einstellungen, Prozesse und Protokoll in einer Datei.</div></div>
+          <button class="btn" type="button" id="dvDiag">Exportieren</button>
+        </div>
+
         <div class="s-group">Experimente</div>
         <div class="setting">
           <div><div class="s-title">Eigenes Startmenü</div><div class="s-sub">Öffnet sich mit Strg + Leertaste. Noch in Arbeit.</div></div>
@@ -600,6 +706,7 @@
         <div class="setting danger">
           <div><div class="s-title">Vom Entwicklermodus abmelden</div><div class="s-sub">Blendet diese Seite wieder aus. Zum Zurückkommen braucht man wieder das Passwort.</div></div>
           <button class="btn" id="dvLock">Abmelden</button>
+        </div>
         </div>
       </section>
     </main>

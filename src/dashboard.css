@@ -690,6 +690,68 @@ body.onb-open .update-pill { visibility: hidden; }
 @container pages (max-width: 700px) { .tbm em { display: none; } }
 @media (max-height: 700px) { .onb-tbm em { display: none; } .onb-tbm { margin-top: 18px; } }
 
+/* ---------- Entwickler: Reiter ---------- */
+.dv-tabs { position: relative; display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 22px; background: rgba(0,0,0,.06); width: fit-content; max-width: 100%; margin-bottom: 20px; }
+.dv-tabs button { position: relative; z-index: 1; height: 34px; padding: 0 14px; border-radius: 17px; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: color .3s, transform .45s cubic-bezier(.2,1.12,.3,1); }
+.dv-tabs button:hover, .dv-tabs button.on { color: var(--text); }
+.dv-tabs button:active { transform: scale(.93); }
+.dv-tabs button:focus-visible { border-radius: 17px; outline-offset: 0; }
+.dv-thumb { position: absolute; left: 0; top: 0; width: 0; height: 34px; border-radius: 17px; background: #fff; box-shadow: 0 3px 10px -4px rgba(0,0,0,.35); transition: transform .55s cubic-bezier(.2,1.12,.3,1), width .55s cubic-bezier(.2,1.12,.3,1); }
+@container pages (max-width: 900px) { .dv-tabs button { padding: 0 7px; font-size: 11.5px; } }
+.dv-pane { animation: dvIn .55s cubic-bezier(.2,1.12,.3,1); }
+@keyframes dvIn { from { opacity: 0; transform: translateY(12px); } }
+.dv-pane > .setting:first-child { margin-top: 0; }
+
+.card.dv-panel { border-radius: 26px; padding: 22px 24px; }
+.card.dv-panel:hover { transform: none; }
+.dv-panel > * { position: relative; z-index: 1; }
+.dv-three, .dv-four { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
+.dv-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dv-metric canvas { display: block; width: 100%; height: 48px; margin-top: 10px; }
+.dv-procs { padding-top: 14px !important; padding-bottom: 14px !important; }
+.dv-proc { display: grid; grid-template-columns: minmax(0, 2.2fr) 70px 84px minmax(60px, 1.4fr); gap: 14px; align-items: center; min-height: 34px; font-size: 13px; font-variant-numeric: tabular-nums; border-top: 1px solid rgba(0,0,0,.06); }
+.dv-proc > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-proc > span:nth-child(2), .dv-proc > span:nth-child(3) { text-align: right; }
+.dv-proc b { font-weight: 600; }
+.dv-proc small { color: var(--muted); font-size: 11.5px; margin-left: 8px; }
+.dv-proc-head { border-top: 0; min-height: 26px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.dv-bar { height: 5px; border-radius: 3px; background: rgba(0,0,0,.07); overflow: hidden; }
+.dv-bar i { display: block; height: 100%; background: var(--text); transform-origin: left; }
+
+.dv-toolbar { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.dv-grow { flex: 1; min-width: 160px; }
+.dv-term { display: block; width: 100%; height: clamp(240px, calc(100vh - 326px), 640px); overflow: auto; padding: 16px 18px; border: 0; border-radius: 22px; background: #111214; color: #e8e8ea; font: 12px/1.6 "Cascadia Mono", Consolas, ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; user-select: text; cursor: text; tab-size: 2; }
+.dv-term .err { color: #ff8a80; }
+.dv-term .none { color: #8b8d94; }
+.dv-editor { resize: none; outline: none; white-space: pre; word-break: normal; caret-color: #fff; }
+.dv-editor:focus { box-shadow: 0 0 0 2px rgba(0,0,0,.25); }
+.dv-valid { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-right: auto; }
+.dv-valid i { width: 8px; height: 8px; border-radius: 50%; background: #2fbf71; }
+.dv-valid.bad i { background: #ff8a80; }
+.dv-msg { font-size: 12.5px; font-weight: 600; padding: 8px 14px; border-radius: 17px; background: #111214; color: #fff; max-width: 100%; }
+.dv-msg.err { color: #ff8a80; }
+.dv-msg:empty { display: none; }
+
+.dv-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; min-height: 30px; }
+.dv-chip { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 13px; border-radius: 15px; background: rgba(255,255,255,.8); font-size: 12px; font-weight: 600; }
+.dv-chip b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--text); color: #fff; font-size: 11px; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.card.dv-events { height: clamp(220px, calc(100vh - 326px), 640px); overflow: auto; padding: 10px 22px; user-select: text; font: 12px/1 "Cascadia Mono", Consolas, ui-monospace, monospace; }
+.dv-ev { display: grid; grid-template-columns: 96px minmax(0, 1fr) 80px; gap: 14px; padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,.05); }
+.dv-ev span:first-child { color: var(--muted); }
+.dv-ev span:nth-child(2) { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-ev span:last-child { text-align: right; color: var(--muted); }
+
+.card.dv-play { display: flex; flex-direction: column; align-items: flex-start; min-height: 230px; }
+.dv-play .s-sub { margin: 6px 0 18px; }
+.dv-play .btn { margin-top: auto; }
+.dv-play-ic { width: 46px; height: 46px; border-radius: 50%; background: #111214; display: grid; place-items: center; margin-bottom: 16px; transition: transform .6s cubic-bezier(.2,1.12,.3,1); }
+.dv-play-ic svg { width: 18px; height: 18px; fill: #fff; }
+.dv-play:hover .dv-play-ic { transform: scale(1.12); }
+.dv-stat .dev-big { margin-top: 6px; }
+.dv-confirm { min-width: 160px; }
+.dv-confirm.armed, .dv-confirm.armed:hover { background: var(--text); color: #fff; }
+#dvDiagSub { word-break: break-all; user-select: text; }
+
 /* ---------- Kleine Fenster ---------- */
 @media (max-width: 1180px) {
   :root { --side: 84px; }
