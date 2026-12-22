@@ -172,6 +172,7 @@ function createBrowser(d) {
     const t = byId(id);
     if (!t) return;
     const prev = active();
+    if (searchFx && searchFx.id !== id) endSearch();
     if (prev && prev !== t) { prev.lastActive = Date.now(); if (prev.view) try { win.contentView.removeChildView(prev.view); } catch (e) { /* egal */ } }
     activeId = id;
     t.lastActive = Date.now();
@@ -200,9 +201,58 @@ function createBrowser(d) {
     pushState();
   }
 
+  /* ---------- Suchanimation: liegt über der Seite, bis die Ergebnisse da sind ---------- */
+  let searchFx = null;
+  function endSearch() {
+    if (!searchFx) return;
+    const v = searchFx; searchFx = null;
+    clearTimeout(v.t);
+    try { win.contentView.removeChildView(v.view); v.view.webContents.close(); } catch (e) { /* egal */ }
+    const t = active(); if (t && t.view && win.isFocused() && !popOpen) t.view.webContents.focus();
+  }
+  function playSearch(t, text, url, go) {
+    endSearch();
+    const view = new WebContentsView({ webPreferences: { preload: d.preload } });
+    view.setBackgroundColor('#00000000');
+    if (t.view) view.setBounds(t.view.getBounds()); // Größe schon vor dem Laden
+    const fx = searchFx = { view, id: t.id, t: 0 };
+    let host = ''; try { host = new URL(url).hostname; } catch (e) { /* egal */ }
+    let los = false;
+    const start = () => {
+      if (los) return; los = true;
+      const da = Date.now();
+      if (searchFx === fx && t.view && t.id === activeId) { view.setBounds(t.view.getBounds()); win.contentView.addChildView(view); }
+      go();
+      if (searchFx !== fx) return;
+      if (!t.view || t.id !== activeId) { endSearch(); return; }
+      let weg = false;
+      const fertig = () => { if (weg) return; weg = true; setTimeout(() => { if (searchFx === fx && !view.webContents.isDestroyed()) view.webContents.send('search:leave'); }, Math.max(120, 950 - (Date.now() - da))); };
+      t.view.webContents.once('dom-ready', fertig);
+      t.view.webContents.once('did-fail-load', fertig);
+      fx.t = setTimeout(() => { fertig(); setTimeout(() => { if (searchFx === fx) endSearch(); }, 1500); }, 3500); // hängt nie fest
+    };
+    view.webContents.once('did-finish-load', start);
+    view.webContents.on('render-process-gone', () => { start(); endSearch(); });
+    setTimeout(start, 500);
+    view.webContents.loadFile(path.join(d.src, 'search.html'), { query: { q: text.slice(0, 120), host } });
+  }
+  ipcMain.on('search:done', (e) => { if (searchFx && e.sender === searchFx.view.webContents) endSearch(); });
+  const isSearch = (url) => url.startsWith(SEARCH[d.settings().searchEngine] || SEARCH.google);
+
   function navigate(t, text) {
     const url = toUrl(text);
     if (!url) return;
+    // Suche aus dem aktiven Tab: mit Animation öffnen
+    if (t.id === activeId && t.kind !== 'dash' && isSearch(url) && d.settings().intro !== false) {
+      let frage = String(text).trim();
+      if (/^https?:/i.test(frage)) try { frage = new URL(frage).searchParams.get('q') || ''; } catch (e) { /* egal */ }
+      playSearch(t, frage, url, () => openUrlIn(t, url));
+      return;
+    }
+    openUrlIn(t, url);
+  }
+  function openUrlIn(t, url) {
+    if (!tabs.includes(t)) return;
     if (t.kind !== 'web') {
       // Neuer-Tab-Seite wird zur Webseite: neue, abgeschottete Ansicht
       if (t.kind === 'dash') { newTab({ url }); return; }
@@ -389,6 +439,7 @@ function createBrowser(d) {
     if (t && t.view) {
       t.view.setBounds(htmlFull ? { x: 0, y: 0, width: w, height: h } : { x: 0, y: CHROME_H, width: w - cw, height: h - CHROME_H });
     }
+    if (searchFx && t && t.view && searchFx.id === t.id) searchFx.view.setBounds(t.view.getBounds());
     if (claude) {
       if (cw) claude.setBounds({ x: w - cw, y: CHROME_H, width: cw, height: h - CHROME_H });
       claude.setVisible(!!cw);

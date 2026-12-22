@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Suche</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: transparent; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; user-select: none; cursor: default; }
+#w { position: fixed; inset: 0; overflow: hidden; background: radial-gradient(48% 52% at 88% 4%, rgba(78,214,200,.34), transparent 70%), radial-gradient(60% 40% at 50% 108%, rgba(203,228,250,.55), transparent 72%), linear-gradient(180deg, #1c2d50 0%, #294376 34%, #5b86b6 78%, #7da6cb 100%); }
+.m { position: absolute; left: 50%; top: 46%; }
+.r { width: 620px; height: 620px; margin: -310px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.4); }
+#pill { display: flex; align-items: center; gap: 16px; max-width: min(720px, 86vw); height: 84px; padding: 0 34px 0 22px; border-radius: 42px; color: #14203a; translate: -50% -50%; background: linear-gradient(165deg, rgba(248,252,255,.98), rgba(212,231,248,.94)); box-shadow: 0 36px 80px -10px rgba(12,26,62,.6), inset 0 0 0 1.5px #fff, inset 0 3px 8px #fff; }
+#ic { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #fff; box-shadow: 0 6px 16px -5px rgba(30,60,110,.45); display: grid; place-items: center; color: #2f6bff; }
+#ic img { width: 25px; height: 25px; border-radius: 6px; }
+#ic svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+#q { font-size: 29px; font-weight: 600; letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.s { width: 50px; height: 50px; margin: -25px; border-radius: 15px; box-shadow: 0 14px 28px -8px rgba(12,26,62,.6), inset 0 1.5px 1px rgba(255,255,255,.55); }
+.c { position: absolute; left: 50%; width: min(660px, 78vw); height: 104px; border-radius: 30px; translate: -50% 0; background: linear-gradient(165deg, rgba(248,252,255,.95), rgba(214,232,248,.85)); box-shadow: 0 26px 60px -14px rgba(12,26,62,.55), inset 0 0 0 1.5px rgba(255,255,255,.9); }
+.c::before, .c::after { content: ""; position: absolute; left: 26px; height: 15px; border-radius: 8px; }
+.c::before { top: 28px; width: 46%; background: #2f6bff; opacity: .8; } .c::after { top: 60px; width: 76%; background: #a9c0dc; }
+</style>
+</head>
+<body>
+<div id="w">
+  <div class="m r"></div><div class="m r"></div><div class="m r"></div>
+  <div class="m s" style="background:#fff"></div><div class="m s" style="background:#2f6bff"></div><div class="m s" style="background:#3cc8f0"></div><div class="m s" style="background:#4ed6a0"></div>
+  <div class="c" style="top:62%"></div><div class="c" style="top:calc(62% + 122px)"></div><div class="c" style="top:calc(62% + 244px)"></div>
+  <div class="m" id="pill"><span id="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span id="q"></span></div>
+</div>
+<script>
+(() => {
+  const P = new URLSearchParams(location.search), W = document.getElementById('w'), pill = document.getElementById('pill');
+  document.getElementById('q').textContent = P.get('q') || '';
+  const host = P.get('host') || '';
+  if (/^[\w.-]+$/.test(host)) { const i = new Image(); i.alt = ''; i.onload = () => document.getElementById('ic').replaceChildren(i); i.src = `https://www.google.com/s2/favicons?domain=${host}&sz=64`; }
+  const OUT = 'cubic-bezier(.16,1,.3,1)', SPR = 'cubic-bezier(.2,1.3,.3,1)';
+  pill.animate([{ transform: 'scale(1.22,1.3)', opacity: .4 }, { transform: 'scale(1)', opacity: 1 }], { duration: 620, easing: SPR });
+  pill.animate([{ translate: '-50% -50%' }, { translate: '-50% calc(-50% - 9px)' }], { duration: 900, delay: 500, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
+  document.querySelectorAll('.r').forEach((r, i) => r.animate([{ transform: 'scale(.25)', opacity: 0 }, { opacity: .9, offset: .25 }, { transform: 'scale(2.3)', opacity: 0 }], { duration: 1900, delay: i * 420, iterations: Infinity, easing: 'ease-out', fill: 'backwards' }));
+  // vier Quadrate kreisen um das Suchfeld: flache Bahn, vorne groß, hinten klein
+  const sq = [...document.querySelectorAll('.s')], t0 = performance.now();
+  let on = true;
+  (function step(t) {
+    const s = Math.max(0, t - t0) / 1000, open = 1 - Math.pow(1 - Math.min(1, s / .7), 4);
+    const half = Math.min(innerWidth * .46, pill.offsetWidth / 2 + 74);
+    sq.forEach((e, i) => { const a = i * Math.PI / 2 + s * 3.3 - 1.6 * (1 - open), d = Math.sin(a); e.style.transform = `translate(${Math.cos(a) * half * open}px, ${d * 92 * open}px) rotate(${d * 14}deg) scale(${(.78 + d * .26) * open})`; e.style.zIndex = d > 0 ? 3 : 0; });
+    if (on) requestAnimationFrame(step);
+  })(t0);
+  pill.style.zIndex = 2;
+  document.querySelectorAll('.c').forEach((c, i) => c.animate([{ transform: 'translateY(480px) scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 - i * .22 }], { duration: 900, delay: 330 + i * 110, easing: SPR, fill: 'both' }));
+  let gone = false;
+  const done = () => window.dash && window.dash.send('search:done');
+  function leave() {
+    if (gone) return; gone = true;
+    pill.animate([{ transform: 'none' }, { transform: 'translateY(-46vh) scale(.5)' }], { duration: 400, easing: 'cubic-bezier(.6,0,.8,.2)', fill: 'forwards' });
+    W.animate([{ opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }, { opacity: 0, transform: 'scale(1.18)', filter: 'blur(10px)' }], { duration: 400, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }).finished.then(() => { on = false; done(); }, done);
+    setTimeout(done, 650);
+  }
+  if (window.dash) window.dash.on('search:leave', leave); else setTimeout(leave, 2600);
+  addEventListener('pointerdown', leave); addEventListener('keydown', leave);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) done();
+})();
+</script>
+</body>
+</html>
