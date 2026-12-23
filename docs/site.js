@@ -1,100 +1,190 @@
 (() => {
 'use strict';
-const $ = (i) => document.getElementById(i), $$ = (s) => [...document.querySelectorAll(s)];
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-document.documentElement.classList.add('js');
-const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const $ = (i) => document.getElementById(i), $$ = (s, r = document) => [...r.querySelectorAll(s)], R = document.documentElement;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, M = window.dashMock;
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), io3 = (x) => 1 - Math.pow(1 - cl(x), 3), seg = (x, a, b) => cl((x - a) / (b - a)), soft = (x) => x * x * (3 - 2 * x);
 // weiche Kurve durch feste Punkte, wie in den DashOS-Videos
 function kf(x, k) { const n = k.length; if (x <= k[0][0]) return k[0][1]; if (x >= k[n - 1][0]) return k[n - 1][1]; let i = 0; while (x > k[i + 1][0]) i++;
   const s = (j) => (k[j + 1][1] - k[j][1]) / (k[j + 1][0] - k[j][0]), m = (j) => { if (!j) return s(0); if (j === n - 1) return s(n - 2); const a = s(j - 1), b = s(j); return a * b <= 0 ? 0 : 2 * a * b / (a + b); };
   const h = k[i + 1][0] - k[i][0], t = (x - k[i][0]) / h, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * k[i][1] + (t3 - 2 * t2 + t) * h * m(i) + (-2 * t3 + 3 * t2) * k[i + 1][1] + (t3 - t2) * h * m(i + 1); }
+// Nur schreiben, wenn sich wirklich etwas ändert: das hält das Scrollen flüssig
+const memo = new WeakMap();
+function set(e, k, v) { let o = memo.get(e); if (!o) memo.set(e, o = {}); if (o[k] !== v) { o[k] = v; e.style[k] = v; } }
+const vis = (e, v) => set(e, 'visibility', v ? 'visible' : 'hidden');
+const cls = (e, c, v) => { let o = memo.get(e); if (!o) memo.set(e, o = {}); if (o['.' + c] !== v) { o['.' + c] = v; e.classList.toggle(c, v); } };
+const txt = (e, v) => { let o = memo.get(e); if (!o) memo.set(e, o = {}); if (o.t !== v) { o.t = v; e.textContent = v; } };
+
+/* ---------- Wörter in Buchstaben teilen ---------- */
+$$('[data-w]').forEach((h) => { const t = h.textContent; let i = 0; h.setAttribute('aria-label', t); h.textContent = ''; t.split(' ').forEach((w, n) => { if (n) h.append(' '); const o = document.createElement('span'); o.className = 'wl'; o.setAttribute('aria-hidden', 'true'); [...w].forEach((c) => { const s = document.createElement('span'); s.textContent = c; s.style.setProperty('--i', i++); o.append(s); }); h.append(o); }); });
 
 /* ---------- Download: immer die neueste Version ---------- */
 fetch('https://api.github.com/repos/Odin-App-Development/DashOS/releases/latest').then((r) => (r.ok ? r.json() : null)).then((r) => {
   const a = r && r.assets.find((x) => /\.exe$/.test(x.name)); if (!a) return;
   if (/Windows/.test(navigator.userAgent)) $$('[data-dl]').forEach((e) => { e.href = a.browser_download_url; });
-  $$('[data-ver]').forEach((e) => { e.textContent = `Testphase · Version ${r.tag_name.replace('v', '')} · ${Math.round(a.size / 1048576)} MB`; });
+  $$('[data-ver]').forEach((e) => { e.textContent = `Kostenlos · Version ${r.tag_name.replace('v', '')} · ${Math.round(a.size / 1048576)} MB`; });
 }).catch(() => {});
 
-/* ---------- Intro ---------- */
-let bornAt = performance.now();
-let seen = false; try { seen = !!sessionStorage.getItem('intro'); sessionStorage.setItem('intro', '1'); } catch (e) { /* egal */ }
-if (seen || calm || scrollY > 50 || location.hash) document.documentElement.classList.add('nointro');
-else {
-  const w = $('iword'), I = $('intro');
-  I.firstElementChild.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, fill: 'forwards' });
-  [...'Introducing'].forEach((c, i) => { const s = document.createElement('span'); s.textContent = c; w.append(s); s.animate([{ opacity: 0, transform: 'translateY(50px)', filter: 'blur(18px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 750, delay: 80 + i * 45, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' }); });
-  const out = () => { if (I.dataset.x) return; I.dataset.x = 1; bornAt = performance.now(); w.animate([{ transform: 'scale(1)', filter: 'blur(0)' }, { transform: 'scale(3)', filter: 'blur(26px)' }], { duration: 460, easing: 'cubic-bezier(.7,0,.84,0)', fill: 'forwards' }); I.animate([{ opacity: 1 }, { opacity: 1, offset: .55 }, { opacity: 0 }], { duration: 480, fill: 'forwards' }).onfinish = () => I.remove(); loop(); };
-  setTimeout(out, 1450); I.addEventListener('pointerdown', out); addEventListener('wheel', out, { once: true, passive: true }); addEventListener('keydown', out, { once: true });
-}
-
-/* ---------- Laptop: Kamerafahrt beim Scrollen ---------- */
-$('keys').innerHTML = '<i></i>'.repeat(70);
-const scene = $('laptop'), caps = $$('.cap'), E = {}; ['sh', 'edge', 'base', 'lid', 'back', 'live', 'pWeb', 'pDash', 'bNew', 'bWeb', 'bSleep', 'bDash', 'ai', 'hero', 'vp', 'word', 'tiles'].forEach((i) => { E[i] = $(i); });
-let p = 0, last = '', raf = 0, W = 0, H = 0;
-const size = () => { W = innerWidth; H = $('pin').clientHeight; E.vp.style.perspectiveOrigin = `${W / 2}px ${H / 2}px`; last = ''; loop(); };
-function target() { const r = scene.getBoundingClientRect(); return cl(-r.top / (r.height - H)) * 100; }
-function draw(f, a) {
-  const wide = W > 860, full = Math.min(W * .94 / 1320, H * .74 / 852);       // Laptop ganz im Bild
-  const z = wide ? Math.min(W / 900, H / 520) : Math.max(W / 560, H / 1150);   // nah dran
-  const s0 = Math.min(W * (wide ? .62 : .92) / 1320, H * .5 / 852);
-  const s = kf(f, [[0, s0], [12, full * .92], [16, full], [25, z], [42, z * 1.03], [48, z * .96], [62, z], [70, full], [80, full * .98], [90, full * .86], [96, full * 1.5], [100, full * 7]]);
-  const fx = kf(f, [[0, 0], [16, 0], [25, -118], [42, -104], [48, wide ? 300 : 374], [62, wide ? 306 : 378], [70, 0], [100, 0]]);
-  // Tab-Leiste immer unter die Navigation legen, damit man sie sieht
-  const top = (k) => -826 + (H * .42 - 92) / k;
-  const fy = kf(f, [[0, -330], [12, -400], [16, -410], [25, top(z)], [42, top(z * 1.03)], [48, top(z * .96)], [62, top(z)], [70, -400], [88, -400], [96, -428], [100, -428]]);
-  const cy = kf(f, [[0, H * .9], [12, H * .52], [16, H * (wide ? .5 : .47)], [25, H * .42], [62, H * .42], [70, H * (wide ? .45 : .4)], [88, H * .52], [100, H * .5]]);
-  const rx = kf(f, [[0, -17], [12, -10], [22, 0], [62, 0], [70, -7], [82, -12], [92, -8], [98, 0]]), ry = kf(f, [[0, -10], [14, -4], [22, 0], [62, 0], [70, 0], [80, 12], [86, 92], [92, 168], [97, 180]]);
-  const born = 1 - Math.pow(1 - cl(a / 1500), 4);                             // klappt beim Laden auf
-  const la = kf(f, [[0, -88 + 95 * born], [14, 4], [22, 0], [62, 0], [72, 5], [92, 5], [98, 0]]);
-  const M = `translate(${W / 2}px,${cy + (1 - born) * H * .25}px) scale3d(${s},${s},${s}) rotateX(${rx}deg) rotateY(${ry}deg) translate3d(${-fx}px,${-fy}px,0)`;
-  E.lid.style.transform = M + ` rotateX(${la}deg) translate(-660px,-852px)`; E.back.style.transform = M + ` rotateX(${la}deg) translate(660px,-852px) rotateY(180deg)`;
-  E.base.style.transform = M + ' translateX(-660px) rotateX(90deg)'; E.edge.style.transform = M + ' translate3d(-660px,0,880px)'; E.sh.style.transform = M + ' translate(-820px,30px) rotateX(90deg) translateY(-60px)';
-  const near = f > 23.500 && f < 63 || f > 97.500; for (const e of [E.base, E.edge, E.sh]) e.style.visibility = near ? 'hidden' : 'visible';
-  const w1 = kf(f, [[17, 0], [23, 1]]), w2 = kf(f, [[62, 0], [67, 1]]);
-  E.live.style.transform = `translateY(${-716 * w1}px)`; E.pWeb.style.transform = `translateY(${716 * (1 - w1) - 716 * w2}px)`; E.pDash.style.transform = `translateY(${716 * (1 - w2)}px)`;
-  E.live.style.pointerEvents = f < 17 ? 'auto' : 'none';
-  E.bNew.style.display = f < 20 ? '' : 'none'; E.bWeb.style.display = E.bSleep.style.display = f >= 20 && f < 64.500 ? '' : 'none'; E.bDash.style.display = f >= 64.500 ? '' : 'none';
-  E.bSleep.style.clipPath = `inset(0 ${100 * (1 - kf(f, [[29, 0], [38, 1]]))}% 0 0)`;
-  const k = kf(f, [[46.500, 0], [48.500, .8], [50, 1.02], [51.500, 1], [61.500, 1], [63.500, 0]]); E.ai.style.opacity = cl(k * 1.5); E.ai.style.transform = `translateY(${(1 - k) * -30}px) scale(${.7 + .3 * k})`; E.ai.style.visibility = k > 0 ? 'visible' : 'hidden';
-  const h = cl((f - 1.500) / 8), hb = 1 - Math.pow(1 - cl((a - 150) / 1100), 4); E.hero.style.opacity = (1 - h) * hb; E.hero.style.transform = `translateY(${-h * 120 + (1 - hb) * 60}px) scale(${1 - h * .06})`; E.hero.style.filter = h > 0 || hb < 1 ? `blur(${h * 12 + (1 - hb) * 16}px)` : 'none'; E.hero.style.visibility = h >= 1 ? 'hidden' : 'visible';
-  caps.forEach((c) => { const A = +c.dataset.a, B = +c.dataset.b, i = kf(f, [[A, 0], [A + 3.500, 1]]), o = kf(f, [[B - 2.500, 0], [B, 1]]); c.style.visibility = i > 0 && o < 1 ? 'visible' : 'hidden'; c.style.opacity = i * (1 - o); c.style.transform = `translate(-50%, ${(1 - i) * 130 - o * 70}px) scale(${1 - .06 * o})`; });
-}
+/* ---------- Szenen: Positionen einmal messen, dann nur noch rechnen ---------- */
+let W = 0, H = 0, raf = 0, bornAt = Infinity, Y = scrollY; const S = [];
+const scene = (id, fn, free) => { const e = $(id); S.push({ e, fn, free, p: -1, top: 0, h: 1, last: null }); };
+const top = (e) => { let y = 0; while (e) { y += e.offsetTop; e = e.offsetParent; } return y; };
+function measure() { W = R.clientWidth; H = $('pin').clientHeight; S.forEach((s) => { s.top = top(s.e); s.h = s.e.offsetHeight; s.last = null; }); Z = Math.min(1.5, Math.max(.75, W / 960)); $('rig').style.zoom = Z; fit(); $('vp').style.perspectiveOrigin = `${W / 2}px ${H / 2}px`; railW = $('track').scrollWidth - W; loop(); }
+let Z = 1, railW = 0;
 function loop() { if (!raf) raf = requestAnimationFrame(step); }
-function step() {
-  raf = 0; const t = target(), a = document.documentElement.classList.contains('nointro') && calm ? 9999 : performance.now() - bornAt;
-  p += calm ? t - p : (t - p) * .16; if (Math.abs(t - p) < .01) p = t;
-  const r = scene.getBoundingClientRect(), key = p.toFixed(3) + '|' + Math.min(a, 1600) + W;
-  if (r.bottom > -50 && key !== last) { draw(p, a); last = key; }
-  // Kacheln fliegen beim Scrollen auseinander, das Wort am Ende wächst heran
-  const m = E.tiles.parentNode.getBoundingClientRect(), q = cl((innerHeight - m.top) / (innerHeight + m.height)); E.tiles.style.transform = `scale(${calm ? 1 : kf(q, [[0, 2.6], [.3, 1.500], [.55, .96], [1, .74]])}) rotate(${calm ? 0 : -9 + q * 12}deg)`;
-  const w = E.word.getBoundingClientRect(), u = cl((innerHeight - $('end').getBoundingClientRect().top) / innerHeight); E.word.style.transform = `scale(${calm ? 1 : 1.9 - .9 * (1 - Math.pow(1 - u, 2))})`;
-  if (p !== t || a < 1600) loop();
+let lastT = 0;
+function step(now) {
+  raf = 0; const dt = Math.min(50, now - lastT || 16); lastT = now; const e = calm ? 1 : 1 - Math.pow(.0016, dt / 1000 * 1.55); let more = false; const a = now - bornAt;
+  for (const s of S) {
+    const on = Y + H > s.top - 40 && Y < s.top + s.h + 40;
+    const t = s.free ? cl((Y + H - s.top) / (H + s.h)) : cl((Y - s.top) / (s.h - H));
+    if (s.p < 0 || !on) s.p = t; else { s.p += (t - s.p) * e; if (Math.abs(t - s.p) < .00004) s.p = t; else more = true; }
+    if (!on) continue; const key = s.p + (s === S[0] ? '|' + cl(a, 0, 1700) : ''); if (key !== s.last) { s.last = key; s.fn(s.p, a); }
+  }
+  if (more || (a < 1700 && Y < H)) loop();
 }
-addEventListener('scroll', loop, { passive: true }); addEventListener('resize', size); size();
+let py = 0; addEventListener('scroll', () => { Y = scrollY; const n = $('nav'); if (Math.abs(Y - py) > 8) { cls(n, 'up', Y > py && Y > H * .6); py = Y; } loop(); }, { passive: true });
 
-/* ---------- Vorschau im Laptop reagiert ---------- */
-let tt; addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || !e.data.dashos) return; const x = String(e.data.text || '').slice(0, 34); $('toast').textContent = e.data.dashos === 'claude' ? `Im echten DashOS antwortet Claude jetzt auf „${x}“` : e.data.dashos === 'open' ? 'Im echten DashOS öffnet sich jetzt die Seite' : `Im echten DashOS suchst du jetzt nach „${x}“`; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 3200); });
+/* ---------- 1 · Laptop ---------- */
+$('keys').innerHTML = '<i></i>'.repeat(70); $('scr').innerHTML = M.full({ float: 1 });
+$('float').innerHTML = M.ads() + M.CARDS + ['Verlauf', 'Cookies', 'Suchanfragen', 'Anmeldungen', 'Zuletzt besucht'].map((t) => `<div class="trace">${t}</div>`).join('');
+const L = $('scr'), q = (s) => L.querySelector(s), F = $('float'), P = { nw: q('.new'), web: q('.web'), dsh: q('.dsh'), ink: q('.ink'), qt: q('.qt'), go: q('.go'), aip: q('.aip'), at: q('.at'), cnt: q('.cnt') };
+const tb = $$('.tb', L), ad = $$('.ad', L), advs = $$('.adv', F), dcs = $$('.dc', F), trs = $$('.trace', F), says = $$('.say').map((e) => ({ e, a: +e.dataset.a, b: +e.dataset.b, h: e.querySelector('h2'), l: $$('.wl > span', e), p: e.querySelector('p') }));
+const QT = 'wie entstehen polarlichter', AV = [[-900, -260, -40], [200, -520, 25], [900, -420, 45], [-800, 420, -30], [820, 460, 35], [0, 620, 8]], DV = [[-90, -40, 170], [120, -80, 330], [-110, 90, 420], [100, 60, 240]], TV = [[260, 200, -520, -320], [640, 300, 420, -420], [380, 430, -420, 260], [760, 540, 520, 240], [470, 640, 60, 460]];
+scene('laptop', (p, a) => {
+  const f = p * 100, wide = W > 860, born = calm ? 1 : 1 - Math.pow(1 - cl(a / 1500), 4);
+  const lo = Math.min(W * (wide ? .66 : .96) / 1320, H * .62 / 852), hi = Math.min(W * .95 / 1320, H * .82 / 852), zT = wide ? Math.min(W / 900, 2.1) : W / 560, zC = wide ? Math.min(W / 1000, H / 560) : W / 570, lp = H * (wide ? .57 : .5), md = H * (wide ? .53 : .56);
+  const s = kf(f, [[0, lo], [5, lo], [8.5, hi], [17.5, hi], [20, lo], [24.5, lo], [27, hi], [33, hi], [35, lo], [39, lo], [42, zT], [48, zT], [50, lo], [54.5, lo], [57.5, zC], [64, zC], [66, lo], [70.5, lo], [73.5, hi * .86], [79, hi * .86], [81, lo], [85.5, lo], [88, hi], [93, hi], [97, hi * .8]]);
+  const cy = kf(f, [[0, lp], [5, lp], [8.5, md], [17.5, md], [20, lp], [24.5, lp], [27, md], [33, md], [35, lp], [54.5, lp], [57.5, md], [64, md], [66, lp], [70.5, lp], [73.5, md], [79, md], [81, lp], [85.5, lp], [88, md], [93, md], [96.8, H * .5], [100, H * 1.75]]);
+  const mid = -418, fy = kf(f, [[0, -852], [5, -852], [8.5, mid], [17.5, mid], [20, -852], [24.5, -852], [27, mid], [33, mid], [35, -852], [54.5, -852], [57.5, -545], [64, -545], [66, -852], [70.5, -852], [73.5, mid], [79, mid], [81, -852], [85.5, -852], [88, mid], [93, mid], [97, 0]]);
+  const fx = kf(f, [[39, 0], [42, wide ? -215 : -390], [48, wide ? -215 : -390], [50, 0], [54.5, 0], [57.5, 372], [64, 372], [66, 0]]);
+  const rx = kf(f, [[0, -15], [5, -15], [8.5, -3], [17.5, -3], [20, -13], [24.5, -13], [27, -4], [33, -4], [35, -13], [39, -13], [42, 0], [48, 0], [50, -13], [54.5, -13], [57.5, 0], [64, 0], [66, -13], [70.5, -13], [73.5, -9], [79, -9], [81, -13], [85.5, -13], [88, -4], [93, -4], [97, -24], [100, -30]]);
+  const ry = kf(f, [[5, 0], [8.5, 0], [12, -5], [17.5, 4], [20, 0], [24.5, 0], [27, 7], [33, -7], [35, 0], [70.5, 0], [73.5, -21], [79, 17], [81, 0], [85.5, 0], [88, -6], [93, 6], [97, 0]]);
+  const la = kf(f, [[0, -88 + 93 * born], [5, 5], [40, 2], [80, 2], [92.5, 2], [96.8, -89.5]]);
+  set($('rig'), 'transform', `translate3d(${(W / 2 / Z).toFixed(2)}px,${((cy + (1 - born) * H * .6) / Z).toFixed(2)}px,0) scale3d(${(s / Z).toFixed(5)},${(s / Z).toFixed(5)},${(s / Z).toFixed(5)}) rotateX(${rx.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg) translate3d(${(-fx).toFixed(2)}px,${(-fy).toFixed(2)}px,0)`);
+  const hinge = `rotateX(${la.toFixed(3)}deg)`; set($('lid'), 'transform', hinge + ' translate(-660px,-852px)'); set($('back'), 'transform', hinge + ' translate(660px,-852px) rotateY(180deg)'); set(F, 'transform', hinge + ' translate3d(-660px,-852px,2px)');
+  const near = s > hi * 1.12 && (f > 40 && f < 65); vis($('base'), !near); vis($('edge'), !near); vis($('sh'), !near && f < 80);
+  // Hero
+  const h = seg(f, .6, 5.6); set($('hero'), 'opacity', (1 - h * h).toFixed(3)); set($('hero'), 'transform', h ? `translate3d(0,${-h * H * .1}px,0) scale(${1 + h * h * 1.6})` : 'none'); vis($('hero'), h < 1);
+  set($('night'), 'opacity', soft(seg(f, 79, 83)).toFixed(3));
+  // Große Wörter: steigen hinter dem Laptop auf, dann fliegt man durch sie hindurch
+  for (const w of says) { const on = f > w.a && f < w.b; vis(w.e, on); if (!on) continue; const o = seg(f, w.b - 2, w.b), n = w.l.length;
+    w.l.forEach((x, i) => { const k = io3((f - w.a - i * 1.3 / n) / 2.1); set(x, 'transform', `translate3d(0,${((1 - k) * H * .62).toFixed(1)}px,0) rotate(${((1 - k) * (i % 2 ? 14 : -14)).toFixed(2)}deg)`); set(x, 'opacity', cl(k * 3).toFixed(2)); });
+    const k2 = io3((f - w.a - 1.6) / 1.6); set(w.p, 'opacity', (k2 * (1 - cl(o * 2.4))).toFixed(3)); set(w.p, 'transform', `translate3d(0,${((1 - k2) * 40).toFixed(1)}px,0)`); set(w.h, 'opacity', (1 - o * o).toFixed(3)); set(w.h, 'transform', o ? `scale(${(1 + o * o * 2.2).toFixed(4)})` : 'none'); }
+  // Bildschirm
+  txt(P.qt, QT.slice(0, Math.round(seg(f, 8.8, 14.4) * QT.length))); const g = seg(f, 14.8, 15.8); set(P.go, 'transform', `scale(${1 - .22 * Math.sin(g * Math.PI)})`);
+  const w1 = soft(seg(f, 15.8, 17.6)), w2 = soft(seg(f, 64, 65.8)), w3 = soft(seg(f, 80.4, 82.2)), Yp = (e, y) => { vis(e, Math.abs(y) < 715); set(e, 'transform', `translate3d(0,${y.toFixed(1)}px,0)`); };
+  Yp(P.nw, -716 * w1); Yp(P.web, 716 * (1 - w1 - w2)); Yp(P.dsh, 716 * (1 - w2 - w3)); Yp(P.ink, 716 * (1 - w3));
+  const u = f < 16.7 ? 'new' : f < 65 ? 'web' : f < 81.3 ? 'new' : 'ink'; ad.forEach((x) => cls(x, 'on', x.dataset.u === u)); cls(tb[0], 'on', f >= 65 && f < 81.3); cls(tb[1], 'on', f < 65);
+  [2, 3, 4].forEach((i, n) => cls(tb[i], 'z', f > 42.4 + n * 1.5));
+  let gone = 0; advs.forEach((e, i) => { const n = cl(kf(f, [[17.6 + i * .3, 0], [18.7 + i * .3, 1.12], [19.4 + i * .3, 1]]), 0, 1.2), o = seg(f, 26.6 + i * .75, 29.6 + i * .75), v = AV[i], z = o * o; if (o > .15) gone++; vis(e, n > .01 && o < 1); if (n <= .01 || o >= 1) return; set(e, 'transform', `translate3d(${(v[0] * z).toFixed(1)}px,${(v[1] * z).toFixed(1)}px,${(2 + i * 3 + 1150 * z).toFixed(1)}px) rotateY(${(v[2] * o).toFixed(2)}deg) rotateZ(${(v[2] * o * .5).toFixed(2)}deg) scale(${n.toFixed(3)})`); set(e, 'opacity', (1 - seg(o, .72, 1)).toFixed(3)); });
+  txt(P.cnt, String([0, 3, 5, 8, 10, 12, 14][f > 81.3 ? 0 : gone]));
+  const k = kf(f, [[55.5, 0], [57.3, 1.03], [58.2, 1], [64, 1], [65.4, 0]]); vis(P.aip, k > .01); set(P.aip, 'opacity', cl(k * 1.6).toFixed(3)); set(P.aip, 'transform', `translate3d(0,${((1 - k) * -40).toFixed(1)}px,0) scale(${(.75 + .25 * k).toFixed(4)})`); txt(P.at, M.SUM.slice(0, Math.round(seg(f, 57.6, 63.2) * M.SUM.length)));
+  const x2 = kf(f, [[72, 0], [75.5, 1], [78, 1], [80, 0]]); dcs.forEach((e, i) => { const n = kf(f, [[65.6 + i * .25, 0], [67.2 + i * .25, 1], [79.6 + i * .12, 1], [80.6 + i * .1, 0]]), v = DV[i]; vis(e, n > .01); if (n <= .01) return; set(e, 'opacity', n.toFixed(3)); set(e, 'transform', `translate3d(${(v[0] * x2).toFixed(1)}px,${(v[1] * x2 + (1 - n) * 50).toFixed(1)}px,${(2 + v[2] * x2).toFixed(1)}px) scale(${(.9 + .1 * n).toFixed(3)})`); });
+  trs.forEach((e, i) => { const n = io3((f - 86.8 - i * .25) / 1), o = seg(f, 88.4 + i * .55, 91.6 + i * .4), v = TV[i], z = o * o; vis(e, n > .01 && o < 1); set(e, 'opacity', (n * (1 - o)).toFixed(3)); set(e, 'transform', `translate3d(${(v[0] - 60 + v[2] * z).toFixed(1)}px,${(v[1] + v[3] * z).toFixed(1)}px,${(60 + i * 24 + 500 * z).toFixed(1)}px) scale(${(.7 + .3 * n + z).toFixed(3)})`); });
+});
 
-/* ---------- Karten ---------- */
-const T = [['Schulprojekt', '#2f6bff', 0], ['Rezepte', '#ff9d42', 1], ['Reiseplan', '#24b581', 1], ['Mathe üben', '#294376', 1]];
-$('tl').append(...T.map(([n, c, z]) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<i style="background:${c}"></i>${n}<em></em>`; const set = (s) => { b.classList.toggle('z', s); b.lastChild.textContent = s ? 'schläft' : 'wach'; }; set(!!z); let t0; b.addEventListener('click', () => { set(!b.classList.contains('z')); clearTimeout(t0); if (!b.classList.contains('z')) t0 = setTimeout(() => set(true), 5000); }); return b; }));
-// Echte Symbole direkt von den Seiten
-[['claude.ai', 0, 0, 1.2], ['google.com', -118, 22, 1], ['duckduckgo.com', 118, 22, 1], ['ecosia.org', -208, -34, .74], ['bing.com', 208, -34, .74]].forEach(([h, x, y, s], i) => { const e = document.createElement('span'), m = new Image(); m.alt = ''; m.onerror = () => e.remove(); m.src = `https://www.google.com/s2/favicons?domain=${h}&sz=128`; e.style.cssText = `transform:translate(${x}px,${y}px) scale(${s});z-index:${5 - i};animation-delay:${-i * 1.3}s`; e.append(m); $('logos').append(e); });
+/* ---------- 2 · Durch die Wörter ---------- */
+const fw = $$('.fw');
+scene('flug', (p) => { const f = p * 100; fw.forEach((e, i) => { const a = i * 22, b = a + 25, k = seg(f, a - (i ? 0 : 6), a + 8), o = seg(f, b - 8, b + (i === 3 ? 6 : 0)); vis(e, k > 0 && o < 1); set(e, 'opacity', (io3(k) * (1 - o * o * o)).toFixed(3)); set(e, 'transform', `scale(${(.3 + .7 * io3(k) + seg(f, a, b) * .12 + Math.pow(o, 3) * 8).toFixed(4)})`); }); { const k = seg(f, 82, 97); vis($('dawn'), k > 0); set($('dawn'), 'transform', `scale(${(k * k * k).toFixed(4)})`); } });
 
-/* ---------- Dock an und aus ---------- */
-const DK = []; let di = 0, dt = 0, on = false; const dk = $('dk');
-function dockLoad() { if (!DK.length) for (let i = 0; i < 24; i++) { const m = new Image(); m.src = `dock/${String(i).padStart(2, '0')}.webp`; DK.push(m); } }
-function dockSet(v) { on = v; dockLoad(); $('only').setAttribute('aria-checked', String(!v)); $('more').setAttribute('aria-checked', String(v)); $('only').parentNode.classList.toggle('on', v); if (v) $('desk').classList.add('mit'); clearInterval(dt); dt = setInterval(() => { di = cl(di + (on ? 1 : -2), 0, 23); dk.src = DK[di].src; if (di === (on ? 23 : 0)) { clearInterval(dt); if (!on) $('desk').classList.remove('mit'); } }, calm ? 1 : 32); }
-$('only').addEventListener('click', () => dockSet(false)); $('more').addEventListener('click', () => dockSet(true));
-$('only').parentNode.addEventListener('keydown', (e) => { if (/Arrow/.test(e.key)) { e.preventDefault(); dockSet(!on); $(on ? 'more' : 'only').focus(); } });
+/* ---------- 3 · Schiene ---------- */
+scene('alles', (p) => set($('track'), 'transform', `translate3d(${(-railW * cl((p - .03) / .92)).toFixed(1)}px,0,0)`));
 
-/* ---------- Kacheln ---------- */
-const P = ['<path d="M12 3 5 6v5.500c0 4.500 2.800 7.700 7 9.500 4.200-1.800 7-5 7-9.500V6z"/>', '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>', '<path d="M12 5v14M5 12h14"/>', '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>', '<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>'], C = { '-1,-2': ['#2f6bff', 0], '1,-2': ['#294376', 1], '-2,2': ['#3cc8f0', 4], '0,2': ['#4ed6a0', 3], '2,2': ['#1e2f52', 0] };
-let html = ''; for (let y = -4; y <= 4; y++) for (let x = -6; x <= 6; x++) { const c = C[x + ',' + y]; html += `<div class="${c ? 'f' : ''}" style="left:${x * 176}px;top:${y * 176}px;${c ? 'background:' + c[0] : ''}"><svg width="${c ? 70 : 48}" height="${c ? 70 : 48}" viewBox="0 0 24 24">${P[c ? c[1] : 2]}</svg></div>`; } E.tiles.innerHTML = html;
+/* ---------- 6 · Update ---------- */
+scene('update', (p) => { const k = soft(seg(p, .08, .8)); $('wv').setAttribute('transform', `translate(${(-(p * 900) % 240).toFixed(1)} ${(200 - 412 * k).toFixed(1)})`); txt($('up'), Math.round(k * 100) + ' %'); const d = k >= .995; txt($('uw'), d ? 'Fertig.' : 'Updates?'); txt($('us'), d ? 'Und du hast nichts gemacht.' : 'Passieren einfach.'); set($('fill'), 'transform', `translateX(-50%) scale(${(1 + .08 * Math.sin(seg(p, .8, .92) * Math.PI)).toFixed(4)})`); });
 
-/* ---------- Einblenden beim Scrollen ---------- */
-const io = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; io.unobserve(e.target); e.target.classList.add('in'); setTimeout(() => e.target.classList.add('done'), 1200); }), { threshold: .14 });
-$$('.rv').forEach((e) => io.observe(e));
-const io2 = new IntersectionObserver((es) => { if (es[0].isIntersecting) { io2.disconnect(); dockLoad(); setTimeout(() => { if (!on) dockSet(true); }, 1500); } }, { threshold: .55 }); io2.observe($('desk'));
+/* ---------- 7, 9, 10, 12 ---------- */
+scene('stage', (p) => { const k = 1 - io3(seg(p, .05, .5)); set($('desk'), 'transform', `rotateX(${(k * 42).toFixed(2)}deg) scale(${(1 - k * .12).toFixed(4)})`); }, 1);
+scene('tl', (p) => set($('ln'), 'transform', `scaleY(${seg(p, .18, .72).toFixed(4)})`), 1);
+$('tiles').innerHTML = Array.from({ length: 117 }, (_, i) => `<div style="left:${(i % 13 - 6) * 176}px;top:${((i / 13 | 0) - 4) * 176}px"></div>`).join('');
+scene('plan', (p) => set($('tiles'), 'transform', `scale(${kf(p, [[0, 2.4], [.4, 1.2], [1, .8]]).toFixed(4)}) rotate(${(-9 + p * 14).toFixed(2)}deg)`), 1);
+scene('end', (p) => { const k = io3(seg(p, .02, .6)), s = soft(seg(p, .5, .95)); set($('ew'), 'transform', `translate3d(0,${(H * (.3 - .72 * k) + (W < 860 ? H * .1 : 0)).toFixed(1)}px,0)`); set($('sea'), 'transform', `translate3d(0,${(H * (.6 - .12 * s)).toFixed(1)}px,0)`); const t = seg(p, .6, .92); set($('fin'), 'opacity', t.toFixed(3)); set($('fin'), 'transform', `translate3d(0,${((1 - io3(t)) * 120).toFixed(1)}px,0)`); vis($('fin'), t > 0); });
+
+/* ---------- 4 · Ausprobieren ---------- */
+$('flat').innerHTML = M.full() + '<button class="inkb" type="button"><svg class="s"><use href="#i-spy"/></svg><span>Inkognito</span></button>'; $('win').innerHTML = M.full(); $('cA').innerHTML = M.pgWeb() + M.ads(); $('cB').innerHTML = M.pgWeb();
+$$('.web,.cl .pg', $('win')).forEach((e) => e.classList.add('on')); $$('.tb', $('win'))[1].classList.add('on'); $('win').querySelector('[data-u=new]').classList.remove('on'); $('win').querySelector('[data-u=web]').classList.add('on');
+{ const B = $('flat'), b = (s) => B.querySelector(s), T = $$('.tb', B), st = { t: 1, block: true, ai: false, ink: false, z: [0, 0, 1, 1, 1] }; let ty = 0;
+  const NAMES = ['', 'Polarlichter', 'Rezepte', 'Mathe üben', 'Reiseplan'], tip = (t) => { $('tip').textContent = t; };
+  const show = () => { const pg = st.ink ? 'ink' : st.t === 0 ? 'dsh' : st.t === 1 ? 'web' : 'new'; ['new', 'web', 'dsh', 'ink'].forEach((c) => b('.' + c).classList.toggle('on', c === pg)); T.forEach((e, i) => { e.classList.toggle('on', !st.ink && i === st.t); e.classList.toggle('z', !!st.z[i]); }); const u = st.ink ? 'ink' : pg === 'web' ? 'web' : 'new'; $$('.ad', B).forEach((e) => e.classList.toggle('on', e.dataset.u === u)); b('.adl').classList.toggle('on', pg === 'web' && !st.block); b('.shield').classList.toggle('off', !st.block); b('.cnt').textContent = pg === 'web' && st.block ? '14' : st.block ? '0' : 'aus'; b('.aip').classList.toggle('on', st.ai && pg === 'web'); b('.inkb span').textContent = st.ink ? 'Inkognito beenden' : 'Inkognito'; };
+  const btn = (e, l, fn) => { e.setAttribute('role', 'button'); e.tabIndex = 0; e.setAttribute('aria-label', l); e.addEventListener('click', fn); e.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); fn(); } }); };
+  T.forEach((e, i) => btn(e, i ? NAMES[i] : 'Dashboard', () => { const s = st.z[i]; st.ink = false; st.ai = false; st.t = i; st.z = st.z.map((_, n) => +(n > 0 && n !== i)); st.z[i] = 0; tip(i === 0 ? 'Das Dashboard ist immer der erste Tab.' : s ? `„${NAMES[i]}“ ist aufgewacht. Die anderen schlafen jetzt.` : 'Hier ist alles wach.'); show(); }));
+  btn(b('.plus'), 'Neuer Tab', () => { st.ink = false; st.t = 9; tip('Der neue Tab: Uhr, Suche und deine Lieblingsseiten.'); show(); });
+  btn(b('.shield'), 'Werbeblocker umschalten', () => { st.block = !st.block; st.ink = false; st.ai = false; st.t = 1; st.z[1] = 0; tip(st.block ? 'Werbeblocker an. Viel besser, oder?' : 'So sieht dieselbe Seite ohne Werbeblocker aus.'); show(); });
+  btn(b('.cla'), 'Claude fragen', () => { st.ai = !st.ai || st.t !== 1 || st.ink; st.ink = false; st.t = 1; st.block = true; clearInterval(ty); let n = 0; const o = b('.at'); o.textContent = calm ? M.SUM : ''; if (st.ai && !calm) ty = setInterval(() => { n += 3; o.textContent = M.SUM.slice(0, n); if (n >= M.SUM.length) clearInterval(ty); }, 30); tip(st.ai ? 'Claude fasst dir die Seite zusammen.' : 'Panel zu, Seite wieder frei.'); show(); });
+  b('.inkb').addEventListener('click', () => { st.ink = !st.ink; tip(st.ink ? 'Inkognito: Es wird nichts gespeichert.' : 'Zurück im normalen Fenster.'); show(); }); b('.qt').textContent = 'Suchen oder fragen'; b('.qt').style.color = '#6b7c97'; show(); }
+const cmp = $('cmp'), cr = $('cr'); let cw = 1; const cut = () => { const v = +cr.value; $('cB').style.clipPath = `inset(0 0 0 ${v}%)`; $('grip').style.transform = `translate3d(${cw * v / 100}px,0,0)`; }; cr.addEventListener('input', cut);
+function fit() { for (const e of [$('flat'), $('win')]) { const k = e.clientWidth / 1280; e.firstElementChild.style.transform = `scale(${k})`; if (e.id === 'flat') e.style.height = 800 * k + 'px'; } cw = cmp.clientWidth; cmp.style.height = 716 * cw / 1280 + 'px'; $('cA').style.transform = $('cB').style.transform = `scale(${cw / 1280})`; cut(); }
+
+/* ---------- Dock ---------- */
+const DK = []; let di = 0, dt2 = 0, on = false; const cx = $('dk').getContext('2d');
+const dockLoad = () => { if (!DK.length) for (let i = 0; i < 24; i++) { const m = new Image(); m.src = `dock/${String(i).padStart(2, '0')}.webp`; m.decode().catch(() => {}); DK.push(m); } };
+function dockSet(v) { on = v; dockLoad(); for (const [e, x] of [[$('only'), !v], [$('more'), v]]) { e.setAttribute('aria-checked', String(x)); e.tabIndex = x ? 0 : -1; } $('only').parentNode.classList.toggle('on', v); if (v) $('desk').classList.add('mit'); clearInterval(dt2); dt2 = setInterval(() => { di = cl(di + (on ? 1 : -2), 0, 23); if (DK[di].complete) { cx.clearRect(0, 0, 400, 920); cx.drawImage(DK[di], 0, 0); } if (di === (on ? 23 : 0)) { clearInterval(dt2); if (!on) $('desk').classList.remove('mit'); } }, calm ? 1 : 32); }
+$('only').addEventListener('click', () => dockSet(false)); $('more').addEventListener('click', () => dockSet(true)); $('only').parentNode.addEventListener('keydown', (e) => { if (/Arrow/.test(e.key)) { e.preventDefault(); dockSet(!on); $(on ? 'more' : 'only').focus(); } });
+
+/* ---------- Tasten ---------- */
+const KB = [['Esc', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'], ['^', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'ß', '⌫:1.6'], ['Tab:1.5', 'Q', 'W', 'E', 'R', 'T', 'Z', 'U', 'I', 'O', 'P', 'Ü', '↵:1.1'], ['⇪:1.8', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ö', 'Ä', '#'], ['Shift:2.4', 'Y', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '-', '⇧:1.4'], ['Strg:1.5', 'Win', 'Alt', ' :6', 'AltGr', '←', '→']];
+$('kb').innerHTML = KB.map((r) => `<div class="kr">${r.map((k) => { const [n, w] = k.split(':'); return `<i data-k="${n}"${w ? ` style="--w:${w}"` : ''}>${n}</i>`; }).join('')}</div>`).join('');
+const KEYS = [['Neuer Tab', 'Strg T'], ['Tab wieder öffnen', 'Strg Shift T'], ['Nächster Tab', 'Strg Tab'], ['Inkognito', 'Strg Shift N'], ['Claude öffnen', 'Strg Shift K'], ['Auf der Seite suchen', 'Strg F'], ['Lesezeichen setzen', 'Strg D'], ['Verlauf', 'Strg H'], ['Adresse eingeben', 'Strg L'], ['Vollbild', 'F11']]; let ki = 0, kt = 0, seenK = false;
+const light = (a) => $$('i', $('kb')).forEach((e) => e.classList.toggle('on', a.includes(e.dataset.k)));
+const pick = (i) => { ki = i; $$('button', $('kl')).forEach((b, n) => b.classList.toggle('on', n === i)); light(KEYS[i][1].split(' ')); };
+$('kl').append(...KEYS.map(([n, k], i) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `${n}<span>${k.split(' ').join(' + ')}</span>`; b.addEventListener('click', () => { clearInterval(kt); kt = -1; pick(i); }); return b; })); pick(0);
+const NM = { Control: 'Strg', Shift: 'Shift', Alt: 'Alt', Meta: 'Win', Escape: 'Esc', Tab: 'Tab', ' ': ' ', Backspace: '⌫', Enter: '↵', ArrowLeft: '←', ArrowRight: '→', AltGraph: 'AltGr' }, down = new Set(), nm = (e) => NM[e.key] || e.key.toUpperCase();
+addEventListener('keydown', (e) => { if (!seenK || !e.key) return; clearInterval(kt); kt = -1; down.add(nm(e)); light([...down]); const m = KEYS.findIndex(([, k]) => { const a = k.split(' '); return a.length === down.size && a.every((x) => down.has(x)); }); if (m >= 0) $$('button', $('kl')).forEach((b, n) => b.classList.toggle('on', n === m)); }); addEventListener('keyup', () => { down.clear(); if (kt === -1 && seenK) setTimeout(() => { if (!down.size) light([]); }, 160); }); addEventListener('blur', () => down.clear());
+
+/* ---------- Einblenden ---------- */
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); e.target.classList.add('in'); } }), { threshold: .12 }); $$('.rv,.rise').forEach((e) => io.observe(e));
+new IntersectionObserver((es) => { seenK = es[0].isIntersecting; if (kt === -1) return; clearInterval(kt); kt = 0; if (seenK && !calm) kt = setInterval(() => pick((ki + 1) % KEYS.length), 1900); }, { threshold: .3 }).observe($('kb'));
+const dio = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; dio.disconnect(); dockLoad(); setTimeout(() => { if (!on) dockSet(true); }, 1300); }, { threshold: .55 }); dio.observe($('desk'));
+new IntersectionObserver((es) => $('sea').classList.toggle('live', es[0].isIntersecting)).observe($('end'));
+
+/* ---------- Introducing: eine Linie wird zur Welle, die Welle zum D ---------- */
+function intro() {
+  history.scrollRestoration = 'manual'; scrollTo(0, 0); Y = 0;
+  const I = $('intro'), c = $('ic'), g = c.getContext('2d'), D = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; c.width = w * D; c.height = h * D; g.scale(D, D);
+  const shape = new Path2D('M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z');
+  const fs = Math.min(w * .152, 210), by = h * .56, hd = $('hd').getBoundingClientRect(), h1 = $('h1').getBoundingClientRect(), k1 = hd.height / 336;
+  const E = (x) => 1 - Math.pow(1 - cl(x), 4), IO = (x) => { x = cl(x); return x < .5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2; };
+  // Schrift einmal vorzeichnen, dann nur noch schieben
+  const word = 'Introducing', font = `560 ${fs}px Inter, system-ui, sans-serif`; g.font = font; const sp = -.055 * fs, xs = []; let tw = 0; for (let i = 0; i < word.length; i++) { xs.push(tw); tw = g.measureText(word.slice(0, i + 1)).width + sp * (i + 1); }
+  const wave = (y, A, ph, L) => { g.beginPath(); g.moveTo(-10, h + 10); for (let x = -10; x <= w + 10; x += 8) g.lineTo(x, y + Math.sin(x / L + ph) * A + Math.sin(x / L * .47 + ph * 1.4) * A * .5); g.lineTo(w + 10, h + 10); g.closePath(); };
+  const letters = (t, col, dy, al) => { g.font = font; g.fillStyle = col; g.textBaseline = 'alphabetic'; for (let i = 0; i < word.length; i++) { const k = E((t - .5 - i * .05) / .85); if (k <= 0) continue; g.globalAlpha = al; g.fillText(word[i], w / 2 - tw / 2 + xs[i], by - fs * .1 + dy + (1 - k) * fs * 1.25); } g.globalAlpha = 1; };
+  let t0 = 0, dead = false, r = 0;
+  const T = { rise: 2.0, full: 2.78, d: 3.55 };
+  function frame(now) {
+    if (dead) return; if (!t0) t0 = now; const t = (now - t0) / 1000; g.globalAlpha = 1; g.clearRect(0, 0, w, h);
+    if (t < T.full) {
+      const up = IO((t - T.rise + .15) / 1.15), amp = 5 + 9 * E(t / 1.2) + 62 * Math.sin(Math.PI * cl((t - 1.75) / 1.2)), lv = by - up * (h * .56 + 190), ph = t * 2.6, L = Math.max(110, w * .11);
+          // oberhalb des Wassers: Wort steigt auf
+      g.save(); g.beginPath(); g.moveTo(-10, -10); for (let x = -10; x <= w + 10; x += 8) g.lineTo(x, by + Math.sin(x / L + ph) * Math.min(amp, 14) + Math.sin(x / L * .47 + ph * 1.4) * Math.min(amp, 14) * .5); g.lineTo(w + 10, -10); g.clip(); letters(t, '#14161b', 0, 1); g.restore();
+      const wide = E(t / 1.1), k = E((t - .25) / 1.1);
+      const lay = [[-54, '#a9cdec', .9], [-26, '#5f93d8', 1.7], [0, '#2f6bff', 0], [30, '#1e2f52', 2.6]];
+      for (const [o, col, p2] of lay) { const st = o === 30 ? 1.75 : o === 0 ? 0 : 1.4 + (o + 54) * .004, kk = o === 0 ? 1 : cl((t - st) / .25); const y = lv + o + (o === 0 ? 0 : (1 - E((t - st) / (o === 30 ? .95 : .8))) * (h - by + 160)); if (o === 0 && up < .02) continue; if (kk <= 0) continue; wave(y, amp, ph + p2, L); g.globalAlpha = o === 30 ? 1 : o === 0 ? cl(up * 9) : .85; g.fillStyle = col; g.fill(); if (o === 30 && t > T.rise) { g.save(); g.clip(); letters(t, '#ffffff', up * 60, 1 - cl((t - 2.35) / .4)); g.restore(); } }
+      g.globalAlpha = 1;
+      if (up < .5) { // Wasserlinie und Spiegelung
+        g.save(); wave(lv, amp, ph, L); g.clip(); g.globalAlpha = .16 * k * (1 - up * 2); g.translate(0, 2 * by); g.scale(1, -1); g.transform(1, 0, Math.sin(t * 3) * .05, 1, -Math.sin(t * 3) * .05 * by, 0); g.font = font; g.fillStyle = '#294376'; for (let i = 0; i < word.length; i++) { const q = E((t - .5 - i * .05) / .85); g.fillText(word[i], w / 2 - tw / 2 + xs[i], by - fs * .1 + (1 - q) * fs * 1.25); } g.restore();
+        g.beginPath(); const ww = (w / 2 + 20) * wide; for (let x = w / 2 - ww; x <= w / 2 + ww; x += 8) { const y = lv + Math.sin(x / L + ph) * amp + Math.sin(x / L * .47 + ph * 1.4) * amp * .5; if (x === w / 2 - ww) g.moveTo(x, y); else g.lineTo(x, y); } g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = '#2f6bff'; g.globalAlpha = 1 - up * 2; g.stroke(); g.globalAlpha = 1; }
+    } else {
+      const k = IO((t - T.full) / .8), big = Math.max(w / 170, h / 200) * 1.25, s = big * Math.pow(k1 / big, k), cut = 44 * E((t - T.full - .08) / .7), ph = (1 - E((t - T.full) / 1.15)) * 7;
+      g.save(); g.translate(w / 2, h / 2); g.scale(s, s); g.translate(-(252 - 32 * (1 - k)), -256); g.fillStyle = '#1e2f52'; g.fill(shape); g.clip(shape);
+      if (cut > .2) { g.beginPath(); for (let x = 90; x <= 420; x += 5) { const y = 262 + Math.sin((x - 100) / 120 * Math.PI + ph) * 24; if (x === 90) g.moveTo(x, y); else g.lineTo(x, y); } g.lineWidth = cut; g.globalCompositeOperation = 'destination-out'; g.stroke(); } g.restore();
+      if (t > T.d) return finish(false);
+    }
+    cls($('skip'), 'w', t > 2.5 && t < 3.3); r = requestAnimationFrame(frame);
+  }
+  function finish(quick) {
+    if (dead) return; dead = true; cancelAnimationFrame(r); R.classList.add('shown'); ['pointerdown', 'wheel', 'keydown', 'touchmove'].forEach((e) => removeEventListener(e, skip));
+    const go = () => { R.classList.add('ready'); bornAt = performance.now(); loop(); };
+    if (quick) { I.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => I.remove(); return go(); }
+    I.remove(); const y = h / 2 - (hd.top + hd.height / 2), dx = w / 2 - (hd.left + hd.width / 2), z = 'cubic-bezier(.16,1,.3,1)';
+    $('h1').animate([{ transform: `translateY(${y}px)` }, { transform: `translateY(${y}px)`, offset: .46, easing: 'cubic-bezier(.65,0,.15,1)' }, { transform: 'none' }], { duration: 1650 });
+    $('hd').animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.6,0,.1,1)' });
+    [...$('hr').children].forEach((s, i) => { const b = s.getBoundingClientRect(); s.animate([{ opacity: 0, transform: `translateX(${w / 2 - b.left - b.width / 2}px) scale(.5)` }, { opacity: 1, offset: .3 }, { opacity: 1, transform: 'none' }], { duration: 800, delay: 60 + i * 30, easing: 'cubic-bezier(.6,0,.1,1)', fill: 'backwards' }); });
+    setTimeout(go, 1000);
+  }
+  const skip = () => finish(true); setTimeout(() => ['pointerdown', 'wheel', 'keydown', 'touchmove'].forEach((e) => { if (!dead) addEventListener(e, skip, { passive: true }); }), 350);
+  r = requestAnimationFrame(frame);
+}
+addEventListener('resize', measure); measure(); new ResizeObserver(() => measure()).observe($('fragen'));
+if (R.classList.contains('nointro')) { bornAt = performance.now(); loop(); } else Promise.race([document.fonts.load('560 100px Inter'), new Promise((r) => setTimeout(r, 900))]).then(() => { measure(); intro(); });
+document.fonts.ready.then(measure);
 })();
