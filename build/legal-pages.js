@@ -80,7 +80,7 @@ BODY.datenschutz = `
 <h3>Download</h3>
 <p>Der Installer wird direkt von GitHub heruntergeladen. Es gilt die Datenschutzerklärung von GitHub.</p>
 <h3>Speicher im Browser</h3>
-<p>Die Seite merkt sich im Sitzungsspeicher (sessionStorage), dass du die Startanimation schon gesehen hast. Das wird beim Schließen des Tabs gelöscht und nie übertragen. Mehr dazu unter <a href="cookies.html">Cookies</a>.</p>
+<p>Die Webseite speichert nichts in deinem Browser: keine Cookies und auch nichts im lokalen Speicher. Mehr dazu unter <a href="cookies.html">Cookies</a>.</p>
 <h3>Schrift</h3>
 <p>Die Schrift Inter liegt direkt auf unserer Seite. Es werden keine Schriften von Google oder anderen Anbietern nachgeladen.</p>
 
@@ -113,7 +113,7 @@ BODY.privacy = `
 <h2>2. This website</h2>
 <p><strong>Hosting.</strong> The site is served by GitHub Pages (GitHub Inc., USA). GitHub processes technically necessary data such as your IP address, time of access, requested page and browser identifier to deliver the site and protect it from attacks (Art. 6(1)(f) GDPR). GitHub is certified under the EU-US Data Privacy Framework.</p>
 <p><strong>Latest version.</strong> The start page asks the GitHub API which DashOS version is current, so the download button points to the right file. Your IP address is sent to GitHub (Art. 6(1)(f) GDPR).</p>
-<p><strong>Browser storage.</strong> The site remembers in sessionStorage that you have seen the intro animation. It is deleted when you close the tab and never transmitted.</p>
+<p><strong>Browser storage.</strong> The site stores nothing in your browser: no cookies and no local storage.</p>
 <p><strong>Fonts.</strong> The Inter font is hosted on our own site. No fonts are loaded from Google or others.</p>
 <h2>3. The DashOS app</h2>
 <p><strong>Local data.</strong> Settings, history, bookmarks, notes, sessions, permissions and website logins are stored only on your computer. We have no access to them. Incognito mode writes nothing to disk.</p>
@@ -130,11 +130,7 @@ BODY.privacy = `
 BODY.cookies = `
 <p class="note">Diese Webseite setzt keine Cookies. Deshalb gibt es hier auch kein Cookie-Banner.</p>
 <h2>Was wir im Browser speichern</h2>
-<table>
-  <thead><tr><th>Name</th><th>Art</th><th>Zweck</th><th>Dauer</th></tr></thead>
-  <tbody><tr><td><code>intro</code></td><td>sessionStorage</td><td>Merkt sich, dass die Startanimation schon lief, damit sie nicht bei jedem Seitenwechsel neu startet</td><td>Bis der Tab geschlossen wird</td></tr></tbody>
-</table>
-<p>Dieser Eintrag ist technisch notwendig (§ 25 Abs. 2 Nr. 2 TDDDG), wird nie übertragen und enthält keine persönlichen Daten.</p>
+<p>Nichts. Die Webseite legt weder Cookies noch andere Einträge in deinem Browser ab, auch nicht für die Startanimation. Dein Browser hebt höchstens Bilder und Schriften kurz auf, damit die Seite schneller lädt. Das macht er bei jeder Webseite.</p>
 <h2>Keine Tracker</h2>
 <p>Wir nutzen keine Analyse-Werkzeuge, keine Werbung, keine Social-Media-Knöpfe und keine eingebetteten Inhalte, die Cookies setzen könnten.</p>
 <h2>Cookies im Programm DashOS</h2>

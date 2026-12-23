@@ -4,83 +4,158 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DashOS – der ruhige Browser für Windows</title>
-<meta name="description" content="DashOS ist ein eigener Browser für Windows: Werbeblocker, schlafende Tabs und Claude eingebaut. Gerade in der Testphase.">
+<meta name="description" content="DashOS ist ein eigener Browser für Windows: Werbeblocker, schlafende Tabs, Dashboard und Claude eingebaut. Gerade in der Testphase.">
 <meta property="og:title" content="DashOS"><meta property="og:description" content="Der ruhige Browser für Windows. Mit Claude eingebaut.">
+<meta name="theme-color" content="#fdfdfb">
 <link rel="icon" href="img/icon.svg">
 <link rel="preload" href="font/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js'); if (matchMedia('(prefers-reduced-motion: reduce)').matches || location.hash) document.documentElement.classList.add('nointro');</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <clipPath id="mc"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath>
-<symbol id="mark" viewBox="104 88 296 336"><path fill="currentColor" d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#mc)"><path d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262" fill="none" style="stroke:var(--w,#fff)" stroke-width="44"/></g></symbol>
+<mask id="cut" maskUnits="userSpaceOnUse" x="104" y="88" width="296" height="336"><rect x="104" y="88" width="296" height="336" fill="#fff"/><path d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262" fill="none" stroke="#000" stroke-width="44"/></mask>
+<symbol id="mark" viewBox="104 88 296 336"><path mask="url(#cut)" fill="currentColor" d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11V8.500a5 5 0 0 1 10 0V11M6 11h12v9H6z"/></symbol>
+<symbol id="i-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.500l7 3v5.200c0 4.300-3 7.700-7 8.800-4-1.100-7-4.500-7-8.800V6.500z"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.500l1.600 5.400 5.400 1.600-5.400 1.600L12 17.500l-1.600-5.400L5 10.500l5.400-1.600z"/></symbol>
+<symbol id="i-spy" viewBox="0 0 24 24"><path d="M3.500 11.500h17M6.500 11.500l1.700-5.600a1.500 1.500 0 0 1 1.900-1l1.300.4a2 2 0 0 0 1.200 0l1.300-.4a1.500 1.500 0 0 1 1.900 1l1.700 5.600"/><circle cx="7.500" cy="16.500" r="2.800"/><circle cx="16.500" cy="16.500" r="2.800"/><path d="M10.300 16.200c1-.8 2.400-.8 3.400 0"/></symbol>
 </defs></svg>
 
-<div id="intro" aria-hidden="true"><div class="hz"></div><p id="iword"></p></div>
+<div id="intro" aria-hidden="true"><canvas id="ic"></canvas><button id="skip" type="button" tabindex="-1">Überspringen</button></div>
 
 <header class="nav" id="nav">
   <a class="logo" href="#top"><svg width="19" height="22"><use href="#mark"/></svg>DashOS</a>
-  <nav aria-label="Seite"><a href="#laptop">Browser</a><a href="#dock">Dock</a><a href="#fragen">Fragen</a></nav>
-  <a class="btn small" data-dl href="https://github.com/Odin-App-Development/DashOS/releases/latest">Herunterladen</a>
+  <nav aria-label="Seite"><a href="#alles">Funktionen</a><a href="#probier">Ausprobieren</a><a href="#neu">Neues</a><a href="#fragen">Fragen</a></nav>
+  <a class="btn small" href="#laden">Herunterladen</a>
 </header>
 
 <main id="top">
+  <!-- 1 · Der Laptop: eine lange Kamerafahrt -->
   <section class="scene" id="laptop" aria-label="DashOS im Überblick">
-    <div class="pin" id="pin">
+    <div class="pin sky" id="pin">
+      <div class="night" id="night"><i class="stars"></i></div>
       <svg class="lines" viewBox="-800 -500 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle r="300"/><circle r="520"/><path d="M-800 0H800M470-500V500"/></svg>
       <div class="hero" id="hero">
-        <h1><span class="grad">DashOS</span></h1>
-        <p class="lead">Dein ruhiger Browser für Windows.<br>Ohne Werbung im Weg, mit Claude eingebaut.</p>
-        <div class="cta"><a class="btn" data-dl href="https://github.com/Odin-App-Development/DashOS/releases/latest">Für Windows herunterladen</a><span class="ver" data-ver>Testphase</span></div>
+        <h1 id="h1" aria-label="DashOS"><svg id="hd" viewBox="104 88 296 336" aria-hidden="true"><use href="#mark" x="104" y="88" width="296" height="336"/></svg><span id="hr" aria-hidden="true"><span>a</span><span>s</span><span>h</span><span>O</span><span>S</span></span></h1>
+        <div class="under" id="under"><p class="lead">Dein ruhiger Browser für Windows.</p>
+        <div class="cta"><a class="btn" data-dl href="https://github.com/Odin-App-Development/DashOS/releases/latest">Für Windows herunterladen</a><span class="ver" data-ver>Kostenlos · Testphase</span></div></div>
       </div>
-      <div class="vp" id="vp">
+      <div class="say" data-a="18.5" data-b="25"><h2 data-w>Ruhe.</h2><p>Werbung und Tracker bleiben draußen. Von Anfang an.</p></div>
+      <div class="say" data-a="34" data-b="50"><h2 data-w>Schlaf.</h2><p>Tabs, die du nicht brauchst, machen Pause und geben Speicher frei.</p></div>
+      <div class="say" data-a="49" data-b="55.5"><h2 data-w>Claude.</h2><p>Lange Seite? Ein Klick, und du hast das Wichtigste.</p></div>
+      <div class="say" data-a="65" data-b="71.5"><h2 data-w>Überblick.</h2><p>Musik, Wetter und Notizen wohnen gleich im ersten Tab.</p></div>
+      <div class="say lit" data-a="80" data-b="86.5"><h2 data-w>Spurlos.</h2><p>Im Inkognito-Modus landet nichts auf deiner Festplatte.</p></div>
+      <div class="vp" id="vp" aria-hidden="true"><div class="rig" id="rig">
         <div class="p3" id="sh"></div>
         <div class="p3" id="edge"></div>
         <div class="p3" id="base"><div class="keys" id="keys"></div><div class="pad"></div></div>
-        <div class="p3" id="lid"><div class="scr" id="scr">
-          <div class="pages"><iframe id="live" src="demo/index.html" title="Die Neuer-Tab-Seite von DashOS zum Ausprobieren" tabindex="-1"></iframe><img id="pWeb" src="img/p_web.webp" alt=""><img id="pDash" src="img/p_dash.webp" alt=""></div>
-          <img id="bNew" class="bar" src="img/b_new.webp" alt=""><img id="bWeb" class="bar" src="img/b_web.webp" alt=""><img id="bSleep" class="bar" src="img/b_sleep.webp" alt=""><img id="bDash" class="bar" src="img/b_dash.webp" alt="">
-          <img id="ai" src="img/p_ai.webp" alt="">
-          <div id="toast" role="status"></div>
-        </div></div>
-        <div class="p3" id="back"><svg width="220" height="250" style="--w:#2b4579"><use href="#mark"/></svg></div>
-      </div>
-      <div class="cap" data-a="25" data-b="42"><h2>Tabs, die schlafen.</h2><p>Unbenutzte Tabs machen Pause und wecken sich beim Anklicken wieder auf.</p></div>
-      <div class="cap" data-a="46" data-b="62"><h2>Claude, eingebaut.</h2><p>Lange Seite? Lass sie dir in ein paar Sätzen zusammenfassen.</p></div>
-      <div class="cap" data-a="66" data-b="79"><h2>Alles im Blick.</h2><p>Dein Dashboard ist der erste Tab: Uhr, Wetter, Musik und Notizen.</p></div>
+        <div class="p3" id="lid"><div class="scr" id="scr"></div></div>
+        <div class="p3" id="back"></div>
+        <div class="p3" id="float"></div>
+      </div></div>
     </div>
   </section>
 
-  <section class="cards" aria-label="Schon drin">
-    <h2 class="big rv">Schon drin.</h2>
-    <div class="grid">
-      <article class="card calm rv"><h3>Ruhe</h3><p>Der Werbeblocker ist von Anfang an da. Werbung und Tracker bleiben draußen.</p><div class="ads" id="ads" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></article>
-      <article class="card tabs rv"><h3>Tabs</h3><p>Probier es aus: Klick einen schlafenden Tab an.</p><div class="tl" id="tl"></div></article>
-      <article class="card split rv"><h3>Deine Suche</h3><p>Google, DuckDuckGo, Bing oder Ecosia. Oder du fragst direkt Claude.</p><div class="logos" id="logos" aria-hidden="true"></div></article>
-      <article class="card upd rv"><h3>Immer frisch</h3><p>Updates kommen von selbst. Neu installieren musst du nie wieder.</p><div class="ring" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50"/><circle class="go" cx="60" cy="60" r="50" pathLength="1"/></svg><svg class="mk" width="46" height="52" style="--w:#24b581"><use href="#mark"/></svg></div></article>
-    </div>
+  <!-- 2 · Durch die Wörter fliegen -->
+  <section class="scene fly" id="flug"><div class="pin dark"><i class="stars"></i>
+    <p class="fw" data-f>Kein Lärm.</p><p class="fw" data-f>Kein Chaos.</p><p class="fw" data-f>Keine 40 Tabs<br>im Nacken.</p><p class="fw last" data-f>Nur du<br>und das Netz.</p>
+    <div class="dawn" id="dawn"></div></div></section>
+
+  <!-- 3 · Alles drin -->
+  <section class="scene rail" id="alles"><div class="pin sky">
+    <div class="track" id="track">
+      <div class="rh"><h2 class="huge" data-w>Alles drin.</h2><p>Was ein Browser können muss, kann DashOS. Und ein paar Sachen mehr.</p></div>
+      <article class="rc a"><div class="ill find"><span class="caret">wie entsteht ein regenbogen</span><b>Google</b><b>DuckDuckGo</b><b>Bing</b><b>Ecosia</b></div><h3>Deine Suche</h3><p>Du entscheidest, womit DashOS sucht. Vorschläge kommen schon beim Tippen.</p></article>
+      <article class="rc b"><div class="ill mark"><p>Die Sonne schickt ständig <mark>winzige geladene Teilchen</mark> ins All.</p><span><i>Erklären</i><i>Übersetzen</i></span></div><h3>Markieren, fragen</h3><p>Rechtsklick auf einen Text, und die KI erklärt oder übersetzt ihn. Dafür trägst du einmal deinen eigenen Schlüssel ein.</p></article>
+      <article class="rc c"><div class="ill sess"><i></i><i></i><i></i><i></i></div><h3>Weiter, wo du warst</h3><p>Fenster zu, Rechner aus, egal. Beim nächsten Start sind deine Tabs wieder da.</p></article>
+      <article class="rc d"><div class="ill down"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50"/><circle class="go" cx="60" cy="60" r="50" pathLength="1"/><path d="M60 38v40M43 62l17 17 17-17"/></svg></div><h3>Downloads</h3><p>Ein Ring zeigt, wie weit es ist. Danach liegt alles in deinem Download-Ordner.</p></article>
+      <article class="rc e"><div class="ill lyr"><p>Lichter ziehen durch die Stadt</p><p>Und der Regen glänzt wie Glas</p><p>Ich lauf weiter, ohne Plan</p></div><h3>Musik mit Text</h3><p>Das Dashboard erkennt, was gerade läuft, und zeigt den Songtext dazu.</p></article>
+      <article class="rc f"><div class="ill book"><i></i><i></i><i></i><svg viewBox="0 0 24 24"><path d="M12 4l2.500 5.200 5.600.8-4 4 1 5.600L12 17l-5.100 2.600 1-5.600-4-4 5.600-.8z"/></svg></div><h3>Lesezeichen und Verlauf</h3><p>Merken mit einem Stern, wiederfinden mit einer Suche. Beides bleibt nur auf deinem Computer.</p></article>
+      <article class="rc g"><div class="ill std"><svg width="104" height="118"><use href="#mark"/></svg></div><h3>Dein Standard</h3><p>Mach DashOS zum Standardbrowser. Links aus anderen Programmen öffnen sich dann direkt hier.</p></article>
+    </div></div>
   </section>
 
+  <!-- 4 · Ausprobieren -->
+  <section class="play" id="probier">
+    <h2 class="huge rise" data-w>Fass an.</h2><p class="sub rv">Das hier ist ein nachgebautes DashOS. Klick auf die Tabs, das Schild, Claude oder Inkognito.</p>
+    <div class="flat rv" id="flat"></div>
+    <p class="tip" id="tip" role="status">Tipp: Klick auf einen schlafenden Tab.</p>
+  </section>
+
+  <!-- 5 · Vergleich -->
+  <section class="versus" id="vergleich">
+    <h2 class="huge rise" data-w>Zieh mal.</h2><p class="sub rv">Links dieselbe Seite ohne Werbeblocker, rechts mit DashOS.</p>
+    <div class="cmp rv" id="cmp"><div class="cl" id="cA"></div><div class="cl" id="cB"></div><i class="grip" id="grip"></i><span class="tag l">Ohne</span><span class="tag r">Mit DashOS</span><input id="cr" type="range" min="0" max="100" value="62" aria-label="Vergleich verschieben"></div>
+  </section>
+
+  <!-- 6 · Update -->
+  <section class="scene upd" id="update"><div class="pin deep">
+    <div class="ut"><h2 class="huge" id="uw">Updates?</h2><p id="us">Passieren einfach.</p></div>
+    <div class="fill" id="fill" aria-hidden="true"><svg viewBox="104 88 296 336"><g clip-path="url(#mc)"><rect x="104" y="88" width="296" height="336" fill="rgba(255,255,255,.13)"/><g id="wv"><path d="M-300 262C-260 230-220 230-180 262S-100 294-60 262S20 230 60 262S140 294 180 262S260 230 300 262S380 294 420 262S500 230 540 262S620 294 660 262V900H-300Z" fill="#8fd4ff" opacity=".55" transform="translate(60 -14)"/><path d="M-300 262C-260 230-220 230-180 262S-100 294-60 262S20 230 60 262S140 294 180 262S260 230 300 262S380 294 420 262S500 230 540 262S620 294 660 262V900H-300Z" fill="#fff"/></g></g></svg><b id="up">0 %</b></div>
+  </div></section>
+
+  <!-- 7 · Dock -->
   <section class="dock" id="dock">
-    <div class="dt rv"><h2 class="big">Erst nur der Browser.</h2><p>Du lädst nur den Browser. Dein Desktop bleibt, wie er ist. Wenn du mehr willst, schaltest du das Dock dazu.</p>
-      <div class="sw" role="radiogroup" aria-label="Umfang"><button type="button" role="radio" aria-checked="true" id="only">Nur Browser</button><button type="button" role="radio" aria-checked="false" id="more">Mit Dock</button><i id="swi"></i></div></div>
-    <div class="desk rv" id="desk"><svg class="dl" viewBox="0 0 1100 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="420" cy="330" r="230"/><circle cx="420" cy="330" r="380"/><path d="M0 330H1100M860 0V640"/><path class="star" d="M860 296C864 327 866 329 896 332C866 335 864 337 860 368C856 337 854 335 824 332C854 329 856 327 860 296Z"/></svg>
-      <div class="win" id="win"><img src="img/b_web.webp" alt=""><img src="img/p_web.webp" alt="DashOS mit geöffneter Webseite"></div><img id="dk" alt="Das Mini-Dock mit Musiksteuerung"><div class="task"><i></i><i></i><i></i><i></i></div></div>
+    <h2 class="huge rise" data-w>Lust auf mehr?</h2><p class="sub rv">Am Anfang bekommst du nur den Browser, und dein Desktop bleibt, wie er ist. Das Mini-Dock am rechten Rand schaltest du dazu, wenn du es willst.</p>
+    <div class="sw rv" role="radiogroup" aria-label="Umfang"><button type="button" role="radio" aria-checked="true" id="only">Nur Browser</button><button type="button" role="radio" aria-checked="false" id="more" tabindex="-1">Mit Dock</button><i></i></div>
+    <div class="stage" id="stage"><div class="desk" id="desk"><svg class="dl" viewBox="0 0 1100 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="420" cy="330" r="230"/><circle cx="420" cy="330" r="380"/><path d="M0 330H1100M860 0V640"/></svg>
+      <div class="win" id="win"></div><canvas id="dk" width="400" height="920" role="img" aria-label="Das Mini-Dock mit Musiksteuerung"></canvas><div class="task"><i></i><i></i><i></i><i></i></div></div></div>
   </section>
 
-  <section class="more" id="more2"><div class="tiles" id="tiles" aria-hidden="true"></div><div class="glass rv"><h2>Da fehlt noch was.</h2><p>DashOS ist in der Testphase, und es kommt noch ganz, ganz viel. Was wünschst du dir?</p><a class="btn" href="https://github.com/Odin-App-Development/DashOS/issues/new">Idee schreiben</a></div></section>
+  <!-- 8 · Tasten -->
+  <section class="keysec" id="tasten">
+    <h2 class="huge rise" data-w>Schnelle Finger.</h2><p class="sub rv">Wähl ein Kürzel aus oder drück es auf deiner echten Tastatur.</p>
+    <div class="kwrap rv"><div class="kb" id="kb" aria-hidden="true"></div><div class="kl" id="kl"></div></div>
+  </section>
 
-  <section class="faq" id="fragen"><h2 class="big rv">Fragen</h2>
-    <details class="rv"><summary>Was kostet DashOS?</summary><p>Nichts. Du kannst es kostenlos herunterladen.</p></details>
-    <details class="rv"><summary>Warum warnt mich Windows beim Installieren?</summary><p>DashOS ist neu und hat noch keine bezahlte Signatur, deshalb kennt Windows es noch nicht. Lade es nur von dieser Seite oder von GitHub. Bei der Warnung klickst du auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.</p></details>
-    <details class="rv"><summary>Verändert DashOS meinen Desktop?</summary><p>Nein. Am Anfang bekommst du nur den Browser. Dock, Taskleiste und Live-Hintergrund schaltest du selbst in den Einstellungen ein, wenn du sie möchtest.</p></details>
+  <!-- 9 · Neues -->
+  <section class="log" id="neu">
+    <h2 class="huge rise" data-w>Jeden Tag neu.</h2><p class="sub rv">DashOS wächst schnell. Das waren die letzten großen Schritte.</p>
+    <ol class="tl" id="tl"><i class="ln" id="ln"></i>
+      <li class="rv"><b>0.11</b><div><h3>Alles in Blau</h3><p>Das Dashboard trägt jetzt denselben Look wie der neue Tab.</p><time>23. Dezember 2026</time></div></li>
+      <li class="rv"><b>0.10</b><div><h3>Inkognito und Introducing</h3><p>Privat surfen, ein eigenes Intro, eine neue Startseite für Tabs und eine Animation beim Suchen. DashOS startet jetzt nur als Browser, das Dock ist ein Extra.</p><time>22. Dezember 2026</time></div></li>
+      <li class="rv"><b>0.9</b><div><h3>DashOS wird ein Browser</h3><p>Tabs, schlafende Tabs, Werbeblocker, Claude in der Seitenleiste, Downloads, Verlauf und Lesezeichen.</p><time>22. Dezember 2026</time></div></li>
+      <li class="rv"><b>0.8</b><div><h3>Updates von selbst</h3><p>Neue Versionen laden und installieren sich allein. Dazu kamen Notizen, das Startmenü und das neue Logo mit der Welle.</p><time>22. Dezember 2026</time></div></li>
+      <li class="rv"><b>0.2</b><div><h3>So fing es an</h3><p>Ein kleines Dock am Bildschirmrand und ein Dashboard. Mehr war es nicht.</p><time>21. Dezember 2026</time></div></li>
+    </ol>
+  </section>
+
+  <!-- 10 · Pläne -->
+  <section class="more" id="plan"><div class="tiles" id="tiles" aria-hidden="true"></div>
+    <div class="plan"><h2 class="huge rise" data-w>Und dann?</h2>
+      <ul><li class="rv"><h3>Tab-Gruppen</h3><p>Eigene Gruppen anlegen und Tabs hineinziehen.</p></li><li class="rv"><h3>Speedtest</h3><p>Wie schnell ist dein Internet? Direkt im Menü, schön animiert.</p></li><li class="rv"><h3>Neues Dashboard</h3><p>Ganz anders aufgebaut, mit einem kleinen Dashboard in jedem neuen Tab.</p></li></ul>
+      <p class="sub rv">Das ist geplant, aber noch nicht drin. Fehlt dir etwas?</p><a class="btn rv" href="https://github.com/Odin-App-Development/DashOS/issues/new">Idee schreiben</a></div></section>
+
+  <!-- 11 · Laden -->
+  <section class="get" id="laden"><h2 class="huge rise" data-w>Hol es dir.</h2>
+    <ol class="steps"><li class="rv"><b>1</b><h3>Herunterladen</h3><p>Ein Klick, und der Installer landet in deinem Download-Ordner.</p></li><li class="rv"><b>2</b><h3>Öffnen</h3><p>Windows kennt DashOS noch nicht und warnt vielleicht. Klick auf „Weitere Informationen“, dann auf „Trotzdem ausführen“.</p></li><li class="rv"><b>3</b><h3>Lossurfen</h3><p>Sag DashOS kurz, wie du heißt. Das war es schon.</p></li></ol>
+    <div class="cta rv"><a class="btn" data-dl href="https://github.com/Odin-App-Development/DashOS/releases/latest">Für Windows herunterladen</a><span class="ver" data-ver>Kostenlos · Testphase</span></div>
+    <p class="fine rv">Für Windows 10 und 11. Lade DashOS nur von dieser Seite oder von GitHub.</p>
+  </section>
+
+  <section class="faq" id="fragen"><h2 class="huge rise" data-w>Noch Fragen?</h2>
+    <details class="rv"><summary>Was kostet DashOS?</summary><p>Nichts. Du kannst es kostenlos herunterladen, und der Code liegt offen auf GitHub.</p></details>
+    <details class="rv"><summary>Ist DashOS ein echter Browser?</summary><p>Ja. Webseiten zeigt DashOS mit Chromium an, derselben Technik wie Edge, Opera und Brave. Die Oberfläche und die Funktionen drumherum sind selbst gebaut.</p></details>
+    <details class="rv"><summary>Warum warnt mich Windows beim Installieren?</summary><p>DashOS ist neu und hat noch keine bezahlte Signatur, deshalb kennt Windows es noch nicht. Lade es nur von dieser Seite oder von GitHub.</p></details>
+    <details class="rv"><summary>Verändert DashOS meinen Desktop?</summary><p>Nein. Am Anfang bekommst du nur den Browser. Dock und Taskleiste schaltest du selbst in den Einstellungen ein, wenn du sie möchtest.</p></details>
+    <details class="rv"><summary>Ein YouTube-Video startet nicht. Was tun?</summary><p>YouTube hält Videos manchmal an, wenn ein Werbeblocker läuft. Schalte ihn in den Einstellungen aus und starte DashOS neu. An einer besseren Lösung arbeiten wir.</p></details>
+    <details class="rv"><summary>Brauche ich ein Claude-Konto?</summary><p>Zum Surfen nicht. Für die Claude-Seitenleiste meldest du dich mit deinem eigenen Konto an. Die Sofort-Antworten brauchen einen eigenen API-Schlüssel.</p></details>
+    <details class="rv"><summary>Welche Daten sammelt ihr?</summary><p>Keine. Verlauf, Lesezeichen und Notizen bleiben auf deinem Computer. Alles Genaue steht in der <a href="datenschutz.html">Datenschutzerklärung</a>.</p></details>
     <details class="rv"><summary>Läuft es auch auf dem Mac oder Handy?</summary><p>Noch nicht. Im Moment gibt es DashOS nur für Windows 10 und 11.</p></details>
-    <details class="rv"><summary>Brauche ich ein Claude-Konto?</summary><p>Zum Surfen nicht. Für die Claude-Funktionen meldest du dich mit deinem eigenen Claude-Konto an.</p></details>
   </section>
 
-  <section class="end" id="end"><p class="word" id="word">DashOS</p><p class="sub">Sei von Anfang an dabei.</p><a class="btn" data-dl href="https://github.com/Odin-App-Development/DashOS/releases/latest">Für Windows herunterladen</a><p class="ver" data-ver>Testphase</p>
-    <footer><a href="https://github.com/Odin-App-Development/DashOS">Code auf GitHub</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="cookies.html">Cookies</a><a href="nutzungsbedingungen.html">Nutzungsbedingungen</a><a href="lizenzen.html">Lizenzen</a><span>DashOS ist ein eigenes Projekt und gehört nicht zu Anthropic, Google oder Microsoft.</span></footer></section>
+  <!-- 12 · Ende: das Wort steigt aus dem Wasser -->
+  <section class="scene end" id="end"><div class="pin sky">
+    <div class="ew" id="ew"><p class="ei">Das ist</p><p class="wm" aria-label="DashOS"><svg viewBox="104 88 296 336" aria-hidden="true"><use href="#mark" x="104" y="88" width="296" height="336"/></svg><span aria-hidden="true">ashOS</span></p></div>
+    <div class="sea" id="sea" aria-hidden="true"><i class="w1"></i><i class="w2"></i><i class="w3"></i></div>
+    <div class="fin" id="fin"><p>Sei von Anfang an dabei.</p><a class="btn white" data-dl href="https://github.com/Odin-App-Development/DashOS/releases/latest">Für Windows herunterladen</a>
+      <footer><a href="https://github.com/Odin-App-Development/DashOS">Code auf GitHub</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="cookies.html">Cookies</a><a href="nutzungsbedingungen.html">Nutzungsbedingungen</a><a href="lizenzen.html">Lizenzen</a><span>DashOS ist ein eigenes Projekt und gehört nicht zu Anthropic, Google oder Microsoft.</span></footer></div>
+  </div></section>
 </main>
+<script src="mock.js"></script>
 <script src="site.js"></script>
 </body>
 </html>
