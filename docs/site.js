@@ -98,7 +98,20 @@ scene('stage', (p) => { const k = 1 - io3(seg(p, .05, .5)); set($('desk'), 'tran
 scene('tl', (p) => set($('ln'), 'transform', `scaleY(${seg(p, .18, .72).toFixed(4)})`), 1);
 $('tiles').innerHTML = Array.from({ length: 117 }, (_, i) => `<div style="left:${(i % 13 - 6) * 176}px;top:${((i / 13 | 0) - 4) * 176}px"></div>`).join('');
 scene('plan', (p) => set($('tiles'), 'transform', `scale(${kf(p, [[0, 2.4], [.4, 1.2], [1, .8]]).toFixed(4)}) rotate(${(-9 + p * 14).toFixed(2)}deg)`), 1);
-scene('end', (p) => { const k = io3(seg(p, .02, .6)), s = soft(seg(p, .5, .95)); set($('ew'), 'transform', `translate3d(0,${(H * (.3 - .72 * k) + (W < 860 ? H * .1 : 0)).toFixed(1)}px,0)`); set($('sea'), 'transform', `translate3d(0,${(H * (.6 - .12 * s)).toFixed(1)}px,0)`); const t = seg(p, .6, .92); set($('fin'), 'opacity', t.toFixed(3)); set($('fin'), 'transform', `translate3d(0,${((1 - io3(t)) * 120).toFixed(1)}px,0)`); vis($('fin'), t > 0); });
+$('bub').innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 61 + 7) % 97}%;width:${10 + i * 7 % 34}px;height:${10 + i * 7 % 34}px"></i>`).join('');
+const bubs = [...$('bub').children], uwl = $$('.uwl');
+// Auftauchen, untertauchen, sinken und durch das D wieder ins Helle
+scene('end', (p) => {
+  const k = io3(seg(p, 0, .15)), dive = soft(seg(p, .2, .36)), low = W < 860 ? H * .08 : 0;
+  set($('ew'), 'transform', `translate3d(0,${(H * (.3 - .68 * k) + low - dive * H * .06).toFixed(1)}px,0)`); vis($('ew'), p < .37); vis($('sea'), p < .9);
+  set($('sea'), 'transform', `translate3d(0,${(H * .62 - dive * (H * .62 + 330)).toFixed(1)}px,0)`);
+  const w = seg(p, .31, .39); set($('uwater'), 'opacity', w.toFixed(3)); vis($('uwater'), w > 0 && p < .93);
+  if (w > 0) { bubs.forEach((e, i) => set(e, 'transform', `translate3d(0,${(H * (1.15 + (i * .37 % 1) * 1.5) - seg(p, .3, .82) * H * (1.6 + (i % 5) * .5)).toFixed(1)}px,0)`));
+    uwl.forEach((e, i) => { const a = .325 + i * .108, q = (p - a) / .15, on = q > 0 && q < 1; vis(e, on); if (!on) return; const x = q < .4 ? 1 - io3(q / .4) : q > .62 ? -Math.pow((q - .62) / .38, 2) : 0; set(e, 'transform', `translate3d(0,${(x * H * .62 - (q - .5) * H * .05).toFixed(1)}px,0) scale(${(1 - Math.abs(x) * .25).toFixed(4)})`); set(e, 'opacity', (1 - Math.abs(x)).toFixed(3)); });
+    const d = io3(seg(p, .67, .75)), g = seg(p, .76, .9); vis($('bigd'), d > 0); set($('bigd'), 'opacity', cl(d * 1.4).toFixed(3)); set($('bigd'), 'transform', `translate3d(0,${((1 - d) * H * .3).toFixed(1)}px,0) scale(${((.7 + .3 * d) * Math.pow(26, g * g) / 3).toFixed(4)})`); }
+  const l = seg(p, .868, .9); set($('lasts'), 'opacity', l.toFixed(3)); vis($('lasts'), l > 0);
+  const t = seg(p, .875, .96); set($('fin'), 'opacity', t.toFixed(3)); set($('fin'), 'transform', `translate3d(0,${((1 - io3(t)) * 140).toFixed(1)}px,0)`); vis($('fin'), t > 0);
+});
 
 /* ---------- 4 · Ausprobieren ---------- */
 $('flat').innerHTML = M.full() + '<button class="inkb" type="button"><svg class="s"><use href="#i-spy"/></svg><span>Inkognito</span></button>'; $('win').innerHTML = M.full(); $('cA').innerHTML = M.pgWeb() + M.ads(); $('cB').innerHTML = M.pgWeb();
