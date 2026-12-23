@@ -36,11 +36,13 @@
       <h2 id="artLabel">Deine Artifacts</h2>
       <ul id="pills"></ul>
     </section>
+    <section id="board" class="board" aria-label="Kleines Dashboard" hidden>
+      <div class="w wm" id="music"><button class="cover" id="mOpen" aria-label="Musik öffnen"><img id="art" alt="" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v11.500"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="15.500" r="2.500"/></svg></button><div class="mt"><b id="mTitle">Gerade still</b><span id="mArtist">Spiel irgendwo Musik ab</span><div class="mc"><button data-m="prev" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.500 12z"/></svg></button><button data-m="toggle" id="mPlay" aria-label="Abspielen oder anhalten"><svg viewBox="0 0 24 24"><path class="pl" d="M8 5.500v13l11-6.500z"/><path class="pa" d="M7 5h3.600v14H7zM13.400 5H17v14h-3.600z"/></svg></button><button data-m="next" aria-label="Weiter"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.500-7z"/></svg></button></div></div></div>
+      <div class="w wn"><ul id="nList"></ul><form id="nForm"><input id="nIn" placeholder="Schnell notieren" aria-label="Schnell notieren" maxlength="2000" autocomplete="off"></form></div>
+      <button class="w ws" id="wSpeed"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M8 34a24 24 0 0 1 48 0"/><path class="nd" d="M32 34 44 17"/></svg><b>Speedtest</b></button>
+      <button class="w wd" id="wDash"><svg viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="wdc"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path fill="#fff" stroke="none" d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><path clip-path="url(#wdc)" stroke="#2f6bff" stroke-width="44" d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262"/></svg><b>Dashboard</b></button>
+    </section>
   </main>
-  <div id="music" class="music" hidden>
-    <div class="cover"><img id="art" alt="" hidden></div>
-    <span class="track"><b id="mTitle"></b><span id="mArtist"></span></span>
-  </div>
   <script src="newtab.js"></script>
 </body>
 </html>

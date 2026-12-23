@@ -23,11 +23,11 @@ $$('[data-win]').forEach((b) => b.addEventListener('click', () => {
 }));
 
 /* ---------- Motion-Graphics-Einstieg ---------- */
-const REVEAL = ['.logo', '.nav-item', '.side-foot', '.greet', '.bigclock', '.date', '.card', '.page-title', '.setting', '.s-group',
+const REVEAL = ['.greet', '.bigclock', '.date', '.card', '.page-title', '.setting', '.s-group',
   '.pl-cover-wrap', '.pl-title', '.pl-artist', '.pl-progress', '.ctls.big', '.pl-actions', '.quick', '.search'];
 function markReveal() {
   REVEAL.forEach((sel) => $$(sel).forEach((el) => el.classList.add('reveal')));
-  $$('.page, .side').forEach((g) => g.querySelectorAll('.reveal').forEach((el, n) => el.style.setProperty('--i', Math.min(n, 18))));
+  $$('.page').forEach((g) => g.querySelectorAll('.reveal').forEach((el, n) => el.style.setProperty('--i', Math.min(n, 18))));
 }
 // nach dem Einstieg .reveal entfernen, sonst blockiert die Animation Hover-Effekte
 document.addEventListener('animationend', (e) => {
@@ -109,32 +109,74 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- Navigation ---------- */
-const indicator = $('indicator');
-function moveIndicator(btn, animate) {
-  if (!btn) return;
-  indicator.style.transform = `translateY(${btn.offsetTop}px)`;
-  if (animate && !reduceMotion.matches) { indicator.classList.remove('stretch'); void indicator.offsetWidth; indicator.classList.add('stretch'); }
-}
-function goTo(page) {
-  const btn = document.querySelector(`.nav-item[data-page="${page}"]`);
-  if (!btn || btn.hidden) return;
-  $$('.nav-item').forEach((b) => { b.classList.toggle('active', b === btn); b.toggleAttribute('aria-current', b === btn); });
-  $$('.page').forEach((p) => {
-    const on = p.dataset.page === page;
-    p.classList.toggle('active', on);
-    p.inert = !on;
-  });
-  moveIndicator(btn, true);
+// Startseite = Karten. Eine angeklickte Karte wächst zur ganzen Seite, „Zurück“ lässt sie wieder schrumpfen.
+let from = null, grow = null;
+const NAV = ['home', 'music', 'pc', 'notes', 'clips', 'settings', 'dev'];
+const cardOf = (page) => { const c = document.querySelector(`.grid [data-open="${page}"]`); return c && !c.hidden && c.offsetParent ? c : null; };
+function goTo(page, card) {
+  if (!NAV.includes(page) || (page === 'dev' && !settings.dev)) return;
+  const alt = document.querySelector('.page.active'), neu = document.querySelector(`.page[data-page="${page}"]`);
+  if (!neu || alt === neu) return;
+  const snap = document.documentElement.classList.contains('snap') || reduceMotion.matches || document.hidden;
+  if (grow) { grow.finish(); grow = null; }
+  const box = $('pages').getBoundingClientRect();
+  const clip = (c) => { const r = c.getBoundingClientRect(); return `inset(${Math.max(0, r.top - box.top)}px ${Math.max(0, box.right - r.right)}px ${Math.max(0, box.bottom - r.bottom)}px ${Math.max(0, r.left - box.left)}px round 34px)`; };
+  const ganz = 'inset(0px 0px 0px 0px round 0px)', ease = 'cubic-bezier(.3, 1, .3, 1)';
+  $$('.page').forEach((p) => { p.classList.toggle('active', p === neu); p.inert = p !== neu; p.classList.remove('leaving'); });
+  document.documentElement.classList.toggle('open', page !== 'home');
+  if (page !== 'home') {
+    const c = card || cardOf(page) || $('grid');
+    from = card || cardOf(page);
+    neu.scrollTop = 0;
+    if (!snap) {
+      const start = clip(c);
+      grow = neu.animate([{ clipPath: start }, { clipPath: ganz }], { duration: 620, easing: ease });
+      [...neu.children].forEach((k, n) => k.animate([{ opacity: 0, transform: 'translateY(34px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 90 + Math.min(n, 9) * 32, easing: ease, fill: 'backwards' }));
+    }
+  } else if (alt && alt.dataset.page !== 'home') {
+    const c = cardOf(alt.dataset.page) || from;
+    if (!snap && c && c.offsetParent) {
+      alt.classList.add('leaving');
+      const ziel = clip(c);
+      grow = alt.animate([{ clipPath: ganz, opacity: 1 }, { clipPath: ziel, opacity: 1, offset: .82 }, { clipPath: ziel, opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.4, .9, .3, 1)' });
+      grow.onfinish = () => alt.classList.remove('leaving');
+    }
+    if (c && c.matches('button')) c.focus({ preventScroll: true });
+  }
   applyWideMusic();
   updateLyricsEngine();
   devPoll();
   if (page === 'pc') redrawSparks();
   if (page === 'music') requestAnimationFrame(() => lx.layout());
 }
-$$('.nav-item').forEach((btn) => btn.addEventListener('click', () => goTo(btn.dataset.page)));
+$('back').addEventListener('click', () => goTo('home'));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && activePage() !== 'home' && $('onb').hidden && !e.target.closest('input, textarea, [contenteditable]')) goTo('home'); });
+$('grid').addEventListener('click', (e) => {
+  const c = e.target.closest('.card'); if (!c) return;
+  if (c.dataset.tool) { api.send('dash:tool', c.dataset.tool); return; }
+  if (!c.dataset.open) return;
+  const k = e.target.closest('button, input, form, .bar, li'); // Knöpfe in der Karte machen ihr eigenes Ding
+  if (k && k !== c && !k.classList.contains('open')) return;
+  goTo(c.dataset.open, c);
+});
 $$('.page').forEach((p) => { p.inert = !p.classList.contains('active'); });
-requestAnimationFrame(() => moveIndicator(document.querySelector('.nav-item.active'), false));
-addEventListener('resize', () => moveIndicator(document.querySelector('.nav-item.active'), false));
+/* ---------- Kleine Vorschauen auf den Karten ---------- */
+function homeNotes() {
+  const list = notes.filter((n) => !n.done && n.text).sort((a, b) => (b.kind === 'todo') - (a.kind === 'todo') || (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)).slice(0, 4);
+  $('hNotes').replaceChildren(...(list.length ? list.map((n) => {
+    const li = document.createElement('li');
+    if (n.kind === 'todo') { const b = document.createElement('button'); b.type = 'button'; b.className = 'ck'; b.setAttribute('aria-label', `„${n.text}“ abhaken`); b.innerHTML = ICO_CHECK; b.addEventListener('click', () => { li.classList.add('ok'); setTimeout(() => { n.done = true; n.time = Date.now(); saveNotes(true); renderNotes(); }, 420); }); li.append(b); }
+    const t = document.createElement('span'); t.textContent = n.text; li.append(t);
+    if (n.kind !== 'todo') li.addEventListener('click', () => goTo('notes'));
+    return li;
+  }) : [Object.assign(document.createElement('li'), { className: 'no', textContent: 'Noch leer. Mit [] am Anfang wird es eine Aufgabe.' })]));
+}
+$('hForm').addEventListener('submit', (e) => { e.preventDefault(); const t = $('hIn').value.trim(); if (!t) return; $('hIn').value = ''; $('quickIn').value = t; $('quickForm').requestSubmit(); });
+api.on('notes:changed', () => loadNotes());
+function homeSys(x) {
+  if (!x || activePage() !== 'home') return;
+  for (const [id, v] of [['hCpu', x.cpu], ['hRam', x.ram]]) if (Number.isFinite(v)) { $(id).style.strokeDashoffset = 100 - Math.max(0, Math.min(100, v)); $(id + 'T').textContent = Math.round(v) + ' %'; }
+}
 
 /* ---------- Uhr + Begrüßung ---------- */
 function tick() {
@@ -287,7 +329,7 @@ api.on('lyrics', renderLyrics);
 function applyWideMusic() {
   const wide = player.classList.contains('wide') && activePage() === 'music';
   $('app').classList.toggle('wide-music', wide);
-  document.querySelector('.side').inert = wide;
+
 }
 function applyLayout(wide) {
   if (player.classList.contains('wide') === wide) return;
@@ -452,10 +494,6 @@ function showExtras(on) {
   document.documentElement.classList.toggle('no-extras', !on);
   EXTRA_ROWS.forEach((id) => { const r = $(id) && $(id).closest('.setting'); if (r) r.classList.add('x-only'); });
   $('tbStyleRow').classList.add('x-only');
-  const clip = document.querySelector('.nav-item[data-page="clips"], .nav-item[data-page="clipboard"]');
-  if (clip) clip.classList.add('x-only');
-  const act = document.querySelector('.nav-item.active');
-  if (act) moveIndicator(act, false);
 }
 $('introSw').addEventListener('click', () => set({ intro: settings.intro === false }));
 $('extrasSw').addEventListener('click', () => set({ extras: !settings.extras }));
@@ -552,7 +590,7 @@ function showSys(x) {
   spark('sparkNet', hist.net);
 }
 let lastSys = null;
-api.on('sys', (x) => { lastSys = x; showSys(x); });
+api.on('sys', (x) => { lastSys = x; showSys(x); homeSys(x); });
 function showNet(n) {
   $('pcNetName').textContent = n && n.online ? (n.type === 'wifi' ? `WLAN · ${n.ssid || ''}` : 'Kabel') : 'Nicht verbunden';
 }
@@ -599,6 +637,7 @@ function fillClip(el, c) {
   else { const t = document.createElement('div'); t.className = 'clip-text'; t.textContent = c.text; body.appendChild(t); body.setAttribute('aria-label', 'Kopieren: ' + String(c.text || '').slice(0, 80)); }
 }
 function showClips(list) {
+  { const c = (list || [])[0]; $('hClip').textContent = !c ? 'Noch nichts kopiert' : c.type === 'text' ? c.text : 'Ein Bild'; }
   clipsCache = list || [];
   const box = $('clips');
   const empty = box.querySelector('.clips-empty');
@@ -915,6 +954,7 @@ function renderNotes() {
   place($('noteList'), cards);
   noteEls.forEach((el, id) => { if (!notes.some((n) => n.id === id)) { el.remove(); noteEls.delete(id); } });
 
+  homeNotes();
   $('todoGroup').hidden = !open.length;
   $('doneGroup').hidden = !done.length;
   $('noteGroup').hidden = !cards.length;
@@ -948,7 +988,7 @@ function applyDev() {
   $('navDev').hidden = !on;
   $('devForm').hidden = on;
   $('devOn').hidden = !on;
-  $('devSub').textContent = on ? 'Ist entsperrt. Die Seite „Entwickler“ ist in der Seitenleiste.' : 'Werkzeuge zum Testen und Fehlersuchen. Nur mit Passwort.';
+  $('devSub').textContent = on ? 'Ist entsperrt. Die Karte „Entwickler“ ist auf der Startseite.' : 'Werkzeuge zum Testen und Fehlersuchen. Nur mit Passwort.';
   setSwitch($('devStartSw'), !!settings.devStart);
   if (!on && activePage() === 'dev') goTo('settings');
   devPoll();
@@ -1279,7 +1319,7 @@ function openOnboarding() {
   modeOnb();
   setSwitch($('onbTask'), onbChoice.taskbar);
   $('onb').hidden = false;
-  document.querySelector('.side').inert = true;
+
   document.querySelector('.pages').inert = true;
   document.body.classList.add('onb-open');
   onbGo(0, true);
@@ -1326,7 +1366,7 @@ async function onbFinish(skip) {
   setTimeout(() => {
     $('onb').hidden = true;
     $('onb').classList.remove('leaving');
-    document.querySelector('.side').inert = false;
+
     document.querySelector('.pages').inert = false;
     document.body.classList.remove('onb-open');
     if (replay) { devPoll(); return; }

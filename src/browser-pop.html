@@ -49,6 +49,22 @@ svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; s
 [aria-checked="true"] .switch { background: #f5f5f7; }
 [aria-checked="true"] .switch::after { transform: translateX(12px); background: #111114; }
 
+.k-group { padding: 12px; gap: 10px; }
+.g-name { height: 40px; padding: 0 14px; border-radius: 12px; background: rgba(255,255,255,.07); font-size: 14px; font-weight: 600; user-select: text; width: 100%; }
+.g-cols { display: flex; justify-content: space-between; padding: 0 4px; }
+.g-cols button { width: 30px; height: 30px; border-radius: 50%; background: var(--c); transition: transform .35s cubic-bezier(.2,1.3,.3,1); }
+.g-cols button:hover { transform: scale(1.14); }
+.g-cols button[aria-checked="true"] { box-shadow: 0 0 0 3px #111114, 0 0 0 5px var(--c); }
+.g-rows { margin: 0 -8px -8px; }
+.k-shield { padding: 16px; gap: 12px; }
+.sh-top { display: flex; align-items: center; gap: 14px; }
+.sh-top b { display: block; font-size: 34px; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.sh-ic { width: 52px; height: 52px; border-radius: 18px; background: #2f6bff; display: grid; place-items: center; transition: background .3s; }
+.sh-ic svg { width: 26px; height: 26px; }
+.off .sh-ic { background: rgba(255,255,255,.1); }
+.k-shield .row { margin: 0 -8px; width: calc(100% + 16px); height: 42px; }
+.alpha { padding: 1px 7px; border-radius: 7px; background: #2f6bff; color: #fff; font-size: 10.5px; font-weight: 700; }
+
 .list { padding: 0 4px 4px; }
 .dl { display: flex; align-items: center; gap: 11px; padding: 0 6px 0 11px; min-height: 52px; border-radius: 12px; }
 .dl:hover { background: rgba(255,255,255,.07); }
@@ -139,6 +155,8 @@ if (!window.dash) {
   const demo = {
     suggest: { items: [{ type: 'go', text: 'you', url: 'https://you' }, { type: 'bookmark', url: 'https://www.youtube.com/', title: 'YouTube' }, { type: 'history', url: 'https://music.youtube.com/', title: 'YouTube Music' }, { type: 'search', text: 'youtube downloader' }, { type: 'search', text: 'youtube studio' }, { type: 'claude', text: 'you' }] },
     ctx: { items: [['back', 'Zurück'], ['reload', 'Neu laden'], ['claude-page', 'Seite mit Claude zusammenfassen'], ['bookmark', 'Lesezeichen setzen'], ['copy', 'Kopieren'], ['inspect', 'Untersuchen']] },
+    group: { id: 'g1', name: 'Schule', color: '#4ed6a0', colors: ['#2f6bff', '#3cc8f0', '#4ed6a0', '#ff9d42', '#ff6fa5', '#9a7bff'], count: 3 },
+    shield: { host: 'beispiel.de', count: 14, adblock: true },
     menu: { zoom: 1, adblock: true, dev: true, bookmarks: sites.slice(0, 4) },
     downloads: { list: [{ id: 1, name: 'DashOS-Setup-2.0.exe', total: 80e6, got: 12.4e6, state: 'progressing' }, { id: 2, name: 'Urlaubsfotos aus dem sehr langen Sommer 2026.zip', total: 80e6, got: 80e6, state: 'completed' }, { id: 3, name: 'video.mp4', total: 5e8, got: 1e7, state: 'cancelled' }] },
     history: { list: sites },
@@ -181,6 +199,8 @@ const P = {
   print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>',
   shield: '<path d="M12 3 5 6v5.500c0 4.500 2.800 7.700 7 9.500 4.200-1.800 7-5 7-9.500V6z"/>',
   mask: '<path d="M3.5 11.5h17M6.5 11.5l1.7-5.6a1.5 1.5 0 0 1 1.9-1l1.3.4a2 2 0 0 0 1.2 0l1.3-.4a1.5 1.5 0 0 1 1.9 1l1.7 5.6"/><circle cx="7.5" cy="16.5" r="2.8"/><circle cx="16.5" cy="16.5" r="2.8"/><path d="M10.3 16.2c1-.8 2.4-.8 3.4 0"/>',
+  speed: '<path d="M4.500 17a8.500 8.500 0 1 1 15 0M12 13.500l4-4.500"/><circle cx="12" cy="14" r="1.500"/>',
+  site: '<rect x="3.500" y="4.500" width="17" height="15" rx="3"/><path d="M3.500 9h17M9.500 9v10.500"/>',
   moon: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
@@ -370,6 +390,30 @@ const views = {
     sel = -1;
   },
 
+  group(d, again) {
+    if (again) return;
+    const name = el('input', { class: 'g-name', placeholder: 'Name der Gruppe', maxlength: '30', 'aria-label': 'Name der Gruppe' });
+    name.value = d.name || '';
+    name.addEventListener('input', () => act('group', d.id, 'name', name.value));
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') close(); });
+    const cols = el('div', { class: 'g-cols', role: 'radiogroup', 'aria-label': 'Farbe' }, ...(d.colors || []).map((c, i) => {
+      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(c === d.color), 'aria-label': ['Blau', 'Türkis', 'Grün', 'Orange', 'Pink', 'Lila'][i] || 'Farbe' });
+      b.style.setProperty('--c', c);
+      b.addEventListener('click', () => { cols.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b))); act('group', d.id, 'color', c); });
+      return b;
+    }));
+    const row = (ic, t, what) => btn('row', () => act('group', d.id, what), icon(ic), el('span', { class: 'cut' }, t));
+    panel.replaceChildren(name, cols, el('div', { class: 'g-rows' }, row('plus', 'Neuer Tab in der Gruppe', 'new'), row(d.closed ? 'down' : 'up', d.closed ? 'Aufklappen' : 'Zuklappen', 'toggle'), row('x', 'Gruppe auflösen', 'ungroup'), row('trash', d.count > 1 ? `Alle ${d.count} Tabs schließen` : 'Tab schließen', 'close')));
+    setTimeout(() => { name.focus(); name.select(); }, 40);
+  },
+
+  shield(d) {
+    const an = d.adblock && !d.siteOff;
+    const sw = (label, on, id) => { const b = btn('row', () => act('shield', id), el('span', { class: 'grow cut' }, label), el('span', { class: 'switch' })); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(!!on)); return b; };
+    const top = el('div', { class: 'sh-top' + (an ? '' : ' off') }, el('span', { class: 'sh-ic' }, icon('shield')), el('div', { class: 'grow' }, el('b', null, an ? String(d.count || 0) : 'Aus'), el('span', { class: 'muted' }, an ? 'Werbung und Tracker geblockt' : d.adblock ? 'Auf dieser Seite wird nichts geblockt' : 'Der Werbeblocker ist überall aus')));
+    panel.replaceChildren(top, el('div', null, d.host && d.adblock && sw('Auf ' + d.host, !d.siteOff, 'site'), sw('Auf allen Seiten', d.adblock, 'global')));
+  },
+
   menu(d) {
     const list = el('div', { class: 'scroll' });
     const send = (id) => act('menu', id);
@@ -393,6 +437,7 @@ const views = {
 
     list.append(
       row('plus', 'Neuer Tab', 'newtab'), row('mask', 'Neuer Inkognito-Tab', 'privat'), row('claude', 'Claude öffnen', 'claude'), row('lines', 'Seite zusammenfassen', 'summarize'), row('claude', 'Meine Claude-Artifacts', 'artifacts'),
+      sep(), row('speed', 'Speedtest', 'speed'), btn('row', () => send('build'), icon('site'), el('span', { class: 'grow' }, 'Webseitenbauer'), el('span', { class: 'alpha' }, 'Alpha')),
       sep(), zoomRow, sep(),
       el('div', { class: 'tiles' }, tile('search', 'Suchen', 'find'), tile('history', 'Verlauf', 'history'), tile('download', 'Downloads', 'downloads'), tile('print', 'Drucken', 'print')),
       sep(), ad, row('moon', 'Alle Tabs schlafen legen', 'sleepall'), row('trash', 'Browserdaten löschen', 'clear'),
@@ -540,7 +585,7 @@ dash.on('pop:show', (d) => {
   if (!again) { kind = d.kind; rows = []; sel = -1; sugQuery = ''; }
   open = true;
   panel.className = 'k-' + kind + (panel.classList.contains('on') ? ' on' : '');
-  panel.setAttribute('aria-label', { suggest: 'Vorschläge', ctx: 'Kontextmenü', menu: 'Menü', downloads: 'Downloads', history: 'Verlauf', find: 'Suchen', perm: 'Berechtigung', ai: 'Antwort von Claude' }[kind]);
+  panel.setAttribute('aria-label', { suggest: 'Vorschläge', ctx: 'Kontextmenü', menu: 'Menü', group: 'Tab-Gruppe', shield: 'Werbeblocker', downloads: 'Downloads', history: 'Verlauf', find: 'Suchen', perm: 'Berechtigung', ai: 'Antwort von Claude' }[kind]);
   if (!again && document.activeElement) document.activeElement.blur();
   panel.classList.add('on'); // vor dem Rendern sichtbar, sonst greift focus() nicht
   views[kind](d, again);

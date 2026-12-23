@@ -113,6 +113,7 @@ const DEFAULTS = {
   taskbarMode: 'windows', // 'windows' | 'win11' | 'own'
   barPins: [],
   adblock: true,
+  adblockOff: [], // Seiten, auf denen der Werbeblocker aus ist
   searchEngine: 'google',
   sleepAfter: 10,
   hiddenTiles: [],
@@ -138,7 +139,7 @@ const PAUSED = { wallpaper: true, voice: true };
 function cleanSettings(s) {
   const out = { ...DEFAULTS, ...s };
   if (PAUSED.wallpaper) out.wallpaper = 'off';
-  if (PAUSED.voice) out.voice = false;
+  if (PAUSED.voice) out.voice = false; if (!Array.isArray(out.adblockOff)) out.adblockOff = [];
   out.tbWidgets = { ...DEFAULTS.tbWidgets, ...(s.tbWidgets && typeof s.tbWidgets === 'object' ? s.tbWidgets : {}) };
   out.countdown = { ...DEFAULTS.countdown, ...(s.countdown && typeof s.countdown === 'object' ? s.countdown : {}) };
   if (!Array.isArray(out.tbOrder)) out.tbOrder = DEFAULTS.tbOrder.slice();
@@ -655,7 +656,18 @@ function createDashboard(show) {
     onDashLoad: () => {},
     openSettings: () => openDashboard('settings'),
     music: () => (lastMusic && lastMusic.ready && lastMusic.title ? { title: lastMusic.title, artist: lastMusic.artist, playing: !!lastMusic.playing, art: lastMusic.art || '' } : null),
-    weather: () => (weather ? { temp: weather.temp, text: weather.text } : null)
+    weather: () => (weather ? { temp: weather.temp, text: weather.text } : null),
+    musicCmd: (cmd) => media && media.send(cmd),
+    openPage: (page) => openDashboard(page),
+    notes: () => kurzNotizen(),
+    addNote(text) {
+      text = text.trim(); if (!text) return kurzNotizen();
+      let kind = 'note'; const m = text.match(/^(?:-\s*)?\[\s?\]\s*/);
+      if (m) { kind = 'todo'; text = text.slice(m[0].length).trim(); if (!text) return kurzNotizen(); }
+      saveNotes([{ id: crypto.randomUUID(), kind, text, done: false, pinned: false, time: Date.now() }, ...readNotes()], true);
+      return kurzNotizen();
+    },
+    noteDone(id) { saveNotes(readNotes().map((n) => (n.id === id ? { ...n, done: true, time: Date.now() } : n)), true); return kurzNotizen(); }
   });
   dashWin = browser.win;
   guard(dashWin, 'Browser-Leiste');
@@ -945,14 +957,20 @@ function readNotes() {
   return [];
 }
 ipcMain.handle('notes:get', () => readNotes());
-ipcMain.on('notes:save', (_e, list) => {
+ipcMain.on('notes:save', (_e, list) => saveNotes(list));
+// die paar wichtigsten für den neuen Tab: offene Aufgaben zuerst
+const kurzNotizen = () => readNotes().filter((n) => !n.done && n.text).sort((a, b) => (b.kind === 'todo') - (a.kind === 'todo') || (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)).slice(0, 3).map(({ id, kind, text }) => ({ id, kind, text: text.slice(0, 160) }));
+function saveNotes(list, melden) {
   if (!Array.isArray(list)) return;
   const clean = list.slice(0, 2000).map((n) => ({
     id: String(n.id || crypto.randomUUID()), kind: n.kind === 'todo' ? 'todo' : 'note',
     text: String(n.text || '').slice(0, 20000), done: !!n.done, pinned: !!n.pinned, time: +n.time || Date.now()
   }));
   try { writeAtomic(NOTES_FILE(), JSON.stringify(clean)); } catch (e) { log('Notizen speichern:', e); }
-});
+  if (melden) { const wc = dashWC(); if (wc) wc.send('notes:changed'); } // Dashboard zeigt es gleich mit
+}
+
+ipcMain.on('dash:tool', (e, kind) => { if (browser && dashWC() === e.sender && ['speed', 'build'].includes(kind)) browser.openTool(kind); });
 
 /* ---------------- Entwicklermodus ---------------- */
 

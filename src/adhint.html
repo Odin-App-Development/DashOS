@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>YouTube und der Werbeblocker</title>
+<style>
+:root { --deep: #14203a; --blue: #2f6bff; --spring: cubic-bezier(.2, 1.12, .3, 1); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { height: 100vh; overflow: hidden; display: grid; place-items: center; padding: 24px; color: #fff; text-align: center; user-select: none; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(48% 52% at 88% 4%, rgba(78,214,200,.34), transparent 70%), radial-gradient(60% 40% at 50% 108%, rgba(203,228,250,.55), transparent 72%), linear-gradient(180deg, #1c2d50 0%, #294376 34%, #5b86b6 78%, #7da6cb 100%); }
+.lines { position: fixed; inset: 0; width: 100%; height: 100%; fill: none; stroke: rgba(255,255,255,.2); stroke-width: 1.5; }
+main { position: relative; max-width: 640px; }
+.pic { position: relative; width: 190px; height: 190px; margin: 0 auto 26px; animation: in .9s var(--spring) backwards; }
+.pic svg { width: 100%; height: 100%; }
+.sh { fill: #fff; } .cut { fill: none; stroke: #294376; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: cut .6s .75s cubic-bezier(.6,0,.2,1) forwards; }
+.play { fill: var(--blue); transform-origin: 50px 52px; animation: play .8s .3s var(--spring) backwards; }
+h1 { font-size: clamp(32px, 5.4vw, 54px); line-height: 1.04; letter-spacing: -.045em; font-weight: 650; animation: in .8s .12s var(--spring) backwards; }
+p { font-size: 18px; line-height: 1.5; color: rgba(255,255,255,.88); margin: 16px auto 30px; max-width: 32em; animation: in .8s .2s var(--spring) backwards; }
+.b { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; animation: in .8s .28s var(--spring) backwards; }
+button { font: inherit; font-size: 16px; font-weight: 600; min-height: 54px; padding: 0 28px; border: 0; border-radius: 27px; color: #fff; cursor: pointer; background: rgba(20,32,58,.36); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); transition: transform .5s var(--spring), background .2s; }
+button.go { background: var(--blue); box-shadow: 0 16px 34px -10px rgba(20,60,180,.8), inset 0 1.500px 0 rgba(255,255,255,.4); }
+button:hover { transform: translateY(-3px); } button:active { transform: scale(.95); } button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@keyframes in { from { opacity: 0; transform: translateY(34px) scale(.94); } } @keyframes cut { to { stroke-dashoffset: 0; } } @keyframes play { from { transform: scale(0); } }
+@media (max-height: 560px) { .pic { width: 110px; height: 110px; margin-bottom: 14px; } }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg class="lines" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="800" cy="470" r="330"/><circle cx="800" cy="470" r="560"/><path d="M0 470H1600M1290 0V1000"/></svg>
+<main>
+  <div class="pic"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="sh" d="M50 6 86 20v27c0 24-15 40-36 47C29 87 14 71 14 47V20z"/><path class="play" d="M41 36v32l27-16z" stroke="#2f6bff" stroke-width="5" stroke-linejoin="round"/><path class="cut" d="M20 82 80 18"/></svg></div>
+  <h1>YouTube mag keine Werbeblocker</h1>
+  <p>Solange er an ist, hält YouTube deine Videos oft an. Schalte ihn nur hier aus, auf allen anderen Seiten bleibt er an.</p>
+  <div class="b"><button class="go" id="off">Für YouTube ausschalten</button><button id="try">Trotzdem versuchen</button></div>
+</main>
+<script>
+const send = (v) => window.dash && window.dash.send('hint:choice', v);
+document.getElementById('off').onclick = () => send(true);
+document.getElementById('try').onclick = () => send(false);
+document.getElementById('off').focus({ focusVisible: false });
+</script>
+</body>
+</html>

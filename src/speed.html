@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://speed.cloudflare.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Speedtest</title>
+<style>
+:root { --deep: #14203a; --blue: #2f6bff; --cyan: #7fe3ff; --mint: #6ff0be; --spring: cubic-bezier(.2, 1.12, .3, 1); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { height: 100vh; min-height: 540px; overflow: hidden auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 24px; color: #fff; user-select: none; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(48% 52% at 88% 4%, rgba(78,214,200,.34), transparent 70%), radial-gradient(60% 40% at 50% 108%, rgba(203,228,250,.55), transparent 72%), linear-gradient(180deg, #1c2d50 0%, #294376 34%, #5b86b6 78%, #7da6cb 100%) fixed; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+.dial { position: relative; width: min(56vh, 480px); height: min(56vh, 480px); display: grid; place-items: center; text-align: center; }
+.num { position: relative; font-size: min(17vh, 146px); line-height: .95; font-weight: 650; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
+.unit { font-size: 19px; font-weight: 550; color: rgba(255,255,255,.85); min-height: 1.5em; margin-top: 6px; }
+#go { position: absolute; inset: 21%; border: 0; border-radius: 50%; background: linear-gradient(165deg, #fff, #d3e6f9); color: var(--deep); font: 650 min(7.600vh, 62px)/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.05em; cursor: pointer; box-shadow: 0 34px 70px -14px rgba(10,24,60,.65), inset 0 3px 8px #fff; transition: transform .6s var(--spring), opacity .3s, visibility 0s; animation: pop .9s var(--spring) backwards; }
+#go:hover { transform: scale(1.05); } #go:active { transform: scale(.92); } #go:focus-visible { outline: 4px solid #fff; outline-offset: 6px; }
+.run #go { transform: scale(.2); opacity: 0; visibility: hidden; transition: transform .5s cubic-bezier(.6,0,.8,.3), opacity .3s .15s, visibility 0s .5s; }
+.val { opacity: 0; transform: scale(.7); transition: opacity .4s, transform .7s var(--spring); } .run .val { opacity: 1; transform: none; transition-delay: .3s; }
+.res { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; width: min(860px, 100%); }
+.r { padding: 18px 22px; border-radius: 28px; background: rgba(20,32,58,.36); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.16); transition: background .4s, transform .6s var(--spring); }
+.r.now { background: rgba(47,107,255,.75); transform: translateY(-8px); }
+.r span { display: block; font-size: 14px; font-weight: 550; color: rgba(255,255,255,.88); } .r b { font-size: 32px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; } .r em { font-style: normal; font-size: 14px; margin-left: 5px; color: rgba(255,255,255,.85); }
+#say { position: relative; min-height: 1.500em; font-size: 18px; font-weight: 500; text-align: center; max-width: 36em; }
+.foot { position: relative; font-size: 13px; color: var(--deep); font-weight: 500; text-align: center; }
+#again { display: none; margin-left: 12px; border: 0; font: 600 16px/1 inherit; font-family: inherit; min-height: 44px; padding: 0 22px; border-radius: 22px; background: #fff; color: var(--deep); cursor: pointer; } .done #again { display: inline-block; }
+@keyframes pop { from { transform: scale(0); } }
+@media (max-width: 720px) { .res { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div class="dial" id="dial"><div class="val"><div class="num" id="num">0</div><div class="unit" id="unit">Mbit/s</div></div><button id="go">Start</button></div>
+<div class="res"><div class="r" id="rd"><span>Download</span><b>–</b><em>Mbit/s</em></div><div class="r" id="ru"><span>Upload</span><b>–</b><em>Mbit/s</em></div><div class="r" id="rp"><span>Ping</span><b>–</b><em>ms</em></div><div class="r" id="rj"><span>Schwankung</span><b>–</b><em>ms</em></div></div>
+<div><span id="say" role="status">Wie schnell ist dein Internet gerade?</span><button id="again">Nochmal</button></div>
+<p class="foot">Gemessen wird mit den Testservern von Cloudflare. Ein Test kann mehrere hundert Megabyte verbrauchen.</p>
+<script>
+(() => {
+'use strict';
+const $ = (i) => document.getElementById(i), BASE = 'https://speed.cloudflare.com', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = (v) => (v < .005 ? '0' : v >= 100 ? Math.round(v).toString() : v >= 10 ? v.toFixed(1) : v.toFixed(v >= 1 ? 1 : 2)).replace('.', ',');
+let target = 0, shown = 0, phase = 'idle', part = 0, running = false;
+
+/* ---------- Bild: ein Ring, der sich mit Wasser füllt, und Tropfen, die in die Leitung fliegen ---------- */
+const c = $('c'), g = c.getContext('2d'); let W, H, D, cx, cy, R, raf = 0, last = 0, ph = 0; const drops = [];
+function size() { D = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * D; c.height = H * D; const r = $('dial').getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; R = r.width / 2 - 14; draw(); }
+// 0 bis 1000 Mbit/s auf 0 bis 1, unten feiner als oben
+const pos = (v) => Math.min(1, Math.log10(1 + v) / 3);
+function draw() {
+  g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'round';
+  g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 1.5; for (const k of [1.32, 1.9]) { g.beginPath(); g.arc(cx, cy, R * k, 0, 7); g.stroke(); }
+  g.beginPath(); g.moveTo(0, cy); g.lineTo(cx - R - 26, cy); g.moveTo(cx + R + 26, cy); g.lineTo(W, cy); g.stroke();
+  const a0 = Math.PI * .75, all = Math.PI * 1.5, k = phase === 'ping' ? part : pos(shown);
+  if (phase !== 'idle') { // Wasser im Kreis
+    const lv = cy + R * .8 - R * 1.25 * k, A = calm ? 0 : 7 + 9 * Math.min(1, shown / 200);
+    g.save(); g.beginPath(); g.arc(cx, cy, R - 22, 0, 7); g.clip();
+    for (const [o, col, s] of [[-12, 'rgba(127,227,255,.35)', 1.6], [0, phase === 'up' ? 'rgba(78,214,160,.62)' : 'rgba(47,107,255,.72)', 0]]) { g.beginPath(); g.moveTo(cx - R, cy + R); for (let x = -R; x <= R; x += 6) g.lineTo(cx + x, lv + o + Math.sin(x / 44 + ph + s) * A + Math.sin(x / 90 - ph * .7) * A * .5); g.lineTo(cx + R, cy + R); g.closePath(); g.fillStyle = col; g.fill(); }
+    g.restore();
+  }
+  g.lineWidth = 16; g.strokeStyle = 'rgba(12,24,54,.34)'; g.beginPath(); g.arc(cx, cy, R, a0, a0 + all); g.stroke();
+  if (k > .002) { const l = g.createLinearGradient(cx - R, cy, cx + R, cy); l.addColorStop(0, '#fff'); l.addColorStop(1, phase === 'up' ? '#6ff0be' : '#7fe3ff'); g.strokeStyle = l; g.beginPath(); g.arc(cx, cy, R, a0, a0 + all * k); g.stroke(); const a = a0 + all * k; g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, 14, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '600 13px "Segoe UI", system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const v of [0, 10, 100, 1000]) { const a = a0 + all * pos(v); g.fillText(v, cx + Math.cos(a) * (R + 28), cy + Math.sin(a) * (R + 28)); }
+  for (const d of drops) { g.globalAlpha = d.a; g.fillStyle = d.up ? '#6ff0be' : '#fff'; g.beginPath(); g.ellipse(d.x, d.y, d.l, d.r, 0, 0, 7); g.fill(); } g.globalAlpha = 1;
+}
+function frame(t) {
+  raf = 0; const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; ph += dt * (2 + Math.min(5, shown / 80));
+  shown += (target - shown) * (1 - Math.exp(-dt * 5)); if (Math.abs(target - shown) < .02) shown = target;
+  if (phase === 'down' || phase === 'up') $('num').textContent = fmt(shown);
+  if (!calm && (phase === 'down' || phase === 'up')) { const n = .15 + pos(shown) * 1.3; if (Math.random() < n) { const li = Math.random() < .5, up = phase === 'up', v = 500 + pos(shown) * 1300; drops.push({ up, li, x: up ? (li ? cx - R - 30 : cx + R + 30) : li ? -20 : W + 20, y: cy + (Math.random() - .5) * 30 * (1 + pos(shown)), v: (li ? 1 : -1) * (up ? -v : v), l: 7 + Math.random() * 12, r: 2 + Math.random() * 2, a: .9 }); } }
+  for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.x += d.v * dt; if (d.up ? d.x < -30 || d.x > W + 30 : Math.abs(d.x - cx) < R + 20) drops.splice(i, 1); }
+  draw(); if (running || drops.length || shown !== target) loop();
+}
+function loop() { if (!raf) { raf = requestAnimationFrame(frame); } }
+addEventListener('resize', size);
+
+/* ---------- Messen ---------- */
+const now = () => performance.now(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function ping() {
+  const v = [];
+  for (let i = 0; i < 14; i++) { const u = `${BASE}/__down?bytes=0&r=${Math.random()}`, t = now(); await (await fetch(u, { cache: 'no-store' })).arrayBuffer(); let ms = now() - t; const e = performance.getEntriesByName(u)[0]; if (e && e.responseStart > e.requestStart && e.requestStart) ms = e.responseStart - e.requestStart; if (i) v.push(ms); part = (i + 1) / 14; $('num').textContent = Math.round(ms); loop(); }
+  const s = [...v].sort((a, b) => a - b); return { ping: s[s.length >> 1], jit: v.slice(1).reduce((a, x, i) => a + Math.abs(x - v[i]), 0) / (v.length - 1) };
+}
+// Mehrere Leitungen gleichzeitig; gewertet wird erst nach dem Anlauf
+async function flow(secs, worker) {
+  const st = { n: 0, stop: false, ab: new AbortController(), err: 0 }, t0 = now(), marks = [[t0, 0]]; let done = false;
+  const jobs = Array.from({ length: 5 }, async (_, i) => { await wait(i * 90); while (!st.stop && st.err < 6) { try { await worker(st); } catch (e) { if (st.stop) break; st.err++; await wait(250); } } });
+  Promise.all(jobs).then(() => { done = true; });
+  while (now() - t0 < secs * 1000 && !done) { await wait(120); marks.push([now(), st.n]); const a = marks[Math.max(0, marks.length - 10)], b = marks[marks.length - 1]; target = (b[1] - a[1]) * 8 / 1000 / (b[0] - a[0]); loop(); }
+  st.stop = true; st.ab.abort(); if (!st.n) throw new Error('nichts übertragen');
+  const b = marks[marks.length - 1], a = marks.find((m) => m[0] - t0 > (b[0] - t0) * .3) || marks[0]; return Math.max(0, (b[1] - a[1]) * 8 / 1000 / (b[0] - a[0]));
+}
+let bytes = 2e6;
+const down = (st) => fetch(`${BASE}/__down?bytes=${Math.round(bytes)}&r=${Math.random()}`, { cache: 'no-store', signal: st.ab.signal }).then(async (r) => { if (!r.ok) throw new Error(r.status); const rd = r.body.getReader(); for (;;) { const { value, done } = await rd.read(); if (done) break; st.n += value.length; } bytes = Math.min(25e6, bytes * 1.6); });
+let blob = null, ub = 5e5;
+const up = (st) => new Promise((ok, no) => { blob = blob || new Blob([crypto.getRandomValues(new Uint8Array(65536)), new Uint8Array(1e7)]); const x = new XMLHttpRequest(), len = Math.round(ub); let l = 0; const kill = () => x.abort(); st.ab.signal.addEventListener('abort', kill, { once: true }); x.open('POST', `${BASE}/__up?r=${Math.random()}`); x.upload.onprogress = (e) => { st.n += e.loaded - l; l = e.loaded; }; x.onload = () => { st.n += Math.max(0, len - l); ub = Math.min(1e7, ub * 1.5); st.ab.signal.removeEventListener('abort', kill); x.status < 400 ? ok() : no(new Error(x.status)); }; x.onerror = x.onabort = () => no(new Error('Netz')); x.send(blob.slice(0, len, 'text/plain')); });
+const put = (id, v) => { $(id).querySelector('b').textContent = v; }, now2 = (id) => ['rd', 'ru', 'rp', 'rj'].forEach((x) => $(x).classList.toggle('now', x === id));
+const judge = (d) => d >= 250 ? 'Richtig schnell. Große Spiele und 4K laufen nebenbei.' : d >= 50 ? 'Schnell. Streamen, Zocken und Surfen gehen gleichzeitig.' : d >= 16 ? 'Gut. Für Videos in hoher Auflösung reicht es locker.' : d >= 5 ? 'Es geht. Ein Video läuft, mehrere gleichzeitig werden eng.' : 'Ziemlich langsam. Geh mal näher an den Router.';
+async function run() {
+  if (running) return; running = true; document.body.classList.add('run'); document.body.classList.remove('done'); ['rd', 'ru', 'rp', 'rj'].forEach((x) => put(x, '–')); target = shown = part = 0; bytes = 2e6; ub = 5e5;
+  try {
+    phase = 'ping'; now2('rp'); $('unit').textContent = 'ms Ping'; $('say').textContent = 'Wie schnell antwortet das Netz?'; const p = await ping(); put('rp', Math.round(p.ping)); put('rj', p.jit < 10 ? fmt(p.jit) : Math.round(p.jit));
+    phase = 'down'; now2('rd'); $('unit').textContent = 'Mbit/s Download'; $('say').textContent = 'Daten kommen rein.'; const d = await flow(9, down); put('rd', fmt(d));
+    target = 0; await wait(500); phase = 'up'; now2('ru'); $('unit').textContent = 'Mbit/s Upload'; $('say').textContent = 'Und jetzt raus damit.'; const u = await flow(8, up); put('ru', fmt(u));
+    phase = 'down'; target = d; now2(); $('unit').textContent = 'Mbit/s Download'; $('say').textContent = judge(d);
+  } catch (e) { phase = 'down'; target = 0; now2(); $('unit').textContent = ''; $('say').textContent = navigator.onLine === false ? 'Du bist gerade offline.' : 'Der Testserver antwortet nicht. Versuch es gleich nochmal.'; }
+  running = false; document.body.classList.add('done'); loop();
+}
+$('go').onclick = run; $('again').onclick = run; size(); addEventListener('load', size);
+})();
+</script>
+</body>
+</html>
