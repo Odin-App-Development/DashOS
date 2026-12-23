@@ -520,10 +520,10 @@ function spark(id, data, max) {
   x.beginPath(); x.moveTo(pts[0][0], h); path();
   x.lineTo(pts[pts.length - 1][0], h); x.closePath();
   const g = x.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, 'rgba(17,18,20,.16)'); g.addColorStop(1, 'rgba(17,18,20,0)');
+  g.addColorStop(0, 'rgba(60,200,240,.42)'); g.addColorStop(1, 'rgba(60,200,240,0)');
   x.fillStyle = g; x.fill();
   x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); path();
-  x.strokeStyle = '#111214'; x.lineWidth = 3; x.lineJoin = 'round'; x.stroke();
+  x.strokeStyle = '#3cc8f0'; x.lineWidth = 3; x.lineJoin = 'round'; x.stroke();
 }
 function redrawSparks() {
   requestAnimationFrame(() => { spark('sparkCpu', hist.cpu, 100); spark('sparkRam', hist.ram, 100); spark('sparkNet', hist.net); });
@@ -1065,9 +1065,9 @@ function devSpark(id, data, max) {
   const y = (v) => h - 3 - Math.min(1, v / max) * (h - 6);
   g.beginPath();
   data.forEach((v, i) => (i ? g.lineTo(x0 + i * step, y(v)) : g.moveTo(x0, y(v))));
-  g.strokeStyle = '#111214'; g.lineWidth = 1.6; g.lineJoin = 'round'; g.stroke();
+  g.strokeStyle = '#3cc8f0'; g.lineWidth = 1.6; g.lineJoin = 'round'; g.stroke();
   g.lineTo(w, h); g.lineTo(x0, h); g.closePath();
-  g.fillStyle = 'rgba(17,18,20,.07)'; g.fill();
+  g.fillStyle = 'rgba(60,200,240,.16)'; g.fill();
 }
 function drawMetrics() {
   devSpark('dvSparkRam', perfHist.ram, Math.max(100, ...perfHist.ram) * 1.2);
@@ -1179,6 +1179,8 @@ $('dvRawSave').addEventListener('click', async () => {
 
 /* Abspielen + Simulieren */
 $('dvPlayOnb').addEventListener('click', () => openOnboarding());
+$('dvPlayIntro').addEventListener('click', () => api.send('dev:play', 'intro'));
+$('dvPlayIntroShort').addEventListener('click', () => api.send('dev:play', 'introShort'));
 $('dvPlaySplash').addEventListener('click', () => api.send('dev:play', 'splash'));
 $('dvPlayUpdate').addEventListener('click', () => api.send('dev:play', 'update'));
 $('dvResetOnb').addEventListener('click', () => {
@@ -1255,31 +1257,26 @@ async function devRefresh() {
     const err = h && h.error;
     return `<div class="dv-h ${ok ? 'ok' : err ? 'err' : ''}"><i></i><span>${name}</span><em>${esc(err ? String(err) : ok ? (extra || sinceTxt(h.lastAt)) : 'aus')}</em></div>`;
   };
-  $('dvHelpers').innerHTML = row('Musik', hp.media) + row('Desktop', hp.desk) +
-    row('Sprache', hp.voice, hp.voice && hp.voice.ready ? 'hört zu' : 'startet …');
-  $('dvWins').innerHTML = (s.windows || []).map((w) => `<span class="dv-w ${w.visible ? 'on' : ''}"><i></i>${esc(WIN_NAMES[w.name] || w.name)}</span>`).join('') || '<span class="pc-sub">Keine Fenster</span>';
+  $('dvHelpers').innerHTML = row('Musik', hp.media) + row('Desktop', hp.desk);
+  $('dvWins').innerHTML = (s.windows || []).filter((w) => w.name !== 'voice').map((w) => `<span class="dv-w ${w.visible ? 'on' : ''}"><i></i>${esc(WIN_NAMES[w.name] || w.name)}</span>`).join('') || '<span class="pc-sub">Keine Fenster</span>';
 }
 
 /* ---------- Willkommen ---------- */
 let onbShown = false, onbStep = 0, onbReplay = false;
-const onbChoice = { name: '', extras: false, wallpaper: 'dark', voice: false, taskbar: true, taskbarMode: 'windows' };
-// Nur der Browser: die Schritte für Hintergrund, Sprache und Taskleiste fallen weg
-const onbOrder = () => (onbChoice.extras ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 6]);
+const onbChoice = { name: '', extras: false, taskbar: true, taskbarMode: 'windows' };
+// Nur der Browser: der Schritt für die Taskleiste fällt weg
+const onbOrder = () => (onbChoice.extras ? [0, 1, 2, 3, 4] : [0, 1, 2, 4]);
 function openOnboarding() {
   onbShown = true;
   // schon eingerichtet -> reine Wiederholung, speichert nichts
   onbReplay = settings.onboarded !== false;
   onbChoice.name = settings.name || '';
   onbChoice.extras = !!settings.extras;
-  onbChoice.wallpaper = settings.wallpaper && settings.wallpaper !== 'off' ? settings.wallpaper : 'dark';
-  onbChoice.voice = onbReplay && !!settings.voice; // Mikrofon nur nach Zustimmung
   onbChoice.taskbar = settings.taskbar !== false;
   onbChoice.taskbarMode = settings.taskbarMode || 'windows';
   tbModeSet('onbTbMode', onbChoice.taskbarMode);
   $('onbName').value = onbChoice.name;
-  segOnb();
   modeOnb();
-  setSwitch($('onbVoice'), onbChoice.voice);
   setSwitch($('onbTask'), onbChoice.taskbar);
   $('onb').hidden = false;
   document.querySelector('.side').inert = true;
@@ -1287,9 +1284,6 @@ function openOnboarding() {
   document.body.classList.add('onb-open');
   onbGo(0, true);
   devPoll();
-}
-function segOnb() {
-  $$('#onbWalls button').forEach((b) => { const on = b.dataset.v === onbChoice.wallpaper; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
 }
 function onbGo(i, first) {
   const order = onbOrder(), last = order.length - 1;
@@ -1324,7 +1318,7 @@ function onbGo(i, first) {
 }
 async function onbFinish(skip) {
   const patch = skip ? { onboarded: true } : !onbChoice.extras ? { onboarded: true, name: onbChoice.name.trim(), extras: false } : {
-    onboarded: true, name: onbChoice.name.trim(), extras: true, wallpaper: onbChoice.wallpaper, voice: !!onbChoice.voice, taskbar: !!onbChoice.taskbar, taskbarMode: onbChoice.taskbarMode
+    onboarded: true, name: onbChoice.name.trim(), extras: true, taskbar: !!onbChoice.taskbar, taskbarMode: onbChoice.taskbarMode
   };
   $('onb').classList.add('leaving');
   const replay = onbReplay;
@@ -1350,8 +1344,6 @@ $('onbBack').addEventListener('click', () => onbGo(onbStep - 1));
 $('onbSkip').addEventListener('click', () => onbFinish(true));
 $('onbName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('onbNext').click(); } });
 $('onbName').addEventListener('input', (e) => { onbChoice.name = e.target.value; });
-$$('#onbWalls button').forEach((b) => b.addEventListener('click', () => { onbChoice.wallpaper = b.dataset.v; segOnb(); }));
-$('onbVoice').addEventListener('click', () => { onbChoice.voice = !onbChoice.voice; setSwitch($('onbVoice'), onbChoice.voice); });
 $$('#onbTbMode button').forEach((b) => b.addEventListener('click', () => { onbChoice.taskbarMode = b.dataset.v; tbModeSet('onbTbMode', b.dataset.v); }));
 $('onbTask').addEventListener('click', () => { onbChoice.taskbar = !onbChoice.taskbar; setSwitch($('onbTask'), onbChoice.taskbar); });
 $('onbDots').addEventListener('click', (e) => { const k = [...$('onbDots').children].indexOf(e.target); if (k >= 0 && k < onbStep) onbGo(k); });
