@@ -132,8 +132,13 @@ function writeAtomic(file, text) {
   fs.renameSync(tmp, file);
 }
 
+// Vorerst pausiert: Live-Hintergrund und Sprachbefehle lassen sich nicht einschalten
+const PAUSED = { wallpaper: true, voice: true };
+
 function cleanSettings(s) {
   const out = { ...DEFAULTS, ...s };
+  if (PAUSED.wallpaper) out.wallpaper = 'off';
+  if (PAUSED.voice) out.voice = false;
   out.tbWidgets = { ...DEFAULTS.tbWidgets, ...(s.tbWidgets && typeof s.tbWidgets === 'object' ? s.tbWidgets : {}) };
   out.countdown = { ...DEFAULTS.countdown, ...(s.countdown && typeof s.countdown === 'object' ? s.countdown : {}) };
   if (!Array.isArray(out.tbOrder)) out.tbOrder = DEFAULTS.tbOrder.slice();
@@ -452,6 +457,7 @@ function destroyWallpapers() {
 }
 
 function createWallpapers() {
+  if (PAUSED.wallpaper) { destroyWallpapers(); return; }
   destroyWallpapers();
   if (!desk || settings.wallpaper === 'off' || process.platform !== 'win32') return;
   const displays = screen.getAllDisplays();
@@ -835,6 +841,7 @@ function onVoice(ev) {
 }
 
 function setVoice(on) {
+  if (PAUSED.voice) on = false;
   if (on && !voice && settings.extras) voice = startVoice(DATA(), onVoice);
   if (!on && voice) { voice.stop(); voice = null; broadcast('voice:status', { off: true }); }
 }
@@ -1095,6 +1102,8 @@ ipcMain.on('dev:play', (e, what) => {
     setTimeout(() => { ipcMain.removeListener('splash:done', done); if (!w.isDestroyed()) w.destroy(); }, 7000);
   }
   if (what === 'update') showUpdateScreen(true);
+  // „Introducing DashOS“-Startanimation: lang (wie beim allerersten Start) oder kurz
+  if ((what === 'intro' || what === 'introShort') && browser) browser.playIntro(what === 'intro');
 });
 
 // Simulieren: zum Testen von Dock, Taskleiste und Lyrics ohne echte Musik
@@ -1569,6 +1578,7 @@ function startExtras() {
     if (d.explorer) { log('Explorer neu gestartet'); placeTaskbar(); placeBar(); if (settings.wallpaper !== 'off') setTimeout(createWallpapers, 1500); }
   });
   if (settings.taskbarStyle) desk.send('tb', settings.taskbarStyle | 0);
+  if (PAUSED.wallpaper) desk.send('resetwall'); // falls vorher ein Live-Hintergrund lief: normalen Windows-Hintergrund zeigen
   if (settings.taskbarMode !== 'windows') desk.send('tbmode', settings.taskbarMode);
   createWallpapers();
   setVoice(!!settings.voice);

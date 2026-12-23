@@ -45,7 +45,7 @@
     <!-- Seitenleiste -->
     <nav class="side">
       <div class="logo">
-        <svg class="logo-mark" viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="lgc"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#lgc)"><path d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262" fill="none" stroke="#f2f2f3" stroke-width="44" stroke-linecap="round"/></g></svg>
+        <svg class="logo-mark" viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="lgc"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#lgc)"><path d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262" fill="none" stroke="#294376" stroke-width="44" stroke-linecap="round"/></g></svg>
         <span>DashOS</span>
       </div>
 
@@ -300,7 +300,7 @@
           <input class="field" id="setCity" maxlength="40" placeholder="Automatisch" aria-label="Ort fürs Wetter">
         </div>
 
-        <div class="setting">
+        <div class="setting" hidden><!-- vorerst pausiert -->
           <div>
             <div class="s-title">Sprachbefehle</div>
             <div class="s-sub" id="voiceStatus">„Hey Dock, öffne Discord“ · „Hey Dock, nächstes Lied“</div>
@@ -391,12 +391,12 @@
         <div class="setting">
           <div>
             <div class="s-title">Dock und Desktop-Extras</div>
-            <div class="s-sub">Mini-Dock am Rand, eigene Taskleiste, Live-Hintergrund und Sprachbefehle. Aus = DashOS ist nur dein Browser.</div>
+            <div class="s-sub">Mini-Dock am Rand, eigene Taskleiste und mehr. Aus = DashOS ist nur dein Browser.</div>
           </div>
           <button class="switch" id="extrasSw" role="switch" aria-checked="false" aria-label="Dock und Desktop-Extras"><span class="knob"></span></button>
         </div>
 
-        <div class="setting">
+        <div class="setting" hidden><!-- vorerst pausiert -->
           <div>
             <div class="s-title">Live-Hintergrund</div>
             <div class="s-sub">Fließt ganz langsam hinter deinen Desktop-Symbolen. Pausiert bei Spielen und Videos.</div>
@@ -611,6 +611,10 @@
         <div class="dv-pane" role="tabpanel" id="dvp-play" aria-labelledby="dvt-play" data-pane="play" hidden>
           <div class="dv-three">
             <div class="card dv-panel dv-play"><div class="dv-play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></div>
+              <div class="s-title">Intro „Introducing DashOS“ (lang)</div><div class="s-sub">Die Startanimation beim Öffnen des Browsers</div><button class="btn dark" type="button" id="dvPlayIntro" aria-label="Langes Intro abspielen">Abspielen</button></div>
+            <div class="card dv-panel dv-play"><div class="dv-play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></div>
+              <div class="s-title">Intro (kurz)</div><div class="s-sub">Die Startanimation beim Öffnen des Browsers</div><button class="btn dark" type="button" id="dvPlayIntroShort" aria-label="Kurzes Intro abspielen">Abspielen</button></div>
+            <div class="card dv-panel dv-play"><div class="dv-play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></div>
               <div class="s-title">Willkommen-Einrichtung</div><div class="s-sub">Die Anfangssequenz vom allerersten Start. Ändert nichts an deinen Einstellungen.</div><button class="btn dark" type="button" id="dvPlayOnb" aria-label="Willkommen-Einrichtung abspielen">Abspielen</button></div>
             <div class="card dv-panel dv-play"><div class="dv-play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></div>
               <div class="s-title">Start-Tropfen</div><div class="s-sub">Die Animation, mit der DashOS startet.</div><button class="btn dark" type="button" id="dvPlaySplash" aria-label="Start-Tropfen abspielen">Abspielen</button></div>
@@ -627,7 +631,7 @@
             <div><div class="s-title">Test-Song</div><div class="s-sub">Spielt 25 Sekunden lang einen erfundenen Song mit Lyrics.</div></div>
             <div class="dev-row"><button class="btn" type="button" data-sim="song">Test-Song (25 s)</button></div>
           </div>
-          <div class="setting">
+          <div class="setting" hidden><!-- vorerst pausiert -->
             <div><div class="s-title">Sprachbefehl</div><div class="s-sub">Zeigt den Hinweis, als wäre ein Befehl erkannt worden.</div></div>
             <div class="dev-row"><button class="btn" type="button" data-sim="voice">Sprachbefehl-Hinweis</button></div>
           </div>
@@ -671,7 +675,7 @@
           <button class="btn" id="dvReload">Neu laden</button>
         </div>
         <div class="setting">
-          <div><div class="s-title">Hilfsprogramme neu starten</div><div class="s-sub">Musik-, Desktop- und Sprachhelfer.</div></div>
+          <div><div class="s-title">Hilfsprogramme neu starten</div><div class="s-sub">Musik- und Desktop-Helfer.</div></div>
           <button class="btn" id="dvHelpersBtn">Neu starten</button>
         </div>
         <div class="setting">
@@ -740,27 +744,6 @@
       </section>
       <section class="onb-step" data-step="3">
         <div class="onb-eyebrow"></div>
-        <h1>Live-Hintergrund</h1>
-        <p>Fließt ganz langsam hinter deinen Desktop-Symbolen. Pausiert bei Spielen und Videos.</p>
-        <div class="onb-walls" id="onbWalls" role="radiogroup" aria-label="Live-Hintergrund">
-          <button data-v="off" role="radio"><i class="sw sw-off"></i>Aus</button>
-          <button data-v="dark" role="radio"><i class="sw sw-dark"></i>Schwarz</button>
-          <button data-v="ink" role="radio"><i class="sw sw-ink"></i>Tinte</button>
-          <button data-v="fog" role="radio"><i class="sw sw-fog"></i>Nebel</button>
-          <button data-v="light" role="radio"><i class="sw sw-light"></i>Weiß</button>
-        </div>
-      </section>
-      <section class="onb-step" data-step="4">
-        <div class="onb-eyebrow"></div>
-        <h1>Sprachbefehle</h1>
-        <p>„Hey Dock, öffne Discord“ oder „Hey Dock, nächstes Lied“.</p>
-        <div class="onb-choice">
-          <div><b>Sprachbefehle</b><span>Das Mikrofon wird nur auf deinem PC ausgewertet. Nichts wird hochgeladen.</span></div>
-          <button class="switch big" id="onbVoice" role="switch" aria-checked="false" aria-label="Sprachbefehle"><span class="knob"></span></button>
-        </div>
-      </section>
-      <section class="onb-step" data-step="5">
-        <div class="onb-eyebrow"></div>
         <h1>Deine Taskleiste</h1>
         <p>Wähle, wie die Leiste unten aussieht. Geht alles auch unter Windows 10.</p>
         <div class="tbm onb-tbm" id="onbTbMode" role="radiogroup" aria-label="Taskleiste">
@@ -773,7 +756,7 @@
           <button class="switch big" id="onbTask" role="switch" aria-checked="true" aria-label="Taskleisten-Anzeige"><span class="knob"></span></button>
         </div>
       </section>
-      <section class="onb-step" data-step="6">
+      <section class="onb-step" data-step="4">
         <div class="onb-screen" aria-hidden="true"><i class="os-dock"></i><i class="os-hand"></i></div>
         <h1 id="onbDoneTitle">Alles bereit</h1>
         <p id="onbDoneText">Dein Dock wartet am rechten Bildschirmrand. Fahr mit der Maus ganz nach rechts, dann gleitet es heraus.</p>
