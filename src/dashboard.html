@@ -42,50 +42,11 @@
       </div>
     </div>
 
-    <!-- Seitenleiste -->
-    <nav class="side">
-      <div class="logo">
-        <svg class="logo-mark" viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="lgc"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#lgc)"><path d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262S540 230 580 262" fill="none" stroke="#294376" stroke-width="44" stroke-linecap="round"/></g></svg>
-        <span>DashOS</span>
-      </div>
-
-      <div class="nav" id="nav">
-        <div class="nav-goo"><div class="indicator" id="indicator"></div></div>
-        <button class="nav-item active" data-page="home" title="Start">
-          <svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>
-          <span>Start</span>
-        </button>
-        <button class="nav-item" data-page="music" title="Musik">
-          <svg viewBox="0 0 24 24"><path d="M9 18.5a3 3 0 1 1-2-2.83V6l12-2.5v11a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>
-          <span>Musik</span>
-        </button>
-        <button class="nav-item" data-page="pc" title="PC">
-          <svg viewBox="0 0 24 24"><path d="M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-6v2h3v2H7v-2h3v-2H4a1 1 0 0 1-1-1zm2 1v9h14V6z"/></svg>
-          <span>PC</span>
-        </button>
-        <button class="nav-item" data-page="notes" title="Notizen">
-          <svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v12h11V9h-3V6zm2 5h7v1.6H8zm0 3h5v1.6H8z"/></svg>
-          <span>Notizen</span>
-        </button>
-        <button class="nav-item" data-page="clips" title="Zwischenablage">
-          <svg viewBox="0 0 24 24"><path d="M9 3h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2V4a1 1 0 0 1 1-1zm1 2v2h4V5zM8 11v2h8v-2zm0 4v2h6v-2z"/></svg>
-          <span>Zwischenablage</span>
-        </button>
-        <button class="nav-item" data-page="settings" title="Einstellungen">
-          <svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.6 4.9-1.7 1 .2 2-1.8 1.8-2-.2-1 1.7h-2.6l-1-1.7-2 .2-1.8-1.8.2-2-1.7-1v-2.6l1.7-1-.2-2 1.8-1.8 2 .2 1-1.7h2.6l1 1.7 2-.2 1.8 1.8-.2 2 1.7 1z"/></svg>
-          <span>Einstellungen</span>
-        </button>
-        <button class="nav-item" data-page="dev" id="navDev" hidden title="Entwickler">
-          <svg viewBox="0 0 24 24"><path d="M8.6 6.4 3 12l5.6 5.6 1.4-1.4L5.8 12 10 7.8zm6.8 0L14 7.8l4.2 4.2-4.2 4.2 1.4 1.4L21 12zM13.1 4l-4 16h1.8l4-16z"/></svg>
-          <span>Entwickler</span>
-        </button>
-      </div>
-
-      <div class="side-foot" id="version">v0.1.0</div>
-    </nav>
+    <!-- Zurück zu den Karten (nur wenn eine Karte offen ist) -->
+    <button class="back" id="back" title="Zurück (Esc)" aria-label="Zurück zu den Karten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
 
     <!-- Seiten -->
-    <main class="pages">
+    <main class="pages" id="pages">
 
       <!-- START -->
       <section class="page active" data-page="home">
@@ -95,9 +56,9 @@
           <div class="date" id="date"></div>
         </div>
 
-        <div class="grid">
-          <div class="card music-card">
-            <div class="mc-inner">
+        <div class="grid" id="grid">
+          <div class="card music-card" data-open="music">
+            <button class="open" aria-label="Musik öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-6.500 6.500M10 19H5v-5M5 19l6.500-6.500"/></svg></button><div class="mc-inner">
               <div class="mc-cover" id="mcCover"></div>
               <div class="mc-info">
                 <div class="eyebrow" id="mcLabel">Musik</div>
@@ -118,7 +79,6 @@
               </div>
             </div>
           </div>
-
           <div class="card weather-card" id="weatherCard">
             <div class="w-top">
               <div>
@@ -130,7 +90,8 @@
             </div>
             <div class="w-days" id="wDays"></div>
           </div>
-
+          <div class="card notes-card" data-open="notes"><button class="open" aria-label="Notizen öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-6.500 6.500M10 19H5v-5M5 19l6.500-6.500"/></svg></button><div class="eyebrow">Notizen</div><ul id="hNotes"></ul><form id="hForm" autocomplete="off"><input id="hIn" placeholder="Schnell notieren" aria-label="Schnell notieren" maxlength="2000"></form></div>
+          <div class="card pc-card" data-open="pc"><button class="open" aria-label="PC öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-6.500 6.500M10 19H5v-5M5 19l6.500-6.500"/></svg></button><div class="eyebrow">PC</div><div class="hp"><div><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33" pathLength="100"/><circle id="hCpu" cx="40" cy="40" r="33" pathLength="100"/></svg><b id="hCpuT">–</b><span>CPU</span></div><div><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33" pathLength="100"/><circle id="hRam" cx="40" cy="40" r="33" pathLength="100"/></svg><b id="hRamT">–</b><span>RAM</span></div></div></div>
           <div class="card countdown-card" id="cdCard">
             <div class="cd-head">
               <div class="eyebrow">Countdown</div>
@@ -150,7 +111,13 @@
               <button class="btn small" type="submit">Speichern</button>
             </form>
           </div>
+          <div class="card clip-card x-only" data-open="clips"><button class="open" aria-label="Zwischenablage öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-6.500 6.500M10 19H5v-5M5 19l6.500-6.500"/></svg></button><div class="eyebrow">Zwischenablage</div><p id="hClip">Noch nichts kopiert</p></div>
+          <button class="card tool-card" data-tool="speed"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M8 34a24 24 0 0 1 48 0"/><path class="nd" d="M32 34 44 17"/></svg><b>Speedtest</b></button>
+          <button class="card tool-card site" data-tool="build"><svg viewBox="0 0 64 40" aria-hidden="true"><rect x="10" y="3" width="44" height="34" rx="6"/><path d="M10 13h44M26 13v24"/></svg><b>Webseitenbauer</b><i>Alpha</i></button>
+          <button class="card tool-card" data-open="settings"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M8 11h28M48 11h8M8 29h8M28 29h28"/><circle cx="42" cy="11" r="6"/><circle cx="22" cy="29" r="6"/></svg><b>Einstellungen</b></button>
+          <button class="card tool-card" data-open="dev" id="navDev" hidden><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M20 8 8 20l12 12M44 8l12 12-12 12M37 5 27 35"/></svg><b>Entwickler</b></button>
         </div>
+        <p class="ver" id="version">v0.1.0</p>
       </section>
 
       <!-- MUSIK -->

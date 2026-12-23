@@ -8,7 +8,8 @@
         ['https://claude.ai', 'Claude'], ['https://github.com', 'GitHub'], ['https://de.wikipedia.org', 'Wikipedia']
       ].map(([url, title]) => ({ url, title })),
       recent: [],
-      music: { title: 'Weightless', artist: 'Marconi Union', playing: true, art: '' },
+      music: { title: 'Neon Rain', artist: 'Lumen Drive', playing: true, art: '' },
+      notes: [{ id: 'a', kind: 'todo', text: 'Musterbericht fertig schreiben' }, { id: 'b', kind: 'todo', text: 'Geschenk einpacken' }, { id: 'c', kind: 'note', text: 'Radtour am See, danach Pizza' }],
       weather: { temp: 4, text: 'Leicht bewölkt' },
       engine: 'google',
       artifacts: [
@@ -20,6 +21,8 @@
     go: (t) => console.log('go', t),
     open: (u) => console.log('open', u),
     claude: (t) => console.log('claude', t),
+    music: async () => ({ title: 'Neon Rain', artist: 'Lumen Drive', playing: true, art: '' }), media: (c) => console.log('media', c), page: (p) => console.log('page', p),
+    note: async (t) => [{ id: 'n', kind: 'note', text: t }], noteDone: async () => [],
     removeTile: (u) => console.log('removeTile', u)
   };
   const nt = window.nt || mock;
@@ -119,6 +122,37 @@
     return li;
   }
 
+  /* ---------- Kleines Dashboard: Musik, Notizen, Speedtest ---------- */
+  let artNow = '';
+  function showMusic(m) {
+    const an = !!(m && m.title);
+    $('music').classList.toggle('on', an);
+    $('music').classList.toggle('playing', an && m.playing !== false);
+    $('mTitle').textContent = an ? m.title : 'Gerade still';
+    $('mArtist').textContent = an ? m.artist || '' : 'Spiel irgendwo Musik ab';
+    const art = an ? m.art || '' : '';
+    if (art !== artNow) { artNow = art; const i = $('art'); i.hidden = true; if (art) { i.onload = () => { i.hidden = false; }; i.src = art; } }
+  }
+  function showNotes(list) {
+    list = list || [];
+    $('nList').replaceChildren(...(list.length ? list.map((n) => {
+      const li = el('li');
+      if (n.kind === 'todo') { const b = el('button', 'ck'); b.type = 'button'; b.setAttribute('aria-label', `„${n.text}“ abhaken`); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12.500l4.200 4.200L19 7"/></svg>'; b.addEventListener('click', () => { li.classList.add('ok'); setTimeout(() => nt.noteDone(n.id).then(showNotes), 420); }); li.append(b); }
+      const t = el('button', 'tx', n.text); t.type = 'button'; t.addEventListener('click', () => nt.page('notes')); li.append(t);
+      return li;
+    }) : [el('li', 'no', 'Noch keine Notizen. Mit [] am Anfang wird es eine Aufgabe.')]));
+  }
+  if (!privat) {
+    document.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { nt.media(b.dataset.m); if (b.dataset.m === 'toggle') $('music').classList.toggle('playing'); setTimeout(poll, 900); }));
+    $('mOpen').addEventListener('click', () => nt.page('music'));
+    $('wSpeed').addEventListener('click', () => nt.page('speed'));
+    $('wDash').addEventListener('click', () => nt.page('home'));
+    $('nForm').addEventListener('submit', (e) => { e.preventDefault(); const t = $('nIn').value.trim(); if (!t) return; $('nIn').value = ''; nt.note(t).then(showNotes); });
+  }
+  // Nur nachsehen, solange der Tab wirklich zu sehen ist
+  async function poll() { if (privat || document.hidden || !document.hasFocus()) return; try { showMusic(await nt.music()); } catch (e) { /* egal */ } }
+  if (!privat) setInterval(poll, 3000);
+
   nt.data().then((d) => {
     if (!d) return;
     name = d.name || '';
@@ -135,16 +169,6 @@
     const arts = d.artifacts || [];
     $('pills').replaceChildren(...arts.map(pill));
     $('artifacts').hidden = !arts.length;
-    const m = d.music;
-    if (m && m.title) {
-      $('mTitle').textContent = m.title;
-      $('mArtist').textContent = m.artist ? ` · ${m.artist}` : '';
-      if (m.art) {
-        const art = $('art');
-        art.onload = () => { art.hidden = false; };
-        art.src = m.art;
-      }
-      $('music').hidden = false;
-    }
+    if (!privat) { showMusic(d.music); showNotes(d.notes); $('board').hidden = false; }
   }).catch((e) => console.error(e));
 })();

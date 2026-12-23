@@ -153,3 +153,18 @@ body.full { display: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
 .tab.dash .ttl { mask-image: none; overflow: visible; }
+
+/* ---------- Tab-Gruppen: farbiges Schildchen und eine durchgehende Linie ---------- */
+.chip { -webkit-app-region: no-drag; position: relative; flex: none; align-self: center; height: 24px; min-width: 24px; max-width: 150px; margin: 0 5px 0 6px; padding: 0 10px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--g); color: #0b0b0d; font-size: 12px; font-weight: 650; white-space: nowrap; animation: chipIn .5s var(--open); transition: transform .4s var(--open), filter .2s; }
+.chip span { overflow: hidden; text-overflow: ellipsis; }
+.chip b { font-weight: 700; opacity: .7; font-variant-numeric: tabular-nums; }
+.chip b:empty, .chip.noname span { display: none; }
+.chip.noname:not(.closed) { padding: 0; }
+.chip:hover { filter: brightness(1.12); }
+.chip:active { transform: scale(.9); }
+.chip.leaving { transform: scale(0); opacity: 0; transition: transform .3s, opacity .2s; }
+@keyframes chipIn { from { transform: scale(.3); opacity: 0; } }
+.tab.ing::before { opacity: 0; }
+.tab.ing > .x::before { content: none; }
+.tab.ing { box-shadow: inset 0 2px 0 -0.500px var(--g); }
+.tab.folded { max-width: 0 !important; min-width: 0; flex-basis: 0; padding: 0; opacity: 0; overflow: hidden; pointer-events: none; }

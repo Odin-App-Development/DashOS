@@ -97,6 +97,16 @@ BODY.datenschutz = `
 <p>Die Claude-Seitenleiste öffnet claude.ai von Anthropic. Dort gelten die Bedingungen und die Datenschutzerklärung von Anthropic. Für die schnellen KI-Antworten kannst du einen eigenen API-Schlüssel eintragen. Dann schickt DashOS nur die Texte, die du bewusst an die KI gibst (zum Beispiel markierten Text oder den Inhalt einer Seite, die du zusammenfassen lässt), direkt an die Anthropic-API. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du durch Nutzung der Funktion erteilst. Ohne Schlüssel wird nichts gesendet. Der Schlüssel bleibt auf deinem Computer.</p>
 <h3>Webseiten, die du besuchst</h3>
 <p>DashOS ist ein Browser. Für jede Webseite, die du öffnest, ist ihr Betreiber verantwortlich und es gelten dessen Datenschutzbestimmungen.</p>
+<h3>Wetter</h3>
+<p>Für das Wetter fragt DashOS den Dienst Open-Meteo ab. Hast du in den Einstellungen einen Ort eingetragen, wird dieser Ort übertragen. Ohne Eintrag schätzt der Dienst ipapi.co deinen ungefähren Ort anhand deiner IP-Adresse. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.</p>
+<h3>Songtexte und Cover</h3>
+<p>Läuft auf deinem Computer Musik, sucht DashOS dazu Songtexte und Cover. Dafür gehen Titel und Interpret an lrclib.net, lrcmux.dev und die iTunes-Suche von Apple.</p>
+<h3>Symbole von Webseiten</h3>
+<p>Die kleinen Symbole neben Lesezeichen, Verlauf und Lieblingsseiten lädt DashOS über einen Dienst von Google. Dabei wird der Name der jeweiligen Webseite (zum Beispiel beispiel.de) an Google übertragen, aber nicht die genaue Unterseite. Im Inkognito-Modus passiert das nicht.</p>
+<h3>Speedtest</h3>
+<p>Startest du den Speedtest, tauscht DashOS Testdaten mit Servern von Cloudflare (speed.cloudflare.com) aus. Dabei wird deine IP-Adresse übertragen. Ohne deinen Klick passiert nichts.</p>
+<h3>Webseitenbauer</h3>
+<p>Alles, was du im Webseitenbauer erstellst, bleibt auf deinem Computer.</p>
 <h3>Keine Statistik, keine Absturzberichte</h3>
 <p>DashOS sendet keine Nutzungsstatistiken, keine Absturzberichte und keine Werbe-IDs. Eine Diagnose-Datei aus dem Entwicklermodus wird nur auf deinem Computer gespeichert.</p>
 
@@ -118,6 +128,10 @@ BODY.privacy = `
 <h2>3. The DashOS app</h2>
 <p><strong>Local data.</strong> Settings, history, bookmarks, notes, sessions, permissions and website logins are stored only on your computer. We have no access to them. Incognito mode writes nothing to disk.</p>
 <p><strong>Updates.</strong> DashOS checks GitHub for new versions and downloads updates from there. Your IP address and technical data such as the app version are sent to GitHub (Art. 6(1)(f) GDPR).</p>
+<p><strong>Weather.</strong> Weather data comes from Open-Meteo. If you set a location, it is sent there. Otherwise ipapi.co estimates your rough location from your IP address.</p>
+<p><strong>Lyrics and covers.</strong> When music is playing, title and artist are sent to lrclib.net, lrcmux.dev and Apple's iTunes search.</p>
+<p><strong>Site icons.</strong> Small icons next to bookmarks, history and favourites are loaded through a Google service, which receives the site's name (not the exact page). Not in incognito mode.</p>
+<p><strong>Speed test.</strong> If you start it, test data is exchanged with Cloudflare servers, which receive your IP address.</p>
 <p><strong>Search.</strong> What you type into the address bar goes to your chosen search engine (default: Google) to show suggestions.</p>
 <p><strong>Ad and tracker blocker.</strong> The built-in blocker downloads public filter lists. The sites you visit are never sent anywhere; filtering happens on your computer.</p>
 <p><strong>Claude and AI features.</strong> The Claude side panel opens claude.ai, where Anthropic's terms and privacy policy apply. If you enter your own API key, DashOS sends only the text you choose to give the AI directly to the Anthropic API (Art. 6(1)(a) GDPR, consent). Without a key, nothing is sent. The key stays on your computer.</p>

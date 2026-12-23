@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Webseitenbauer</title>
+<link rel="stylesheet" href="builder.css">
+</head>
+<body class="intro">
+<svg class="lines" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="800" cy="500" r="330"/><circle cx="800" cy="500" r="560"/><path d="M0 500H1600M1290 0V1000"/></svg>
+<div id="intro" aria-hidden="true"><div class="cam" id="cam"></div><h1 id="iw"></h1><span class="stamp" id="stamp">Alpha</span><button id="skip" tabindex="-1">Überspringen</button></div>
+
+<header class="top"><b>Webseitenbauer</b><i class="al">Alpha</i><input id="name" aria-label="Name der Webseite" maxlength="60">
+  <span class="sp"></span>
+  <button id="undo" class="ib" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12"/></svg></button><button id="redo" class="ib" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5M20 12H10a6 6 0 0 0 0 12"/></svg></button>
+  <div class="seg" role="radiogroup" aria-label="Ansicht"><button role="radio" aria-checked="true" id="vPc">Computer</button><button role="radio" aria-checked="false" id="vTel">Handy</button><u></u></div>
+  <button id="look" class="b">Ansehen</button><button id="save" class="b go">Speichern</button></header>
+
+<aside class="left"><h2>Bausteine</h2><div id="pal"></div></aside>
+<main id="stage"><div class="frame" id="frame"><div id="host"></div></div><div class="drop" id="drop"></div></main>
+<aside class="right"><h2>Farben</h2><div id="themes" role="radiogroup" aria-label="Farben"></div><h2>Schrift</h2><div id="fonts" role="radiogroup" aria-label="Schrift"></div><h2>Ecken</h2><div class="seg" role="radiogroup" aria-label="Ecken"><button role="radio" id="rRound">Rund</button><button role="radio" id="rEdge">Eckig</button><u></u></div><button id="fresh" class="b wide">Neu anfangen</button><p class="tip">Klick auf einen Text, um ihn zu ändern. Klick auf ein Bild, um es auszutauschen.</p></aside>
+<button id="end" class="b go">Weiter bauen</button>
+<form id="link" hidden><label for="href">Wohin soll der Knopf führen?</label><div><input id="href" placeholder="https://… oder name@beispiel.de" autocomplete="off"><button class="b go">Fertig</button></div></form>
+<div id="toast" role="status"></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script src="builder.js"></script>
+</body>
+</html>
