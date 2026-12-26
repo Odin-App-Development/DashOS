@@ -35,27 +35,27 @@ html, body { height: 100%; overflow: hidden; background: transparent; font-famil
   const host = P.get('host') || '';
   if (/^[\w.-]+$/.test(host)) { const i = new Image(); i.alt = ''; i.onload = () => document.getElementById('ic').replaceChildren(i); i.src = `https://www.google.com/s2/favicons?domain=${host}&sz=64`; }
   const OUT = 'cubic-bezier(.16,1,.3,1)', SPR = 'cubic-bezier(.2,1.3,.3,1)';
-  pill.animate([{ transform: 'scale(1.22,1.3)', opacity: .4 }, { transform: 'scale(1)', opacity: 1 }], { duration: 620, easing: SPR });
+  pill.animate([{ transform: 'scale(1.22,1.3)', opacity: .4 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: SPR });
   pill.animate([{ translate: '-50% -50%' }, { translate: '-50% calc(-50% - 9px)' }], { duration: 900, delay: 500, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
   document.querySelectorAll('.r').forEach((r, i) => r.animate([{ transform: 'scale(.25)', opacity: 0 }, { opacity: .9, offset: .25 }, { transform: 'scale(2.3)', opacity: 0 }], { duration: 1900, delay: i * 420, iterations: Infinity, easing: 'ease-out', fill: 'backwards' }));
   // vier Quadrate kreisen um das Suchfeld: flache Bahn, vorne groß, hinten klein
   const sq = [...document.querySelectorAll('.s')], t0 = performance.now();
   let on = true;
   (function step(t) {
-    const s = Math.max(0, t - t0) / 1000, open = 1 - Math.pow(1 - Math.min(1, s / .7), 4);
+    const s = Math.max(0, t - t0) / 1000, open = 1 - Math.pow(1 - Math.min(1, s / .3), 4);
     const half = Math.min(innerWidth * .46, pill.offsetWidth / 2 + 74);
     sq.forEach((e, i) => { const a = i * Math.PI / 2 + s * 3.3 - 1.6 * (1 - open), d = Math.sin(a); e.style.transform = `translate(${Math.cos(a) * half * open}px, ${d * 92 * open}px) rotate(${d * 14}deg) scale(${(.78 + d * .26) * open})`; e.style.zIndex = d > 0 ? 3 : 0; });
     if (on) requestAnimationFrame(step);
   })(t0);
   pill.style.zIndex = 2;
-  document.querySelectorAll('.c').forEach((c, i) => c.animate([{ transform: 'translateY(480px) scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 - i * .22 }], { duration: 900, delay: 330 + i * 110, easing: SPR, fill: 'both' }));
+  document.querySelectorAll('.c').forEach((c, i) => c.animate([{ transform: 'translateY(480px) scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 - i * .22 }], { duration: 380, delay: 60 + i * 40, easing: SPR, fill: 'both' }));
   let gone = false;
   const done = () => window.dash && window.dash.send('search:done');
   function leave() {
     if (gone) return; gone = true;
-    pill.animate([{ transform: 'none' }, { transform: 'translateY(-46vh) scale(.5)' }], { duration: 400, easing: 'cubic-bezier(.6,0,.8,.2)', fill: 'forwards' });
-    W.animate([{ opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }, { opacity: 0, transform: 'scale(1.18)', filter: 'blur(10px)' }], { duration: 400, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }).finished.then(() => { on = false; done(); }, done);
-    setTimeout(done, 650);
+    pill.animate([{ transform: 'none' }, { transform: 'translateY(-46vh) scale(.5)' }], { duration: 170, easing: 'cubic-bezier(.6,0,.8,.2)', fill: 'forwards' });
+    W.animate([{ opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }, { opacity: 0, transform: 'scale(1.18)', filter: 'blur(10px)' }], { duration: 170, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }).finished.then(() => { on = false; done(); }, done);
+    setTimeout(done, 320);
   }
   if (window.dash) window.dash.on('search:leave', leave); else setTimeout(leave, 2600);
   addEventListener('pointerdown', leave); addEventListener('keydown', leave);

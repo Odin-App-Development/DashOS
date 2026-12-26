@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.brightsky.dev https://www.zdfheute.de https://www.t-online.de; img-src 'self' https://www.zdfheute.de https://images.t-online.de; style-src 'self' 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nachrichten</title>
+<link rel="stylesheet" href="tv.css">
+</head>
+<body>
+  <div id="karte" class="karte" hidden><canvas id="map"></canvas><canvas id="names"></canvas></div>
+  <canvas id="flut"></canvas>
+  <main id="stage" aria-live="off"></main>
+  <div id="quellen"></div>
+  <div id="cap" class="cap" hidden></div>
+  <div class="bug" id="bug"><svg viewBox="104 88 296 336" aria-hidden="true"><defs><clipPath id="c"><path d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/></clipPath></defs><path fill="#fff" stroke="none" d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/><g clip-path="url(#c)"><path class="welle" d="M-180 262C-140 230-100 230-60 262S20 294 60 262S140 230 180 262S260 294 300 262S380 230 420 262S500 294 540 262"/></g></svg><span id="uhr"></span><b id="name" hidden></b></div>
+  <div class="ctl"><button id="play" aria-label="Pause"><svg viewBox="0 0 24 24"><path class="pl" d="M8 5.500v13l11-6.500z"/><path class="pa" d="M7 5h3.600v14H7zM13.400 5H17v14h-3.600z"/></svg></button><button id="next" aria-label="Nächster Beitrag"><svg viewBox="0 0 24 24"><path d="M5 5v14l10-7zM16.500 5H19v14h-2.500z"/></svg></button><button id="ton" aria-label="Ton aus"><svg class="str" viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/><path class="an" d="M15.500 9.500a3.500 3.500 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/><path class="aus" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button><button id="zu" aria-label="Zum Wetter"><svg class="str" viewBox="0 0 24 24"><path d="M7 18h10.500a4 4 0 0 0 .3-8 6 6 0 0 0-11.500-.8A4.500 4.500 0 0 0 7 18z"/></svg></button></div>
+  <script src="weather-map.js"></script>
+  <script src="weather-radar.js"></script>
+  <script src="tv-liquid.js"></script>
+  <script src="tv.js"></script>
+</body>
+</html>

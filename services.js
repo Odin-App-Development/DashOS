@@ -46,6 +46,8 @@ async function getWeather(city) {
   const [text, icon] = CODES[code] || ['Wetter', 'cloud'];
   return {
     place: loc.name,
+    lat: loc.lat,
+    lon: loc.lon,
     temp: Math.round(w.current.temperature_2m),
     feels: Math.round(w.current.apparent_temperature),
     wind: Math.round(w.current.wind_speed_10m),

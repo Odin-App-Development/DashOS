@@ -655,19 +655,8 @@ function createDashboard(show) {
     saveSettings: (patch) => { settings = cleanSettings({ ...settings, ...patch }); saveSettings(); },
     onDashLoad: () => {},
     openSettings: () => openDashboard('settings'),
-    music: () => (lastMusic && lastMusic.ready && lastMusic.title ? { title: lastMusic.title, artist: lastMusic.artist, playing: !!lastMusic.playing, art: lastMusic.art || '' } : null),
     weather: () => (weather ? { temp: weather.temp, text: weather.text } : null),
-    musicCmd: (cmd) => media && media.send(cmd),
-    openPage: (page) => openDashboard(page),
-    notes: () => kurzNotizen(),
-    addNote(text) {
-      text = text.trim(); if (!text) return kurzNotizen();
-      let kind = 'note'; const m = text.match(/^(?:-\s*)?\[\s?\]\s*/);
-      if (m) { kind = 'todo'; text = text.slice(m[0].length).trim(); if (!text) return kurzNotizen(); }
-      saveNotes([{ id: crypto.randomUUID(), kind, text, done: false, pinned: false, time: Date.now() }, ...readNotes()], true);
-      return kurzNotizen();
-    },
-    noteDone(id) { saveNotes(readNotes().map((n) => (n.id === id ? { ...n, done: true, time: Date.now() } : n)), true); return kurzNotizen(); }
+    weatherPlace: () => (weather && isFinite(weather.lat) && isFinite(weather.lon) ? { name: weather.place, lat: weather.lat, lon: weather.lon } : null)
   });
   dashWin = browser.win;
   guard(dashWin, 'Browser-Leiste');
@@ -959,7 +948,6 @@ function readNotes() {
 ipcMain.handle('notes:get', () => readNotes());
 ipcMain.on('notes:save', (_e, list) => saveNotes(list));
 // die paar wichtigsten für den neuen Tab: offene Aufgaben zuerst
-const kurzNotizen = () => readNotes().filter((n) => !n.done && n.text).sort((a, b) => (b.kind === 'todo') - (a.kind === 'todo') || (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)).slice(0, 3).map(({ id, kind, text }) => ({ id, kind, text: text.slice(0, 160) }));
 function saveNotes(list, melden) {
   if (!Array.isArray(list)) return;
   const clean = list.slice(0, 2000).map((n) => ({
@@ -970,7 +958,7 @@ function saveNotes(list, melden) {
   if (melden) { const wc = dashWC(); if (wc) wc.send('notes:changed'); } // Dashboard zeigt es gleich mit
 }
 
-ipcMain.on('dash:tool', (e, kind) => { if (browser && dashWC() === e.sender && ['speed', 'build'].includes(kind)) browser.openTool(kind); });
+ipcMain.on('dash:tool', (e, kind) => { if (browser && dashWC() === e.sender && ['speed', 'build', 'weather', 'news'].includes(kind)) browser.openTool(kind); });
 
 /* ---------------- Entwicklermodus ---------------- */
 
@@ -1660,7 +1648,7 @@ if (gotLock) {
   app.on('web-contents-created', (_e, wc) => {
     // Webseiten im Browser dürfen natürlich navigieren – nur DashOS-eigene Fenster nicht
     const isWeb = () => wc.session === session.fromPartition('persist:web') || wc.session.dashosPrivat === true;
-    wc.on('will-navigate', (e) => { if (!isWeb()) e.preventDefault(); });
+    wc.on('will-navigate', (e, url) => { if (!isWeb() && !(browser && browser.darfWechseln(wc, url))) e.preventDefault(); });
     if (!isWeb()) wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   });
 

@@ -11,6 +11,8 @@ const SND_OFF = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4
 const MASK = '<svg class="mask" viewBox="0 0 24 24"><path d="M3.5 11.5h17M6.5 11.5l1.7-5.6a1.5 1.5 0 0 1 1.9-1l1.3.4a2 2 0 0 0 1.2 0l1.3-.4a1.5 1.5 0 0 1 1.9 1l1.7 5.6"/><circle cx="7.5" cy="16.5" r="2.8"/><circle cx="16.5" cy="16.5" r="2.8"/><path d="M10.3 16.2c1-.8 2.4-.8 3.4 0"/></svg>';
 const SPEED = '<svg class="mask" viewBox="0 0 24 24"><path d="M4.500 17a8.500 8.500 0 1 1 15 0M12 13.500l4-4.500"/><circle cx="12" cy="14" r="1.500"/></svg>';
 const SITE = '<svg class="mask" viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="15" rx="3"/><path d="M3.500 9h17M9.500 9v10.500"/></svg>';
+const WETTER = '<svg class="mask" viewBox="0 0 24 24"><path d="M7 18h10.500a4 4 0 0 0 .3-8 6 6 0 0 0-11.500-.8A4.500 4.500 0 0 0 7 18z"/></svg>';
+const SENDUNG = '<svg class="mask" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12.500" rx="3"/><path d="M10.300 9.700v5.100l4.200-2.550zM8 21.500h8"/></svg>';
 const X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
 
 /* ---------- Tabs zeichnen (nur Änderungen, keine Flacker-Neuaufbauten) ---------- */
@@ -122,13 +124,15 @@ function update(el, t) {
   if (ttl.textContent !== title) ttl.textContent = title;
   el.title = t.sleeping ? `${title} (schläft – spart Energie)` : title;
   const ico = el.querySelector('.ico');
-  const key = t.kind === 'dash' ? 'dash' : t.kind === 'speed' || t.kind === 'build' ? t.kind : t.priv ? 'priv' : t.favicon || ('L' + (title || '?').charAt(0));
+  const key = t.kind === 'dash' ? 'dash' : ['speed', 'build', 'weather', 'news'].includes(t.kind) ? t.kind : t.priv ? 'priv' : t.favicon || ('L' + (title || '?').charAt(0));
   if (ico.dataset.key !== key) {
     ico.dataset.key = key;
     ico.querySelectorAll('img, .ltr, svg').forEach((n) => n.remove());
     if (t.kind === 'dash') ico.insertAdjacentHTML('beforeend', LOGO);
     else if (t.kind === 'speed') ico.insertAdjacentHTML('beforeend', SPEED);
     else if (t.kind === 'build') ico.insertAdjacentHTML('beforeend', SITE);
+    else if (t.kind === 'weather') ico.insertAdjacentHTML('beforeend', WETTER);
+    else if (t.kind === 'news') ico.insertAdjacentHTML('beforeend', SENDUNG);
     else if (t.priv) ico.insertAdjacentHTML('beforeend', MASK);
     else if (t.favicon) {
       const img = new Image();

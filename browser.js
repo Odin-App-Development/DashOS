@@ -4,6 +4,7 @@ const {
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { fileURLToPath } = require('url');
 
 const CHROME_H = 84;          // Tabs (40) + Werkzeugleiste (44)
 const CLAUDE_W = 440;         // Claude-Seitenleiste
@@ -156,6 +157,7 @@ function createBrowser(d) {
     if (kind === 'dash') return new WebContentsView({ webPreferences: { preload: d.preload } });
     if (kind === 'newtab') return new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-newtab.js'), sandbox: true } });
     if (kind === 'build') return new WebContentsView({ webPreferences: { sandbox: true } });
+    if (kind === 'weather' || kind === 'news') return new WebContentsView({ webPreferences: { session: weatherSession(), sandbox: true, autoplayPolicy: 'no-user-gesture-required' } });
     // ohne Herkunfts-Sperre, sonst lehnt der Testserver den Upload ab. Die Seite ist unsere eigene und darf per CSP nur dorthin.
     if (kind === 'speed') return new WebContentsView({ webPreferences: { session: speedSession(), sandbox: true, webSecurity: false } });
     if (!privat && spare) { const v = spare; spare = null; clearTimeout(spareT); return v; }
@@ -175,6 +177,22 @@ function createBrowser(d) {
   }
   function cool() { clearTimeout(spareT); if (!spare) return; const v = spare; spare = null; try { v.webContents.close(); } catch (e) { /* egal */ } }
   weg.push(cool);
+
+  // Wetter-App und Nachrichten: eigene Sitzung, merkt sich nur die gespeicherten Orte. Wetterdienste und RSS-Feeds dürfen von unserer Seite gelesen werden.
+  // Zwischen Wetter und Wetterbericht darf die Seite selbst wechseln, sonst nirgendwohin
+  const eigene = (url) => { try { const u = new URL(url); return u.protocol === 'file:' && ['weather.html', 'tv.html'].some((f) => path.normalize(fileURLToPath(u)) === path.join(d.src, f)); } catch (e) { return false; } };
+  const TOOLS = ['speed', 'build', 'weather', 'news'];
+  let weatherSes = null;
+  function weatherSession() {
+    if (weatherSes) return weatherSes;
+    weatherSes = session.fromPartition('persist:wetter');
+    weatherSes.webRequest.onHeadersReceived({ urls: ['https://api.brightsky.dev/*', 'https://*.open-meteo.com/*', 'https://www.zdfheute.de/*', 'https://www.t-online.de/*', 'https://images.t-online.de/*'] }, (x, cb) => {
+      const h = {};
+      for (const [k, v] of Object.entries(x.responseHeaders || {})) if (!/^access-control-allow-origin$/i.test(k)) h[k] = v;
+      cb({ responseHeaders: { ...h, 'Access-Control-Allow-Origin': ['*'] } });
+    });
+    return weatherSes;
+  }
 
   // Der Speedtest misst mit den offenen Testservern von Cloudflare, in einer eigenen leeren Sitzung
   let speedSes = null;
@@ -224,7 +242,7 @@ function createBrowser(d) {
 
   function newTab({ url = '', kind, activate = true, after = null, title, priv: privat = false } = {}) {
     kind = kind || (url ? 'web' : 'newtab');
-    const t = { id: nextId++, kind, priv: !!privat, url: url || '', title: title || (kind === 'newtab' ? (privat ? 'Inkognito' : 'Neuer Tab') : kind === 'dash' ? 'DashOS' : kind === 'speed' ? 'Speedtest' : kind === 'build' ? 'Webseitenbauer' : ''), favicon: '', loading: false, audible: false, muted: false, sleeping: false, lastActive: Date.now(), zoom: 1, canBack: false, canFwd: false, error: null };
+    const t = { id: nextId++, kind, priv: !!privat, url: url || '', title: title || (kind === 'newtab' ? (privat ? 'Inkognito' : 'Neuer Tab') : kind === 'dash' ? 'DashOS' : kind === 'speed' ? 'Speedtest' : kind === 'build' ? 'Webseitenbauer' : kind === 'weather' ? 'Wetter' : kind === 'news' ? 'Nachrichten' : ''), favicon: '', loading: false, audible: false, muted: false, sleeping: false, lastActive: Date.now(), zoom: 1, canBack: false, canFwd: false, error: null };
     const at = after != null ? tabs.findIndex((x) => x.id === after) + 1 : tabs.length;
     const nach = after != null && byId(after);
     t.group = nach && !t.priv && !nach.priv ? nach.group || null : null; // Links aus einer Gruppe bleiben in der Gruppe
@@ -245,6 +263,7 @@ function createBrowser(d) {
     wireView(t);
     if (t.kind === 'dash') wc.loadFile(path.join(d.src, 'dashboard.html'), { query: { tab: '1' } });
     else if (t.kind === 'speed' || t.kind === 'build') wc.loadFile(path.join(d.src, t.kind === 'speed' ? 'speed.html' : 'builder.html'));
+    else if (t.kind === 'weather' || t.kind === 'news') { const o = d.weatherPlace(); wc.loadFile(path.join(d.src, t.kind === 'news' ? 'tv.html' : 'weather.html'), { query: o ? { name: String(o.name || ''), lat: String(o.lat), lon: String(o.lon) } : {} }); }
     else if (t.kind === 'newtab') wc.loadFile(path.join(d.src, 'newtab.html'), t.priv ? { query: { privat: '1' } } : {});
     else wc.loadURL(t.url).catch(() => {});
     if (t.muted) wc.setAudioMuted(true);
@@ -421,7 +440,7 @@ function createBrowser(d) {
     // Die Seite lädt sofort los, die Animation legt sich nur darüber: kein Warten mehr
     const zeigen = go();
     let da = false, los = false, weg2 = false, t0 = 0;
-    const fertig = () => { da = true; if (!los || weg2 || searchFx !== fx) return; weg2 = true; setTimeout(() => { if (searchFx === fx && !view.webContents.isDestroyed()) view.webContents.send('search:leave'); }, Math.max(60, 380 - (Date.now() - t0))); };
+    const fertig = () => { da = true; if (!los || weg2 || searchFx !== fx) return; weg2 = true; setTimeout(() => { if (searchFx === fx && !view.webContents.isDestroyed()) view.webContents.send('search:leave'); }, Math.max(20, 150 - (Date.now() - t0))); };
     if (t.view) { t.view.webContents.once('dom-ready', fertig); t.view.webContents.once('did-fail-load', fertig); }
     const start = () => {
       if (los) return; los = true; t0 = Date.now();
@@ -431,11 +450,11 @@ function createBrowser(d) {
       if (searchFx !== fx) return;
       if (!hier || da) { endSearch(); return; } // Seite war schneller: gar keine Animation
       view.setBounds(t.view.getBounds());
-      fx.t = setTimeout(() => { fertig(); setTimeout(() => { if (searchFx === fx) endSearch(); }, 1500); }, 3500); // hängt nie fest
+      fx.t = setTimeout(() => { fertig(); setTimeout(() => { if (searchFx === fx) endSearch(); }, 700); }, 1400); // hängt nie fest
     };
     view.webContents.once('did-finish-load', start);
     view.webContents.on('render-process-gone', () => { start(); endSearch(); });
-    setTimeout(start, 350);
+    setTimeout(start, 250);
     view.webContents.loadFile(path.join(d.src, 'search.html'), { query: { q: text.slice(0, 120), host } });
   }
   ipc.on('search:done', (e) => { if (searchFx && e.sender === searchFx.view.webContents) endSearch(); });
@@ -495,7 +514,8 @@ function createBrowser(d) {
     wc.on('before-input-event', (e, input) => { if (shortcut(input)) e.preventDefault(); });
     if (t.kind !== 'web') {
       if (t.kind === 'dash') { wc.on('did-finish-load', () => d.onDashLoad(wc)); }
-      if (t.kind === 'speed' || t.kind === 'build') { wc.on('will-navigate', (e) => e.preventDefault()); wc.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) newTab({ url }); return { action: 'deny' }; }); }
+      if (['weather', 'news'].includes(t.kind)) wc.on('page-title-updated', (_e, title) => { t.title = title; t.kind = title === 'Nachrichten' ? 'news' : 'weather'; pushState(); });
+      if (['speed', 'build', 'weather', 'news'].includes(t.kind)) { wc.on('will-navigate', (e, url) => { if (!(['weather', 'news'].includes(t.kind) && eigene(url))) e.preventDefault(); }); wc.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) newTab({ url }); return { action: 'deny' }; }); }
       if (t.kind === 'newtab') {
         wc.on('will-navigate', (e, url) => { e.preventDefault(); navigate(t, url); });
         wc.setWindowOpenHandler(({ url }) => { newTab({ url, priv: t.priv }); return { action: 'deny' }; });
@@ -713,7 +733,7 @@ function createBrowser(d) {
     const R = rect || {
       downloads: { x: w - 380, y: CHROME_H - 6, width: 370, height: 420 },
       history: { x: w - 460, y: CHROME_H - 6, width: 450, height: Math.min(560, h - CHROME_H) },
-      menu: { x: w - 290, y: CHROME_H - 6, width: 280, height: 590 },
+      menu: { x: w - 290, y: CHROME_H - 6, width: 280, height: 664 },
       shield: { x: w - 460, y: CHROME_H - 6, width: 320, height: 210 },
       find: { x: w - 380, y: CHROME_H - 2, width: 370, height: 64 },
       perm: { x: 110, y: CHROME_H - 6, width: 380, height: 170 }
@@ -1032,7 +1052,7 @@ function createBrowser(d) {
       closePop();
       if (a === 'newtab') newTab();
       else if (a === 'privat') newPrivTab();
-      else if (a === 'speed' || a === 'build') openTool(a);
+      else if (TOOLS.includes(a)) openTool(a);
       else if (a === 'dash') activate_(dashTab.id);
       else if (a === 'zoomin') zoom(t, 0.1);
       else if (a === 'zoomout') zoom(t, -0.1);
@@ -1063,13 +1083,9 @@ function createBrowser(d) {
     // Am Anfang ist noch nichts da: ein paar bekannte Seiten vorschlagen
     for (const [url, title] of START_TILES) if (tiles.length < 6 && !(s.hiddenTiles || []).includes(url) && !tiles.some((y) => hostKey(y.url) === hostKey(url))) tiles.push({ url, title });
     const artifacts = bookmarks.filter((b) => /claude\.(ai|site)\/.*artifact/i.test(b.url)).slice(0, 8).map((b) => ({ url: b.url, title: b.title }));
-    return { name: s.name || '', tiles: tiles.filter((x) => !artifacts.some((y) => y.url === x.url)), artifacts, ai: hasKey(), recent: history.slice(-6).reverse(), music: d.music(), weather: d.weather(), notes: d.notes(), tabs: { all: tabs.length - 1, sleeping: tabs.filter((x) => x.sleeping).length }, engine: s.searchEngine || 'google' };
+    return { name: s.name || '', tiles: tiles.filter((x) => !artifacts.some((y) => y.url === x.url)), artifacts, ai: hasKey(), recent: history.slice(-6).reverse(), weather: d.weather(), tabs: { all: tabs.length - 1, sleeping: tabs.filter((x) => x.sleeping).length }, engine: s.searchEngine || 'google' };
   });
-  ipc.handle('nt:music', (e) => { const t = fromNewtab(e); return t && !t.priv ? d.music() : null; });
-  ipc.on('nt:media', (e, cmd) => { const t = fromNewtab(e); if (t && !t.priv && ['toggle', 'next', 'prev'].includes(cmd)) d.musicCmd(cmd); });
-  ipc.handle('nt:note', (e, text) => { const t = fromNewtab(e); return t && !t.priv ? d.addNote(String(text || '').slice(0, 2000)) : []; });
-  ipc.handle('nt:noteDone', (e, id) => { const t = fromNewtab(e); return t && !t.priv ? d.noteDone(String(id)) : []; });
-  ipc.on('nt:page', (e, page) => { const t = fromNewtab(e); if (!t) return; if (page === 'speed' || page === 'build') openTool(page); else if (['home', 'music', 'notes', 'settings'].includes(page)) d.openPage(page); });
+  ipc.on('nt:page', (e, page) => { const t = fromNewtab(e); if (!t) return; if (TOOLS.includes(page)) openTool(page); });
   const openTool = (kind) => { const t = tabs.find((x) => x.kind === kind); if (t) activate_(t.id); else newTab({ kind }); };
   ipc.on('nt:go', (e, text) => { const t = fromNewtab(e); if (t) navigate(t, text); });
   ipc.on('nt:open', (e, url) => { const t = fromNewtab(e); if (t && /^https?:/.test(url)) navigate(t, url); });
@@ -1131,6 +1147,39 @@ function createBrowser(d) {
     setTimeout(endIntro, 12000); // hängt nie fest
   }
   ipc.on('intro:done', (e) => { if (introView && e.sender === introView.webContents) endIntro(); });
+  /* ---------- Tropfen „Nachrichten anzeigen“: löst sich beim Öffnen aus der Adressleiste ---------- */
+  let drop = null, dropZuletzt = 0, dropT = null;
+  function dropWeg() {
+    clearTimeout(dropT);
+    if (!drop) return;
+    const v = drop; drop = null;
+    try { win.contentView.removeChildView(v); v.webContents.close(); } catch (e) { /* egal */ }
+  }
+  const heute = () => new Date().toDateString();
+  function dropZeigen(rest = 25) {
+    clearTimeout(dropT);
+    if (drop || win.isDestroyed() || !win.isVisible() || Date.now() - dropZuletzt < 30 * 60000 || readJson('tropfen.json', {}).nicht === heute()) return;
+    const t = active();
+    if (introView || htmlFull || popOpen || (t && (t.priv || t.kind === 'news'))) { if (rest) dropT = setTimeout(dropZeigen, 800, rest - 1); return; }
+    win.webContents.executeJavaScript('(() => { const r = document.getElementById("omni").getBoundingClientRect(); return [r.left + r.width / 2, r.bottom]; })()').then(([x, y]) => {
+      if (drop || win.isDestroyed()) return;
+      dropZuletzt = Date.now();
+      drop = new WebContentsView({ webPreferences: { preload: d.preload } });
+      drop.setBackgroundColor('#00000000');
+      drop.setBounds({ x: Math.round(x - 150), y: Math.round(y - 5), width: 300, height: 106 });
+      drop.webContents.on('render-process-gone', dropWeg);
+      drop.webContents.loadFile(path.join(d.src, 'drop.html'));
+      win.contentView.addChildView(drop);
+    }).catch((e) => log('Tropfen:', e));
+  }
+  const vomTropfen = (e) => drop && e.sender === drop.webContents;
+  ipc.on('drop:auf', (e) => { if (vomTropfen(e)) { dropWeg(); openTool('news'); } });
+  ipc.on('drop:weg', (e) => { if (vomTropfen(e)) dropWeg(); });
+  ipc.on('drop:heute', (e) => { if (vomTropfen(e)) { dropWeg(); writeJson('tropfen.json', { nicht: heute() }); } });
+  win.on('show', () => { clearTimeout(dropT); dropT = setTimeout(dropZeigen, 1500); });
+  for (const n of ['resize', 'hide']) win.on(n, dropWeg);
+  weg.push(dropWeg);
+
   startBlocker();
   win.on('closed', () => {
     weg.forEach((f) => { try { f(); } catch (e) { /* egal */ } });
@@ -1147,6 +1196,7 @@ function createBrowser(d) {
     playIntro,
     // nach einem kurzen Neustart wieder denselben Tab zeigen
     showLastTab() { const i = saved.findIndex((s) => s && s.active); const t = i >= 0 && tabs.find((x) => x.kind === 'web' && x.url === saved[i].url); if (t) activate_(t.id); return !!t; },
+    darfWechseln: (wc, url) => tabs.some((t) => ['weather', 'news'].includes(t.kind) && t.view && t.view.webContents === wc) && eigene(url),
     showDash() { activate_(dashTab.id); },
     // zuletzt benutzter Tab, sonst ein neuer
     showBrowser() { const t = tabs.filter((x) => x.kind !== 'dash' && !x.priv).sort((a, c) => c.lastActive - a.lastActive)[0]; if (t) activate_(t.id); else newTab(); },
