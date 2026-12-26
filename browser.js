@@ -1,6 +1,6 @@
 // DashOS – der Browser: Tabs, schlafende Tabs, Werbeblocker, Claude-Seitenleiste
 const {
-  BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, app, net: enet, dialog
+  BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, app, net: enet, dialog, utilityProcess
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -157,7 +157,7 @@ function createBrowser(d) {
     if (kind === 'dash') return new WebContentsView({ webPreferences: { preload: d.preload } });
     if (kind === 'newtab') return new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-newtab.js'), sandbox: true } });
     if (kind === 'build') return new WebContentsView({ webPreferences: { sandbox: true } });
-    if (kind === 'weather' || kind === 'news') return new WebContentsView({ webPreferences: { session: weatherSession(), sandbox: true, autoplayPolicy: 'no-user-gesture-required' } });
+    if (kind === 'weather' || kind === 'news') return new WebContentsView({ webPreferences: { session: weatherSession(), sandbox: true, autoplayPolicy: 'no-user-gesture-required', preload: path.join(d.src, 'tv-preload.js') } });
     // ohne Herkunfts-Sperre, sonst lehnt der Testserver den Upload ab. Die Seite ist unsere eigene und darf per CSP nur dorthin.
     if (kind === 'speed') return new WebContentsView({ webPreferences: { session: speedSession(), sandbox: true, webSecurity: false } });
     if (!privat && spare) { const v = spare; spare = null; clearTimeout(spareT); return v; }
@@ -186,7 +186,7 @@ function createBrowser(d) {
   function weatherSession() {
     if (weatherSes) return weatherSes;
     weatherSes = session.fromPartition('persist:wetter');
-    weatherSes.webRequest.onHeadersReceived({ urls: ['https://api.brightsky.dev/*', 'https://*.open-meteo.com/*', 'https://www.zdfheute.de/*', 'https://www.t-online.de/*', 'https://images.t-online.de/*'] }, (x, cb) => {
+    weatherSes.webRequest.onHeadersReceived({ urls: ['https://api.brightsky.dev/*', 'https://*.open-meteo.com/*', 'https://www.zdfheute.de/*', 'https://www.t-online.de/*', 'https://images.t-online.de/*', 'https://api.frankfurter.dev/*', 'https://earthquake.usgs.gov/*', 'https://de.wikipedia.org/*'] }, (x, cb) => {
       const h = {};
       for (const [k, v] of Object.entries(x.responseHeaders || {})) if (!/^access-control-allow-origin$/i.test(k)) h[k] = v;
       cb({ responseHeaders: { ...h, 'Access-Control-Allow-Origin': ['*'] } });
@@ -1147,6 +1147,19 @@ function createBrowser(d) {
     setTimeout(endIntro, 12000); // hängt nie fest
   }
   ipc.on('intro:done', (e) => { if (introView && e.sender === introView.webContents) endIntro(); });
+  /* ---------- KI-Stimme für Nachrichten und Wetterbericht ---------- */
+  const sender = () => tabs.filter((t) => (t.kind === 'news' || t.kind === 'weather') && t.view);
+  const vomSender = (e) => sender().some((t) => t.view.webContents === e.sender);
+  const stimme = require(path.join(d.src, 'stimme.js')).createStimme({
+    dir: d.dataDir, log, fetch: (u) => enet.fetch(u), fork: (f) => utilityProcess.fork(f, [], { serviceName: 'DashOS Stimme' }),
+    melde: (s) => sender().forEach((t) => t.view.webContents.send('tv:stand', s))
+  });
+  ipc.handle('tv:stand', (e) => (vomSender(e) ? stimme.stand() : null));
+  ipc.handle('tv:sprich', (e, text, eilig) => (vomSender(e) ? stimme.sprich(text, eilig) : null));
+  ipc.on('tv:hol', (e) => { if (vomSender(e)) stimme.hol(); });
+  ipc.on('tv:leer', (e) => { if (vomSender(e)) stimme.leer(); });
+  weg.push(() => stimme.aus());
+
   /* ---------- Tropfen „Nachrichten anzeigen“: löst sich beim Öffnen aus der Adressleiste ---------- */
   let drop = null, dropZuletzt = 0, dropT = null;
   function dropWeg() {
