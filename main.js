@@ -710,7 +710,7 @@ function openDashboard(page) {
     const neu = settings.introSeen !== INTRO; // einmal die lange Fassung, danach nur noch kurz
     if (neu) { settings.introSeen = INTRO; saveSettings(); }
     // Nach einem größeren Update läuft einmal die Führung dazu; wer ganz neu ist, bekommt das normale Intro
-    const FILM = '1.1', neues = settings.onboarded && settings.filmSeen !== FILM; if (settings.filmSeen !== FILM) { settings.filmSeen = FILM; saveSettings(); }
+    const FILM = '1.2', neues = settings.onboarded && settings.filmSeen !== FILM; if (settings.filmSeen !== FILM) { settings.filmSeen = FILM; saveSettings(); }
     if (neues) browser.filmUpdate(true);
     else if (settings.intro !== false && !process.argv.includes('--live-show')) browser.playIntro(neu);
   }
@@ -1735,7 +1735,8 @@ if (gotLock) {
     // Webseiten im Browser dürfen natürlich navigieren – nur DashOS-eigene Fenster nicht
     const isWeb = () => wc.session === session.fromPartition('persist:web') || wc.session.dashosPrivat === true;
     wc.on('will-navigate', (e, url) => { if (!isWeb() && !(browser && browser.darfWechseln(wc, url))) e.preventDefault(); });
-    if (!isWeb()) wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // Der Link zu Icons8 unter „Über DashOS“ ist erlaubt, sonst öffnen unsere Seiten keine Fenster
+    if (!isWeb()) wc.setWindowOpenHandler(({ url }) => { if (/^https:\/\/icons8\.com\/?$/.test(url)) { if (browser && browser.openUrl) browser.openUrl(url); else shell.openExternal(url); } return { action: 'deny' }; });
   });
 
   app.whenReady().then(async () => {
