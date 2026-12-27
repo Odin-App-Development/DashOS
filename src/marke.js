@@ -1,0 +1,12 @@
+// Überall, wo „DashOS“ steht, ist das D unser Logo. Der Text bleibt für Vorleser, Suche und Kopieren vollständig
+(() => {
+  const W = 'DashOS', NIE = 'script,style,textarea,input,option,title,svg,d-os,iframe,[contenteditable]', st = document.createElement('style');
+  st.textContent = 'd-w{display:inline}d-os{white-space:nowrap}d-os svg{display:inline-block!important;width:.641em!important;height:.727em!important;margin:0 .045em 0 .02em!important;vertical-align:baseline!important;fill:currentColor!important;stroke:none!important;position:static!important;transform:none!important}d-os s{font-size:0;text-decoration:none}'; document.head.append(st);
+  let nr = 0; const D = () => { const n = 'dm' + ++nr, s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '104 88 296 336'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<mask id="${n}" maskUnits="userSpaceOnUse" x="104" y="88" width="296" height="336"><path fill="#fff" stroke="none" d="M104 88h296v336H104z"/><path d="M-20 262C20 230 60 230 100 262S180 294 220 262S300 230 340 262S420 294 460 262" fill="none" stroke="#000" stroke-width="44"/></mask><path mask="url(#${n})" fill="currentColor" stroke="none" d="M148 88H232A168 168 0 0 1 232 424H148A44 44 0 0 1 104 380V132A44 44 0 0 1 148 88Z"/>`; return s; };
+  const wort = () => { const e = document.createElement('d-os'), s = document.createElement('s'); s.textContent = 'D'; e.append(D(), s, 'ashOS'); return e; };
+  window.DMARKE = D;
+  function text(n) { const p = n.parentElement; if (!p || !n.data.includes(W) || p.closest(NIE)) return; const h = document.createElement('d-w'), t = n.data.split(W); t.forEach((x, i) => { if (i) h.append(wort()); if (x) h.append(x); }); n.replaceWith(h); }
+  function geh(e) { if (e.nodeType === 3) return text(e); if (e.nodeType !== 1 || !e.textContent.includes(W)) return; const l = [], w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (w.currentNode.data.includes(W)) l.push(w.currentNode); l.forEach(text); }
+  const los = () => { geh(document.body); new MutationObserver((m) => { for (const x of m) if (x.type === 'characterData') text(x.target); else x.addedNodes.forEach(geh); }).observe(document.body, { subtree: true, childList: true, characterData: true }); };
+  if (document.body && document.readyState !== 'loading') los(); else addEventListener('DOMContentLoaded', los);
+})();

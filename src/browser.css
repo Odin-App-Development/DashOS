@@ -178,3 +178,13 @@ body.full { display: none; }
 .blitz { position: fixed; inset: 0; z-index: 30; background: #fff; pointer-events: none; animation: blitz .45s ease-out forwards; } @keyframes blitz { to { opacity: 0; } }
 .tab .ttl { transition: color .2s; } .tab:active:not(.dash) { transform: scale(.975); }
 @media (max-width: 900px) { #schnell { display: none; } }
+
+/* ---------- Farbwelten: nur ein Hauch in der Leiste ---------- */
+body { --akz: #2f6bff; }
+html, body, .tools, .strip { transition: background-color .6s var(--soft); } html:has(body[data-welt]) { background: var(--ink); } .omni:focus-within { box-shadow: 0 0 0 2px var(--akz) !important; }
+.raum { -webkit-app-region: no-drag; display: flex; align-items: center; gap: 0; height: 28px; min-width: 28px; margin: 0 4px 3px 0; padding: 0 6px; border-radius: 14px; flex: none; transition: background .2s, transform .4s var(--open); } .raum:hover { background: rgba(255,255,255,.08); } .raum:active { transform: scale(.86); } .raum .tr-t { width: 15px; height: 15px; border-radius: 5px; background: var(--rf, #2f6bff); box-shadow: inset 0 1px 0 rgba(255,255,255,.5); transition: background .5s, border-radius .5s var(--open); } .raum:hover .tr-t { transform: scale(1.12); } .raum b { max-width: 0; overflow: hidden; white-space: nowrap; font-weight: 640; transition: max-width .5s var(--open), margin .4s; } .raum.mehr b { max-width: 120px; margin: 0 4px 0 7px; } .raum.wechsel .tr-t { animation: platsch .7s var(--open); } @keyframes platsch { 0% { transform: scale(1); } 30% { transform: scale(1.900, .5); } 60% { transform: scale(.7, 1.400); } }
+.tabs.wechsel .tab { animation: tabRein .5s var(--open) backwards; } @keyframes tabRein { from { transform: translateY(26px) scale(.8); opacity: 0; } }
+.tab.paar { box-shadow: inset 0 2px 0 var(--akz); } .tab .ttl { mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
+body.teil, html:has(body.teil) { height: 100vh; } .teiler { position: fixed; top: 84px; bottom: 0; width: 10px; margin-left: -5px; display: grid; place-items: center; cursor: col-resize; background: var(--ink); -webkit-app-region: no-drag; z-index: 5; } .teiler i { width: 4px; height: 46px; border-radius: 2px; background: rgba(255,255,255,.35); transition: height .4s var(--open), background .2s; } .teiler:hover i, .teiler:focus-visible i, .teiler.zieht i { height: 96px; background: var(--akz); } .teiler:focus-visible { outline: 0; }
+#teil.an svg { stroke: var(--akz); } #shield.klick { animation: huepf .6s var(--open); } @keyframes huepf { 40% { transform: scale(1.350) rotate(-10deg); } } @media (max-width: 1040px) { #alle, #teil { display: none; } }
+.tropf u { background: var(--akz); } .tb.upd.da { background: var(--akz); }

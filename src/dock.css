@@ -159,3 +159,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 }
 .bommel { display: none; }
 .xmas .bommel { display: block; position: absolute; left: 20px; top: -12px; width: 5px; height: 5px; border-radius: 50%; background: #fff; }
+
+/* Neue Version da: das Dock wird grau und zeigt nur noch den Hinweis */
+#stage.alt .dock { background: radial-gradient(120% 40% at 30% 4%, rgba(255,255,255,.22), transparent 60%), #70747b; } #stage.alt .items > *, #stage.alt .vol { display: none !important; } #stage.alt .pet, #stage.alt .toast { filter: grayscale(1); }
+.veraltet { position: absolute; top: 14px; bottom: 14px; left: 10px; width: 66px; padding: 14px 0 12px; display: flex; flex-wrap: wrap; flex-direction: row; justify-content: center; align-content: space-between; gap: 0 3px; color: #fff; pointer-events: none; opacity: clamp(0, (var(--p) - .5) * 2.4, 1); } #stage.open .veraltet { pointer-events: auto; } .va-t { height: 222px; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11.500px; line-height: 1.150; font-weight: 560; text-align: left; white-space: nowrap; } .va-b { font-size: 14px; font-weight: 700; order: 1; } .va-k { order: 2; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #3f434a; transition: transform .4s var(--open); } .va-k svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 2.400; stroke-linecap: round; stroke-linejoin: round; } .veraltet:hover .va-k { transform: scale(1.1); }

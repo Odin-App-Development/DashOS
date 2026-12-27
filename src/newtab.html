@@ -5,9 +5,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Neuer Tab</title>
+<link rel="stylesheet" href="welt.css">
 <link rel="stylesheet" href="newtab.css">
-</head>
+<script src="marke.js"></script></head>
 <body>
+  <canvas id="himmel" aria-hidden="true"></canvas>
   <svg class="lines" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="800" cy="470" r="330"/><circle cx="800" cy="470" r="560"/><path d="M0 470H1600M1290 0V1000"/><path class="star" d="M1290 432C1294 464 1296 466 1328 470C1296 474 1294 476 1290 508C1286 476 1284 474 1252 470C1284 466 1286 464 1290 432Z"/></svg>
   <main>
     <header class="head">
@@ -37,6 +39,8 @@
       <ul id="pills"></ul>
     </section>
   </main>
+  <script src="welt.js"></script>
+  <script src="fluss.js"></script><script src="himmel.js"></script>
   <script src="newtab.js"></script>
 </body>
 </html>

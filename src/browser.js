@@ -15,6 +15,7 @@ const WETTER = '<svg class="mask" viewBox="0 0 24 24"><path d="M7 18h10.500a4 4 
 const SENDUNG = '<svg class="mask" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12.500" rx="3"/><path d="M10.300 9.700v5.100l4.200-2.550zM8 21.500h8"/></svg>'; const DIENSTE = '<svg class="mask" viewBox="0 0 24 24"><path d="M12 3.500 20 8v8l-8 4.500L4 16V8zM4 8l8 4.500L20 8M12 12.500v8"/></svg>';
 const X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
 
+const NEU = { alle: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>', bib: '<path d="M5 4.500v15M9.500 4.500v15M14 5l4.500 14"/>', klang: '<path d="M4 10v4M8 6.500v11M12 9v6M16 5v14M20 10v4"/>', skizze: '<path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19z"/>', tag: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/>', lesen: '<path d="M5 5h5a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H5zM19 5h-5a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h5z"/>', funde: '<path d="M12 20s-7.500-4.300-7.500-9.700A4.200 4.200 0 0 1 12 7.500a4.200 4.200 0 0 1 7.500 2.800C19.500 15.700 12 20 12 20z"/>', zeit: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>' };
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 // Ein geschlossener Tab zerplatzt in ein paar Tropfen
 function platz(el) {
@@ -22,8 +23,17 @@ function platz(el) {
   for (let i = 0; i < 9; i++) { const t = document.createElement('i'), x = r.left + r.width * (i + .5) / 9, w = Math.random() * 6.283, l = 14 + Math.random() * 26; t.className = 'tr'; t.style.cssText = `left:${x}px;top:${r.top + r.height / 2}px;--g:${6 + Math.random() * 13}px`; document.body.append(t); t.animate([{ transform: 'scale(1.300)', opacity: 1 }, { transform: `translate(${Math.cos(w) * l}px,${Math.sin(w) * l * .6 + 12}px) scale(0)`, opacity: 1 }], { duration: 420 + Math.random() * 240, easing: 'cubic-bezier(.16,.8,.4,1)' }).onfinish = () => t.remove(); }
 }
 
+/* ---------- Räume, Farbwelt, Vorschau, geteilte Ansicht ---------- */
+let vorT = 0, vorAn = 0, raumAlt = null;
+function vorschau(id, el) { clearTimeout(vorT); if (!id) { if (vorAn) { vorT = setTimeout(() => { api.send('b:vorschau', 0); vorAn = 0; }, 90); } return; } vorT = setTimeout(() => { vorAn = id; api.send('b:vorschau', id, Math.round(el.getBoundingClientRect().left)); }, vorAn ? 70 : 420); }
+function rahmen() {
+  document.body.dataset.welt = st.welt || 'tiefsee'; const r = (st.raum || []).find((x) => x.an); if (r) { const k = $('raum'); k.style.setProperty('--rf', r.farbe); k.classList.toggle('mehr', st.raum.length > 1); k.querySelector('b').textContent = r.name; k.title = `Raum: ${r.name}`; if (raumAlt && raumAlt !== r.id) for (const x of [k, tabsEl]) { x.classList.remove('wechsel'); void x.offsetWidth; x.classList.add('wechsel'); setTimeout(() => x.classList.remove('wechsel'), 800); } raumAlt = r.id; }
+  $('teil').classList.toggle('an', !!st.teilt); $('teil').title = st.teilt ? 'Wieder nur eine Seite zeigen (Strg+Umschalt+S)' : 'Zwei Seiten nebeneinander (Strg+Umschalt+S)';
+}
+
 /* ---------- Tabs zeichnen (nur Änderungen, keine Flacker-Neuaufbauten) ---------- */
 function render() {
+  rahmen();
   const keep = new Set(st.tabs.map((t) => t.id));
   for (const [id, el] of els) {
     if (!keep.has(id) && !el.classList.contains('leaving')) {
@@ -106,12 +116,14 @@ function makeTab(t) {
   el.innerHTML = '<i class="foot"></i><span class="ico"><i class="spin"></i></span><span class="ttl"></span><button class="snd" hidden></button><button class="x" aria-label="Tab schließen">' + X + '</button>';
   el.addEventListener('mousedown', (e) => {
     if (e.button === 1) { e.preventDefault(); api.send('b:close', t.id); return; }
+    vorschau(0);
     if (e.button !== 0 || e.target.closest('.x, .snd')) return;
     api.send('b:activate', t.id);
     startDrag(e, el, t.id);
   });
+  el.addEventListener('mouseenter', () => vorschau(t.id, el)); el.addEventListener('mouseleave', () => vorschau(0));
   el.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
+    e.preventDefault(); vorschau(0);
     if (t.kind === 'dash') return;
     api.send('b:tabMenu', t.id, { x: e.clientX, y: 38, width: 230, height: 6 * 36 + 14 });
   });
@@ -126,13 +138,13 @@ function update(el, t) {
   el.classList.toggle('loading', !!t.loading);
   el.classList.toggle('sleeping', !!t.sleeping);
   el.classList.toggle('dash', t.kind === 'dash');
-  el.classList.toggle('priv', !!t.priv);
+  el.classList.toggle('priv', !!t.priv); el.classList.toggle('paar', !!t.paar);
   const title = t.kind === 'dash' ? 'DashOS' : (t.title || t.url || 'Neuer Tab');
   const ttl = el.querySelector('.ttl');
   if (ttl.textContent !== title) ttl.textContent = title;
-  el.title = t.sleeping ? `${title} (schläft – spart Energie)` : title;
+  if (t.kind === 'dash') el.title = t.sleeping ? `${title} (schläft – spart Energie)` : title;
   const ico = el.querySelector('.ico');
-  const key = t.kind === 'dash' ? 'dash' : ['speed', 'build', 'weather', 'news', 'dienste', 'zeit', 'neu'].includes(t.kind) ? t.kind : t.priv ? 'priv' : t.favicon || ('L' + (title || '?').charAt(0));
+  const key = t.kind === 'dash' ? 'dash' : ['speed', 'build', 'weather', 'news', 'dienste', 'neu'].includes(t.kind) || NEU[t.kind] ? t.kind : t.priv ? 'priv' : t.favicon || ('L' + (title || '?').charAt(0));
   if (ico.dataset.key !== key) {
     ico.dataset.key = key;
     ico.querySelectorAll('img, .ltr, svg').forEach((n) => n.remove());
@@ -141,7 +153,8 @@ function update(el, t) {
     else if (t.kind === 'build') ico.insertAdjacentHTML('beforeend', SITE);
     else if (t.kind === 'weather') ico.insertAdjacentHTML('beforeend', WETTER);
     else if (t.kind === 'news') ico.insertAdjacentHTML('beforeend', SENDUNG);
-    else if (['dienste', 'zeit', 'neu'].includes(t.kind)) ico.insertAdjacentHTML('beforeend', DIENSTE);
+    else if (NEU[t.kind]) ico.insertAdjacentHTML('beforeend', '<svg class="mask" viewBox="0 0 24 24">' + NEU[t.kind] + '</svg>');
+    else if (['dienste', 'neu'].includes(t.kind)) ico.insertAdjacentHTML('beforeend', DIENSTE);
     else if (t.priv) ico.insertAdjacentHTML('beforeend', MASK);
     else if (t.favicon) {
       const img = new Image();
@@ -232,6 +245,13 @@ addr.addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape') { showUrl(); addr.blur(); api.send('b:focusPage'); }
 });
 api.on('b:focusAddress', () => { addr.focus(); });
+
+$('raum').addEventListener('click', () => api.send('b:werkzeug', 'raeume')); $('alle').addEventListener('click', () => api.send('b:werkzeug2', 'alle')); $('teil').addEventListener('click', () => api.send('b:teilen'));
+{ const te = $('teiler'); let z = false, letztes = 0; te.addEventListener('pointerdown', (e) => { z = true; te.classList.add('zieht'); te.setPointerCapture(e.pointerId); }); te.addEventListener('pointermove', (e) => { if (z && performance.now() - letztes > 14) { letztes = performance.now(); api.send('b:teilung', e.clientX); } }); const aus = () => { z = false; te.classList.remove('zieht'); }; te.addEventListener('pointerup', aus); te.addEventListener('lostpointercapture', aus); te.addEventListener('dblclick', () => api.send('b:teilung', innerWidth / 2)); te.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') api.send('b:teilung', parseFloat(te.style.left) + (e.key === 'ArrowLeft' ? -40 : 40)); }); api.on('b:layout', (l) => { te.hidden = !l.teil; document.body.classList.toggle('teil', !!l.teil); if (l.teil) te.style.left = l.teil + 'px'; }); }
+let tim = null, timT = 0; const timBild = () => { if (!tim) return; const s = Math.max(0, Math.round((tim.bis - Date.now()) / 1000)); $('tim').querySelector('b').textContent = (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); $('tim').style.setProperty('--v', 1 - (tim.bis - Date.now()) / tim.dauer); };
+api.on('b:timer', (t) => { tim = t; clearInterval(timT); $('tim').hidden = !t; if (t) { timBild(); timT = setInterval(timBild, 1000); } }); $('tim').addEventListener('click', () => api.send('b:timerAus'));
+api.on('b:gong', () => { ac = ac || new AudioContext(); ac.resume(); [0, .28, .56].forEach((d, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + d; o.frequency.value = [660, 880, 1320][i]; o.type = 'sine'; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 1.300); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 1.400); }); });
+api.on('b:banner', (n) => { const s = $('shield'); s.classList.remove('klick'); void s.offsetWidth; s.classList.add('klick'); s.title = `Cookie-Banner abgelehnt. Schon ${n} insgesamt.`; });
 
 /* ---------- Update, Fokus, Vorlesen ---------- */
 api.on('b:update', (u) => { const b = $('upd'), laedt = u && u.status === 'downloading', da = u && u.status === 'ready'; b.hidden = !(laedt || da); if (b.hidden) return; b.classList.toggle('da', da); b.querySelector('b').textContent = da ? 'Jetzt aktualisieren' : (u.percent || 0) + ' %'; b.title = da ? `DashOS ${u.version || ''} ist fertig geladen. Dauert nur ein paar Sekunden, deine Tabs kommen wieder.` : `DashOS ${u.version || ''} wird im Hintergrund geladen`; b.style.setProperty('--v', (u.percent || 0) / 100); });

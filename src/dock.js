@@ -293,8 +293,12 @@ api.on('music:track', (m) => {
 
 /* ---------- Updates ---------- */
 let lastUpd = '';
+let altU = null;
+$('veraltet').addEventListener('click', (e) => { e.stopPropagation(); if (altU && altU.status === 'ready') api.send('update:install'); else api.send('dash:open', 'browser'); setTimeout(close, 250); });
 function onUpdate(u) {
   if (!u) return;
+  const alt = !!u.alt && (u.status === 'ready' || u.status === 'downloading'); altU = u;
+  stage.classList.toggle('alt', alt); $('veraltet').hidden = !alt; $('vaB').textContent = u.status === 'downloading' ? `Lädt, ${u.percent || 0} %` : 'Jetzt upgraden';
   if (u.status === 'downloading') {
     // nur kurz zeigen, wenn das Laden startet – danach läuft es leise im Hintergrund
     if (lastUpd !== 'downloading') toast({ title: 'Update wird geladen', sub: `v${u.version || ''} · läuft im Hintergrund`, progress: u.percent || 0, ms: 3500 });

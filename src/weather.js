@@ -70,11 +70,11 @@ async function go(p) {
   const air = get(`https://air-quality-api.open-meteo.com/v1/air-quality?${a}&current=european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,ragweed_pollen&timezone=auto`).catch(() => null);
   try {
     const w = await get(`https://api.open-meteo.com/v1/forecast?${a}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day,dew_point_2m,visibility&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max&forecast_days=14&forecast_hours=72&timezone=auto&timeformat=unixtime`);
-    if (!still()) return; W = w; tz = w.timezone || tz; at = Date.now(); show();
+    if (!still()) return; document.body.classList.remove('ohne'); W = w; tz = w.timezone || tz; at = Date.now(); show();
     const l = await air; if (still()) { W.air = l && l.current; tiles(); }
   } catch (e) {
     if (!still()) return; console.error('Wetter:', e);
-    if (neu || !W) { W = null; for (const i of ['temp']) $(i).textContent = '–'; $('nowIco').innerHTML = ''; $('range').textContent = ''; ['hin', 'days', 'tiles'].forEach((i) => $(i).replaceChildren()); $('text').textContent = navigator.onLine === false ? 'Du bist gerade offline' : 'Wetter nicht erreichbar'; $('say').textContent = ''; $('again').hidden = false; }
+    if (neu || !W) { document.body.classList.add('ohne'); W = null; for (const i of ['temp']) $(i).textContent = '–'; $('nowIco').innerHTML = ''; $('range').textContent = ''; ['hin', 'days', 'tiles'].forEach((i) => $(i).replaceChildren()); $('text').textContent = navigator.onLine === false ? 'Du bist gerade offline' : 'Wetter nicht erreichbar'; $('say').textContent = ''; $('again').hidden = false; }
   }
 }
 $('again').onclick = () => here && go(here);
@@ -177,5 +177,5 @@ const sky = (() => {
 $('tv').onclick = () => { location.href = 'tv.html?' + new URLSearchParams({ show: 'wetter', ...(here ? { name: here.name, lat: here.lat, lon: here.lon } : {}) }); };
 setInterval(() => { if (document.hidden || !here) return; if (Date.now() - at > 900000) go(here); radar.fill(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.hidden || !here) return; radar.ask(); if (Date.now() - at > 900000) go(here); radar.fill(); });
-const first = list.find((p) => p.id === saved.id) || list[0]; if (first) go(first); else { $('place').textContent = 'Wo bist du?'; $('text').textContent = 'Such oben deinen Ort'; $('q').focus(); }
+const first = list.find((p) => p.id === saved.id) || list[0]; if (first) go(first); else { document.body.classList.add('ohne'); $('place').textContent = 'Wo bist du?'; $('text').textContent = 'Such oben deinen Ort'; $('q').focus(); }
 })();

@@ -1,6 +1,6 @@
 // DashOS – der Browser: Tabs, schlafende Tabs, Werbeblocker, Claude-Seitenleiste
 const {
-  BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, app, net: enet, dialog, utilityProcess, safeStorage
+  BrowserWindow, WebContentsView, powerMonitor, ipcMain, session, shell, clipboard, app, net: enet, dialog, utilityProcess, safeStorage
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -148,18 +148,31 @@ function createBrowser(d) {
   let nextId = 1;
   let activeId = 0;
   let htmlFull = false;
+  let altView = null, altU = null, altRuhe = 0, altT = 0;
+  const aus = require(path.join(d.src, 'ausbau.js')).createAusbau({
+    readJson, writeJson, hostOf, log, active: () => active(), tabs: () => tabs, sichtbar: (t) => !win.isDestroyed() && win.isVisible() && !win.isMinimized() && imBild(t),
+    toast: (x) => { if (!win.isDestroyed()) win.webContents.send('b:toast', x); }, leiste: (c, x) => { if (!win.isDestroyed()) win.webContents.send(c, x); }, pop: (k, x) => openPop(k, x), fetch: (u, x) => web.fetch(u, x), oeffne: (u) => { if (win.isMinimized()) win.restore(); win.show(); newTab({ url: u }); }, datei: (...x) => aus.datei(...x)
+  });
+  aus.datei = (name, daten, woher) => { name = name.replace(/[\\/:*?"<>|]/g, '_'); const x = path.extname(name); let p = path.join(dlOrdner(), name), n = 1; while (fs.existsSync(p)) p = path.join(dlOrdner(), `${path.basename(name, x)} (${n++})${x}`); fs.writeFileSync(p, daten); downloads.unshift({ id: Date.now() + Math.random(), name: path.basename(p), path: p, url: '', host: woher, total: daten.length, got: daten.length, state: 'completed' }); dlMerken(); pushState(); };
+  weg.push(() => aus.aus());
   const closed = []; // zuletzt geschlossene Tabs
 
   const byId = (id) => tabs.find((t) => t.id === id);
   const active = () => byId(activeId);
   const byWc = (wc) => tabs.find((t) => t.view && t.view.webContents === wc);
 
+  // Eigene Seiten, die mit unserer kleinen Schnittstelle sprechen
+  const SEITEN = { dienste: 'DashOS-Dienste', zeit: 'Zeitreise', neu: 'Was ist neu', alle: 'Alle Tabs', bib: 'Bibliothek', klang: 'Klangwelt', skizze: 'Skizze', tag: 'Dein Tag', lesen: 'Lesestapel', funde: 'Fundstücke' };
+  const sicht = () => tabs.filter((t) => aus.R.ist(t));
+  const partnerVon = (t) => (t && t.partner && byId(t.partner)) || null;
+  const imBild = (t) => !!t && (t.id === activeId || (active() || {}).partner === t.id);
+  let teilung = .5;
   /* ---------- Tabs ---------- */
   function makeView(kind, privat) {
     if (kind === 'dash') return new WebContentsView({ webPreferences: { preload: d.preload } });
     if (kind === 'newtab') return new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-newtab.js'), sandbox: true } });
     if (kind === 'build') return new WebContentsView({ webPreferences: { sandbox: true } });
-    if (['dienste', 'zeit', 'neu'].includes(kind)) return new WebContentsView({ webPreferences: { sandbox: true, preload: path.join(d.src, 'dienste-preload.js') } });
+    if (SEITEN[kind]) return new WebContentsView({ webPreferences: { sandbox: true, preload: path.join(d.src, 'dienste-preload.js') } });
     if (kind === 'weather' || kind === 'news') return new WebContentsView({ webPreferences: { session: weatherSession(), sandbox: true, autoplayPolicy: 'no-user-gesture-required', preload: path.join(d.src, 'tv-preload.js') } });
     // ohne Herkunfts-Sperre, sonst lehnt der Testserver den Upload ab. Die Seite ist unsere eigene und darf per CSP nur dorthin.
     if (kind === 'speed') return new WebContentsView({ webPreferences: { session: speedSession(), sandbox: true, webSecurity: false } });
@@ -184,7 +197,7 @@ function createBrowser(d) {
   // Wetter-App und Nachrichten: eigene Sitzung, merkt sich nur die gespeicherten Orte. Wetterdienste und RSS-Feeds dürfen von unserer Seite gelesen werden.
   // Zwischen Wetter und Wetterbericht darf die Seite selbst wechseln, sonst nirgendwohin
   const eigene = (url) => { try { const u = new URL(url); return u.protocol === 'file:' && ['weather.html', 'tv.html'].some((f) => path.normalize(fileURLToPath(u)) === path.join(d.src, f)); } catch (e) { return false; } };
-  const TOOLS = ['speed', 'build', 'weather', 'news', 'dienste', 'zeit', 'neu'];
+  const TOOLS = ['speed', 'build', 'weather', 'news', ...Object.keys(SEITEN)];
   let weatherSes = null;
   function weatherSession() {
     if (weatherSes) return weatherSes;
@@ -245,9 +258,10 @@ function createBrowser(d) {
 
   function newTab({ url = '', kind, wohin = '', activate = true, after = null, title, priv: privat = false } = {}) {
     kind = kind || (url ? 'web' : 'newtab');
-    const t = { id: nextId++, kind, wohin, priv: !!privat, url: url || '', title: title || (kind === 'newtab' ? (privat ? 'Inkognito' : 'Neuer Tab') : kind === 'dash' ? 'DashOS' : kind === 'speed' ? 'Speedtest' : kind === 'build' ? 'Webseitenbauer' : kind === 'weather' ? 'Wetter' : kind === 'news' ? 'Nachrichten' : kind === 'dienste' ? 'DashOS-Dienste' : kind === 'zeit' ? 'Zeitreise' : kind === 'neu' ? 'Was ist neu' : ''), favicon: '', loading: false, audible: false, muted: false, sleeping: false, lastActive: Date.now(), zoom: kind === 'web' || kind === 'newtab' ? grundZoom() : 1, canBack: false, canFwd: false, error: null };
+    const t = { id: nextId++, kind, wohin, priv: !!privat, url: url || '', title: title || (kind === 'newtab' ? (privat ? 'Inkognito' : 'Neuer Tab') : kind === 'dash' ? 'DashOS' : kind === 'speed' ? 'Speedtest' : kind === 'build' ? 'Webseitenbauer' : kind === 'weather' ? 'Wetter' : kind === 'news' ? 'Nachrichten' : SEITEN[kind] || ''), favicon: '', loading: false, audible: false, muted: false, sleeping: false, lastActive: Date.now(), zoom: kind === 'web' || kind === 'newtab' ? grundZoom() : 1, canBack: false, canFwd: false, error: null };
     const at = after != null ? tabs.findIndex((x) => x.id === after) + 1 : tabs.length;
     const nach = after != null && byId(after);
+    t.raum = (nach && nach.kind !== 'dash' && nach.raum) || aus.R.jetzt();
     t.group = nach && !t.priv && !nach.priv ? nach.group || null : null; // Links aus einer Gruppe bleiben in der Gruppe
     tabs.splice(at || tabs.length, 0, t);
     ordnen();
@@ -264,19 +278,18 @@ function createBrowser(d) {
     if (t.kind === 'web') t.view.setBackgroundColor('#ffffff');
     else t.view.setBackgroundColor('#0b0b0d');
     wireView(t);
-    if (t.kind === 'dash') wc.loadFile(path.join(d.src, 'dashboard.html'), { query: { tab: '1' } });
-    else if (t.kind === 'zeit' || t.kind === 'neu') wc.loadFile(path.join(d.src, t.kind + '.html'));
-    else if (t.kind === 'dienste') wc.loadFile(path.join(d.src, 'dienste.html'), { hash: t.wohin || '' });
-    else if (t.kind === 'speed' || t.kind === 'build') wc.loadFile(path.join(d.src, t.kind === 'speed' ? 'speed.html' : 'builder.html'));
-    else if (t.kind === 'weather' || t.kind === 'news') { const o = d.weatherPlace(); wc.loadFile(path.join(d.src, t.kind === 'news' ? 'tv.html' : 'weather.html'), { query: o ? { name: String(o.name || ''), lat: String(o.lat), lon: String(o.lon) } : {} }); }
-    else if (t.kind === 'newtab') wc.loadFile(path.join(d.src, 'newtab.html'), t.priv ? { query: { privat: '1' } } : {});
+    if (t.kind === 'dash') wc.loadFile(path.join(d.src, 'dashboard.html'), { query: { tab: '1', welt: aus.o.welt } });
+    else if (SEITEN[t.kind]) wc.loadFile(path.join(d.src, t.kind + '.html'), { hash: t.wohin || '', query: { welt: aus.o.welt } });
+    else if (t.kind === 'speed' || t.kind === 'build') wc.loadFile(path.join(d.src, t.kind === 'speed' ? 'speed.html' : 'builder.html'), { query: { welt: aus.o.welt } });
+    else if (t.kind === 'weather' || t.kind === 'news') { const o = d.weatherPlace(); wc.loadFile(path.join(d.src, t.kind === 'news' ? 'tv.html' : 'weather.html'), { query: o ? { welt: aus.o.welt, name: String(o.name || ''), lat: String(o.lat), lon: String(o.lon) } : { welt: aus.o.welt } }); }
+    else if (t.kind === 'newtab') wc.loadFile(path.join(d.src, 'newtab.html'), { query: t.priv ? { privat: '1' } : { welt: aus.o.welt } });
     else wc.loadURL(t.url).catch(() => {});
     if (t.muted) wc.setAudioMuted(true);
   }
 
   // Schlafen: Seite komplett entladen, nur Titel/Symbol/Adresse bleiben
   function sleep(t) {
-    if (!t.view || t.kind === 'dash' || t.id === activeId) return;
+    if (!t.view || t.kind === 'dash' || imBild(t)) return;
     try { win.contentView.removeChildView(t.view); } catch (e) { /* war nicht dran */ }
     try { t.view.webContents.close(); } catch (e) { /* egal */ }
     t.view = null;
@@ -296,17 +309,21 @@ function createBrowser(d) {
   function activate_(id) {
     const t = byId(id);
     if (!t) return;
-    const prev = active();
+    const prev = active(), pp = partnerVon(prev), neben = pp === t;
+    if (t.kind !== 'dash' && t.raum && t.raum !== aus.R.jetzt()) aus.R.setz(t.raum);
     if (searchFx && searchFx.id !== id) endSearch();
-    if (prev && prev !== t) { prev.lastActive = Date.now(); for (const v of [prev.view, prev.alt]) if (v) try { win.contentView.removeChildView(v); } catch (e) { /* egal */ } }
+    if (prev && prev !== t) { prev.lastActive = Date.now(); if (pp) pp.lastActive = Date.now(); if (!neben) for (const v of [prev.view, prev.alt, pp && pp.view]) if (v) try { win.contentView.removeChildView(v); } catch (e) { /* egal */ } }
     activeId = id;
     const gr = t.group && groups.find((g) => g.id === t.group);
     if (gr && gr.closed) { gr.closed = false; saveGroups(); }
     t.lastActive = Date.now();
     wake(t);
-    win.contentView.addChildView(t.view, 0);
+    const p2 = partnerVon(t); if (p2 && !neben) { wake(p2); win.contentView.addChildView(p2.view, 0); }
+    if (!neben) win.contentView.addChildView(t.view, 0);
     layout();
+    setTimeout(() => { if (activeId === id) aus.knips(t); }, 1300);
     syncHint();
+    if (t.kind === 'dash') t.view.webContents.executeJavaScript("dispatchEvent(new Event('focus'))").catch(() => {});
     if (t.kind === 'newtab' && !t.priv) warm();
     if (win.isFocused()) t.view.webContents.focus();
     closePop();
@@ -319,18 +336,29 @@ function createBrowser(d) {
     if (!t || t.kind === 'dash') return;
     if (t.kind === 'web' && t.url && !t.priv) closed.push({ url: t.url, title: t.title, at: i });
     if (closed.length > 25) closed.shift();
-    tabs.splice(i, 1);
+    tabs.splice(i, 1); aus.vergiss(t);
+    const pa = partnerVon(t); if (pa) pa.partner = null;
     for (const v of [t.view, t.alt]) if (v) { try { win.contentView.removeChildView(v); } catch (e) { /* egal */ } try { v.webContents.close(); } catch (e) { /* egal */ } }
     if (activeId === id) {
       // lieber in derselben Gruppe bleiben und keine zugeklappte Gruppe aufreißen
-      const offen = (x) => x && !versteckt(x);
-      const next = [tabs[i], tabs[i - 1]].find((x) => offen(x) && t.group && x.group === t.group) || tabs.slice(i).find(offen) || tabs.slice(0, i).reverse().find(offen) || tabs[0];
+      const offen = (x) => x && !versteckt(x) && sicht().includes(x);
+      const next = pa || [tabs[i], tabs[i - 1]].find((x) => offen(x) && t.group && x.group === t.group) || tabs.slice(i).find(offen) || tabs.slice(0, i).reverse().find(offen) || tabs[0];
       activeId = 0;
       if (next) activate_(next.id);
-    }
+    } else if (pa) layout();
     if (t.priv) endPriv();
     pushState();
   }
+
+  /* ---------- Zwei Seiten nebeneinander ---------- */
+  function teilen(id) {
+    const a = active(), z = byId(id); if (!a || !z || a === z) return; if (a.kind === 'dash' || z.kind === 'dash') { win.webContents.send('b:toast', 'Das Dashboard bleibt allein'); return; } if (a.priv !== z.priv) { win.webContents.send('b:toast', 'Inkognito und normale Tabs bleiben getrennt'); return; }
+    einzeln(true); const alt = partnerVon(z); if (alt) alt.partner = null; a.partner = z.id; z.partner = a.id; z.raum = a.raum; if (z.group !== a.group) z.group = a.group; const i = tabs.indexOf(z); tabs.splice(i, 1); tabs.splice(tabs.indexOf(a) + 1, 0, z); ordnen();
+    wake(z); win.contentView.addChildView(z.view, 0); layout(); pushState(); saveSession(); setTimeout(() => aus.knips(z), 1500);
+  }
+  function einzeln(still) { const a = active(), z = partnerVon(a); if (!z) return; a.partner = z.partner = null; if (z.view) { z.view.setVisible(true); try { win.contentView.removeChildView(z.view); } catch (e) { /* war nicht dran */ } } if (!still) { layout(); pushState(); saveSession(); } }
+  function teilenNeu() { const a = active(); if (partnerVon(a)) { einzeln(); return; } if (!a || a.kind === 'dash') { win.webContents.send('b:toast', 'Öffne zuerst eine Seite'); return; } const n = newTab({ after: a.id, activate: false, priv: a.priv }); teilen(n.id); activate_(n.id); }
+  function raumAuf(id) { if (!aus.R.setz(id)) return; const l = sicht().filter((t) => t.kind !== 'dash'), z = l.find((t) => t.id === aus.R.letzter()) || l.sort((x, y) => (y.lastActive || 0) - (x.lastActive || 0))[0]; if (z) activate_(z.id); else newTab(); pushState(); }
 
   /* ---------- Tab-Gruppen ---------- */
   const FARBEN = ['#2f6bff', '#3cc8f0', '#4ed6a0', '#ff9d42', '#ff6fa5', '#9a7bff'];
@@ -491,7 +519,7 @@ function createBrowser(d) {
       const tausch = () => {
         const v = t.alt; t.alt = null;
         if (v) { try { win.contentView.removeChildView(v); } catch (e) { /* egal */ } try { v.webContents.close(); } catch (e) { /* egal */ } }
-        if (t.id === activeId && t.view && tabs.includes(t)) { win.contentView.addChildView(t.view, 0); layout(); syncHint(); t.view.webContents.focus(); }
+        if (t.id === activeId && t.view && tabs.includes(t)) { win.contentView.addChildView(t.view, 0); layout(); syncHint(); t.view.webContents.focus(); } else if (imBild(t) && t.view) { win.contentView.addChildView(t.view, 0); layout(); }
       };
       if (!spaeter) tausch();
       pushState();
@@ -517,6 +545,8 @@ function createBrowser(d) {
   function wireView(t) {
     const wc = t.view.webContents;
     wc.on('before-input-event', (e, input) => { if (shortcut(input)) e.preventDefault(); });
+    wc.on('focus', () => { if (t.id !== activeId && (active() || {}).partner === t.id) { activeId = t.id; t.lastActive = Date.now(); syncHint(); closePop(); pushState(); } });
+    wc.on('did-stop-loading', () => setTimeout(() => aus.knips(t), 900));
     if (t.kind !== 'web') {
       if (t.kind === 'dash') { wc.on('did-finish-load', () => d.onDashLoad(wc)); }
       if (['weather', 'news'].includes(t.kind)) wc.on('page-title-updated', (_e, title) => { t.title = title; t.kind = title === 'Nachrichten' ? 'news' : 'weather'; pushState(); });
@@ -545,7 +575,7 @@ function createBrowser(d) {
     wc.once('destroyed', () => { freieTabs.delete(wcId); blockedBy.delete(wcId); });
     wc.on('did-start-loading', () => { t.loading = true; pushState(); });
     wc.on('did-stop-loading', () => { t.loading = false; pushState(); });
-    wc.on('page-title-updated', (_e, title) => { t.title = title; if (!t.priv) addHistory(t.url, title); pushState(); });
+    wc.on('page-title-updated', (_e, title) => { if (t.error || wc.getURL().startsWith('file:')) { t.title = hostOf(t.url) || t.title; pushState(); return; } t.title = title; if (!t.priv) addHistory(t.url, title); pushState(); });
     wc.on('page-favicon-updated', (_e, icons) => { if (t.priv) return; t.favicon = (icons || [])[0] || ''; pushState(); });
     const onNav = () => {
       const u = wc.getURL();
@@ -553,11 +583,11 @@ function createBrowser(d) {
       t.canBack = wc.navigationHistory.canGoBack();
       t.canFwd = wc.navigationHistory.canGoForward();
       blockedBy.delete(wc.id);
-      if (!t.error && !t.priv) addHistory(t.url, t.title);
+      if (!t.error && !t.priv && !u.startsWith('file:')) addHistory(t.url, t.title);
       pushState();
     };
     // Größe gilt auch für neue und wieder aufgeweckte Tabs
-    if (t.kind === 'web') { wc.on('dom-ready', () => { if (!wc.isDestroyed() && !wc.getURL().startsWith('file:')) wz.seiteDa(t); }); wc.on('did-start-navigation', (n) => { if (n.isMainFrame && !n.isSameDocument && /^https?:/.test(n.url) && wz.verboten(n.url)) { t.url = n.url; setImmediate(() => { if (!wc.isDestroyed()) { t.gesperrt = n.url; const f = wz.fokus(); if (f) wc.loadFile(path.join(d.src, 'fokus.html'), { query: { bis: String(f.bis), dauer: String(f.dauer), h: hostOf(n.url) } }); } }); } }); }
+    if (t.kind === 'web') { wc.on('dom-ready', () => { if (!wc.isDestroyed() && !wc.getURL().startsWith('file:')) { wz.seiteDa(t); aus.seiteDa(t); } }); wc.on('did-start-navigation', (n) => { if (n.isMainFrame && !n.isSameDocument && /^https?:/.test(n.url) && wz.verboten(n.url)) { t.url = n.url; setImmediate(() => { if (!wc.isDestroyed()) { t.gesperrt = n.url; const f = wz.fokus(); if (f) wc.loadFile(path.join(d.src, 'fokus.html'), { query: { bis: String(f.bis), dauer: String(f.dauer), h: hostOf(n.url) } }); } }); } }); }
     if (t.kind === 'web') wc.on('dom-ready', () => { if (!wc.isDestroyed() && Math.abs(wc.getZoomFactor() - t.zoom) > .01) wc.setZoomFactor(t.zoom); });
     wc.on('did-navigate', () => {
       if (wc.dashosWarm) { if (wc.getURL() === 'about:blank') return; wc.dashosWarm = false; wc.navigationHistory.clear(); } // leere Startseite nicht im Zurück-Knopf
@@ -567,8 +597,8 @@ function createBrowser(d) {
     wc.on('audio-state-changed', (e) => { t.audible = !!e.audible; pushState(); });
     wc.on('did-fail-load', (_e, code, desc, url, main) => {
       if (!main || code === -3) return; // -3 = abgebrochen, normal
-      t.error = { code, desc, url };
-      wc.loadFile(path.join(d.src, 'error.html'), { query: { code: String(code), desc: String(desc), url: String(url) } });
+      t.error = { code, desc, url }; if (/^https?:/.test(url)) t.url = url; t.title = hostOf(url) || 'Fehler';
+      wc.loadFile(path.join(d.src, 'error.html'), { query: { code: String(code), desc: String(desc), url: String(url), welt: aus.o.welt } });
     });
     wc.on('enter-html-full-screen', () => { htmlFull = true; win.setFullScreen(true); layout(); });
     wc.on('leave-html-full-screen', () => { htmlFull = false; win.setFullScreen(false); layout(); });
@@ -589,7 +619,7 @@ function createBrowser(d) {
     if (c && k === 'w') { if (t) closeTab(t.id); return true; }
     if (c && (k === 'l' || k === 'e') || (i.alt && k === 'd')) { focusAddress(); return true; }
     if (c && k === 'tab') { cycle(i.shift ? -1 : 1); return true; }
-    if (c && /^[1-9]$/.test(k)) { const n = +k; const tt = n === 9 ? tabs[tabs.length - 1] : tabs[n - 1]; if (tt) activate_(tt.id); return true; }
+    if (c && /^[1-9]$/.test(k)) { const n = +k, sl = sicht(); const tt = n === 9 ? sl[sl.length - 1] : sl[n - 1]; if (tt) activate_(tt.id); return true; }
     if ((c && k === 'r') || k === 'f5') { if (wc) (i.shift || (c && k === 'f5')) ? wc.reloadIgnoringCache() : wc.reload(); return true; }
     if (i.alt && k === 'arrowleft') { if (wc && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); return true; }
     if (i.alt && k === 'arrowright') { if (wc && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); return true; }
@@ -599,8 +629,13 @@ function createBrowser(d) {
     if (c && k === '0') { zoom(t, 0); return true; }
     if (c && k === 'd') { toggleBookmark(); return true; }
     if (c && k === 'k' && !i.shift) { openSchnell(); return true; }
+    if (c && i.shift && k === 'a') { openTool('alle'); return true; }
+    if (c && i.shift && k === 's') { teilenNeu(); return true; }
+    if (c && i.shift && k === 'l') { aus.tu('stapeln'); return true; }
+    if (c && (k === '#' || k === '/')) { aus.tu('tasten'); return true; }
+    if (c && i.alt && (k === 'arrowdown' || k === 'arrowup')) { const l = aus.R.liste(), n = l.findIndex((x) => x.an); raumAuf(l[(n + (k === 'arrowdown' ? 1 : -1) + l.length) % l.length].id); return true; }
     if (c && k === 'j') { openPop('downloads'); return true; }
-    if (c && k === 'h') { openPop('history'); return true; }
+    if (c && k === 'h') { if (i.shift) openTool('bib', 'verlauf'); else openPop('history'); return true; }
     if (c && i.shift && k === 'k') { toggleClaude(); return true; }
     if (k === 'f11') { win.setFullScreen(!win.isFullScreen()); return true; }
     if (k === 'f12' || (c && i.shift && k === 'i')) { if (wc && (t.kind === 'web' || d.settings().dev)) wc.toggleDevTools(); return true; }
@@ -608,7 +643,7 @@ function createBrowser(d) {
     return false;
   }
   function cycle(dir) {
-    const da = tabs.filter((x) => !versteckt(x) || x.id === activeId), i = da.findIndex((x) => x.id === activeId);
+    const da = sicht().filter((x) => !versteckt(x) || x.id === activeId), i = da.findIndex((x) => x.id === activeId);
     const n = da[(i + dir + da.length) % da.length];
     if (n) activate_(n.id);
   }
@@ -722,7 +757,12 @@ function createBrowser(d) {
     const [w, h] = win.getContentSize();
     const t = active();
     const cw = claudeOpen && !htmlFull ? Math.min(CLAUDE_W, Math.round(w * 0.42)) : 0;
-    if (t && t.view) {
+    const p = partnerVon(t), zwei = !!(p && p.view && t.view && !htmlFull); let tx = 0;
+    if (p && p.view) p.view.setVisible(!htmlFull);
+    if (zwei) {
+      const W = w - cw; tx = Math.round(W * teilung); const [l, re] = tabs.indexOf(t) < tabs.indexOf(p) ? [t, p] : [p, t];
+      l.view.setBounds({ x: 0, y: CHROME_H, width: tx - 5, height: h - CHROME_H }); re.view.setBounds({ x: tx + 5, y: CHROME_H, width: W - tx - 5, height: h - CHROME_H });
+    } else if (t && t.view) {
       t.view.setBounds(htmlFull ? { x: 0, y: 0, width: w, height: h } : { x: 0, y: CHROME_H, width: w - cw, height: h - CHROME_H });
     }
     if (hint && t && t.view) hint.setBounds(t.view.getBounds());
@@ -731,24 +771,26 @@ function createBrowser(d) {
       if (cw) claude.setBounds({ x: w - cw, y: CHROME_H, width: cw, height: h - CHROME_H });
       claude.setVisible(!!cw);
     }
-    win.webContents.send('b:layout', { claude: cw, full: htmlFull });
+    win.webContents.send('b:layout', { claude: cw, full: htmlFull, teil: zwei ? tx : 0 });
   }
   win.on('resize', layout);
   win.on('maximize', () => win.webContents.send('win:max', true));
   win.on('unmaximize', () => win.webContents.send('win:max', false));
-  win.on('focus', () => { const t = active(); if (t && t.view && !popOpen) t.view.webContents.focus(); });
+  win.on('focus', () => { if (altView) { altView.webContents.focus(); return; } const t = active(); if (t && t.view && !popOpen) t.view.webContents.focus(); });
 
   /* ---------- Zustand an die Leiste ---------- */
   let stateT = null;
   function pushStateSoon() { if (!stateT) stateT = setTimeout(pushState, 120); }
   function pushState() {
+    altOben();
     if (win.isDestroyed()) return;
     clearTimeout(stateT); stateT = null;
     if (win.isDestroyed()) return;
     const t = active();
     win.webContents.send('b:state', {
-      tabs: tabs.map((x) => ({ id: x.id, kind: x.kind, title: x.title, url: x.url, favicon: x.favicon, loading: x.loading, audible: x.audible, muted: x.muted, sleeping: x.sleeping, priv: x.priv, group: x.group || null })),
-      groups: groups.map((g) => ({ ...g, count: tabs.filter((x) => x.group === g.id).length })),
+      raum: aus.R.liste(), welt: aus.o.welt, teilt: !!partnerVon(t), fehler: !!(t && t.error),
+      tabs: sicht().map((x) => ({ paar: x.partner || 0, id: x.id, kind: x.kind, title: x.title, url: x.url, favicon: x.favicon, loading: x.loading, audible: x.audible, muted: x.muted, sleeping: x.sleeping, priv: x.priv, group: x.group || null })),
+      groups: groups.filter((g) => tabs.some((x) => x.group === g.id && aus.R.ist(x))).map((g) => ({ ...g, count: tabs.filter((x) => x.group === g.id).length })),
       priv: !!(t && t.priv),
       active: activeId,
       url: t ? (t.kind === 'web' ? t.url : '') : '',
@@ -778,6 +820,11 @@ function createBrowser(d) {
       qr: { x: (w - 320) / 2, y: CHROME_H + 14, width: 320, height: 430 },
       notiz: { x: Math.max(6, w - 470), y: CHROME_H - 6, width: 350, height: 300 },
       fokus: { x: (w - 380) / 2, y: CHROME_H + 14, width: 380, height: 460 },
+      roentgen: { x: (w - 440) / 2, y: CHROME_H + 14, width: 440, height: 520 },
+      mischer: { x: w - 420, y: CHROME_H - 6, width: 410, height: 460 },
+      welten: { x: (w - 620) / 2, y: CHROME_H + 14, width: 620, height: 420 },
+      raeume: { x: 8, y: 40, width: 320, height: 460 },
+      tasten: { x: (w - 620) / 2, y: CHROME_H + 14, width: 620, height: 560 },
       find: { x: w - 380, y: CHROME_H - 2, width: 370, height: 64 },
       perm: { x: 110, y: CHROME_H - 6, width: 380, height: 170 }
     }[kind] || { x: 0, y: CHROME_H, width: 300, height: 300 };
@@ -786,7 +833,7 @@ function createBrowser(d) {
     popOpen = kind;
     const extra = kind === 'downloads' ? { list: dlList() } : kind === 'history' ? { list: history.slice(-300).reverse() } : kind === 'shield' ? shieldInfo() : kind === 'menu' ? { zoom: (active() || {}).zoom || 1, grund: grundZoom(), adblock: d.settings().adblock !== false, dev: !!d.settings().dev, bookmarks: bookmarks.slice(0, 12) } : {};
     pop.webContents.send('pop:show', { kind, ...extra, ...(data || {}), anker: anker == null ? null : anker - r.x, luft: R.luft || 0, w: r.width, h: r.height });
-    if (kind !== 'suggest') pop.webContents.focus();
+    if (kind !== 'suggest' && kind !== 'vorschau') pop.webContents.focus();
   }
   function shieldInfo() {
     const t = active();
@@ -803,18 +850,19 @@ function createBrowser(d) {
     win.webContents.send('b:popClosed', was);
   }
   const sendPop = (c, x) => { if (popOpen) pop.webContents.send(c, x); };
-  pop.webContents.on('blur', () => { if (popOpen && popOpen !== 'suggest' && popOpen !== 'perm' && popOpen !== 'ai') { const k = popOpen; setTimeout(() => { if (popOpen === k && !pop.webContents.isFocused()) { closePop(); popGone = { kind: k, t: Date.now() }; } }, 60); } });
+  pop.webContents.on('blur', () => { if (popOpen && popOpen !== 'suggest' && popOpen !== 'vorschau' && popOpen !== 'perm' && popOpen !== 'ai') { const k = popOpen; setTimeout(() => { if (popOpen === k && !pop.webContents.isFocused()) { closePop(); popGone = { kind: k, t: Date.now() }; } }, 60); } });
   pop.webContents.on('before-input-event', (e, input) => { if (shortcut(input)) e.preventDefault(); });
   function openFind() { openPop('find'); }
 
   /* ---------- Rechtsklick auf Webseiten ---------- */
   function contextMenu(t, p) {
     const items = [];
-    if (p.linkURL) items.push(['link-tab', 'Link in neuem Tab öffnen'], ...(t.priv ? [] : [['link-priv', 'Link in Inkognito-Tab öffnen']]), ['link-copy', 'Link kopieren']);
-    if (p.mediaType === 'image' && p.srcURL) items.push(['img-tab', 'Bild in neuem Tab öffnen'], ['img-copy', 'Bild kopieren'], ['img-save', 'Bild speichern']);
+    if (p.linkURL) items.push(['link-tab', 'Link in neuem Tab öffnen'], ...(t.priv ? [] : [['link-priv', 'Link in Inkognito-Tab öffnen']]), ['link-teil', 'Link daneben öffnen'], ['link-copy', 'Link kopieren']);
+    if (p.mediaType === 'image' && p.srcURL) items.push(['img-tab', 'Bild in neuem Tab öffnen'], ['img-copy', 'Bild kopieren'], ['img-save', 'Bild speichern'], ...(t.priv ? [] : [['img-fund', 'Zu den Fundstücken']]));
     if (p.selectionText) items.push(['copy', 'Kopieren'], ['search', `„${p.selectionText.trim().slice(0, 24)}${p.selectionText.trim().length > 24 ? '…' : ''}“ suchen`], ['claude-sel', 'Mit Claude erklären'], ['claude-tr', 'Mit Claude übersetzen']);
+    if (p.selectionText && !t.priv) items.push(['text-fund', 'Zu den Fundstücken']);
     if (p.isEditable) items.push(['paste', 'Einfügen'], ['cut', 'Ausschneiden'], ['selectall', 'Alles auswählen']);
-    if (!items.length) items.push(['back', 'Zurück'], ['reload', 'Neu laden'], ['claude-page', 'Seite mit Claude zusammenfassen'], ['bookmark', isBookmarked(t.url) ? 'Lesezeichen entfernen' : 'Lesezeichen setzen']);
+    if (!items.length) items.push(['back', 'Zurück'], ['reload', 'Neu laden'], ...(t.priv ? [] : [['stapeln', 'Auf den Lesestapel']]), ['claude-page', 'Seite mit Claude zusammenfassen'], ['bookmark', isBookmarked(t.url) ? 'Lesezeichen entfernen' : 'Lesezeichen setzen']);
     items.push(['inspect', 'Untersuchen']);
     const [w, h] = win.getContentSize();
     const H = items.length * 36 + 14, W = 250;
@@ -835,6 +883,10 @@ function createBrowser(d) {
     switch (id) {
       case 'link-tab': newTab({ url: p.linkURL, activate: false, after: t.id, priv: t.priv }); break;
       case 'link-priv': newTab({ url: p.linkURL, after: t.id, priv: true }); break;
+      case 'link-teil': { const n = newTab({ url: p.linkURL, activate: false, after: t.id, priv: t.priv }); teilen(n.id); break; }
+      case 'img-fund': aus.fund({ bild: p.srcURL }, t); break;
+      case 'text-fund': aus.fund({ text: p.selectionText }, t); break;
+      case 'stapeln': aus.tu('stapeln'); break;
       case 'link-copy': clipboard.writeText(p.linkURL); break;
       case 'img-tab': newTab({ url: p.srcURL, after: t.id, priv: t.priv }); break;
       case 'img-copy': wc.copyImageAt(p.x, p.y); break;
@@ -986,11 +1038,12 @@ function createBrowser(d) {
       const h = history[i];
       if ((h.url + ' ' + h.title).toLowerCase().includes(low) && !seen.has(h.url)) { seen.add(h.url); local.push({ type: 'history', url: h.url, title: h.title }); }
     }
+    const an = aus.antwort(q);
     const show = (web) => {
       if (seq !== sugSeq) return;
-      const items = [{ type: 'go', text: q, url: toUrl(q) }].concat(local.slice(0, 5), web.slice(0, 5).filter((s) => s.toLowerCase() !== low).map((s) => ({ type: 'search', text: s, url: toUrl(s) })));
+      const items = [...(an ? [{ type: 'antwort', ...an }] : []), { type: 'go', text: q, url: toUrl(q) }].concat(local.slice(0, 5), web.slice(0, 5).filter((s) => s.toLowerCase() !== low).map((s) => ({ type: 'search', text: s, url: toUrl(s) })));
       items.push({ type: 'claude', text: q });
-      openPop('suggest', { items }, { x: rect.x, y: rect.y, width: rect.width, height: Math.min(items.length * 44 + 16, 480) });
+      openPop('suggest', { items }, { x: rect.x, y: rect.y, width: rect.width, height: Math.min(items.length * 44 + 16 + (an ? 58 : 0), 520) });
     };
     show([]);
     if (d.settings().suggest === false) return; // nur eigener Verlauf und Lesezeichen
@@ -1016,15 +1069,29 @@ function createBrowser(d) {
     'b:warm': warm,
     'b:move': (id, to) => {
       const i = tabs.findIndex((x) => x.id === id); if (i < 1 || to < 1) return;
-      const [t] = tabs.splice(i, 1); to = Math.min(to, tabs.length); tabs.splice(to, 0, t);
+      const [t] = tabs.splice(i, 1), sl = sicht(); to = Math.min(to, sl.length); const ziel = sl[to]; to = ziel ? tabs.indexOf(ziel) : tabs.length; tabs.splice(to, 0, t);
       // zwischen zwei Tabs einer Gruppe abgelegt = gehört dazu; ganz woanders = raus
       const l = tabs[to - 1], re = tabs[to + 1];
       if (!t.priv) { if (l && re && l.group && l.group === re.group) t.group = l.group; else if (t.group && !(l && l.group === t.group) && !(re && re.group === t.group) && tabs.some((x) => x !== t && x.group === t.group)) t.group = null; }
       ordnen(); pushState();
     },
+    'b:raum': (id) => { closePop(); raumAuf(id); },
+    'b:teilen': (id) => { if (id) teilen(id); else teilenNeu(); },
+    'b:teilung': (x) => { const [w] = win.getContentSize(); teilung = Math.max(.22, Math.min(.78, x / w)); layout(); },
+    'b:vorschau': (id, x) => {
+      const t = id && byId(id); if (!t || imBild(t) || (popOpen && popOpen !== 'vorschau')) { if (popOpen === 'vorschau') closePop(); return; }
+      const [w] = win.getContentSize(), bild = aus.bilder.get(t.id) || ''; openPop('vorschau', { titel: t.title, host: t.kind === 'web' ? hostOf(t.url) : 'DashOS', bild, schlaeft: !!t.sleeping, ton: !!t.audible }, { x: Math.max(6, Math.min(x, w - 290)), y: 44, width: 284, height: bild ? 236 : 74 });
+    },
+    'b:werkzeug2': (w) => { closePop(); if (TOOLS.includes(w)) openTool(w); },
+    'b:welt': (w) => welt(w),
+    'b:ton': (id, x) => aus.ton(id, x || {}),
+    'b:raumNeu': (n) => { const id = aus.R.neu(n); if (id) { closePop(); raumAuf(id); } },
+    'b:raumAendern': (id, x) => { aus.R.aendern(id, x || {}); pushState(); },
+    'b:raumWeg': (id) => { if (aus.R.weg(id)) { closePop(); pushState(); saveSession(); } },
+    'b:timerAus': () => aus.A.timerAus(),
     'b:groupToggle': (id) => toggleGroup(id),
     'b:groupMenu': (id, x) => openGroup(id, x),
-    'b:go': (text) => { const t = active(); if (t) navigate(t, text); closePop(); },
+    'b:go': (text) => { const x = aus.antwort(text); if (x && x.timer) { aus.timerAn(x.timer); closePop(); win.webContents.send('b:toast', 'Timer läuft: ' + x.gross); return; } const t = active(); if (t) navigate(t, text); closePop(); },
     'b:back': () => { const wc = active() && active().view && active().view.webContents; if (wc && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); },
     'b:fwd': () => { const wc = active() && active().view && active().view.webContents; if (wc && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); },
     'b:reload': () => { const t = active(); if (!t) return; if (t.error && t.view) { t.view.webContents.loadURL(t.error.url); return; } if (t.view) t.loading ? t.view.webContents.stop() : t.view.webContents.reload(); },
@@ -1043,7 +1110,8 @@ function createBrowser(d) {
       if (Number.isFinite(anker)) popAnker = anker;
     },
     'b:popClose': () => closePop(),
-    'b:tabMenu': (id, rect) => { tabMenuId = id; tabMenuX = rect && rect.x; const tm = byId(id); const gi = tm && !tm.priv ? [...groups.filter((g) => g.id !== tm.group).slice(0, 5).map((g) => ['t-g:' + g.id, 'In Gruppe „' + (g.name || 'Ohne Namen') + '“']), ['t-gnew', 'In neue Gruppe'], ...(tm.group ? [['t-gout', 'Aus der Gruppe nehmen']] : [])] : []; if (rect) rect.height = (6 + gi.length) * 36 + 14; openPop('ctx', { items: [...gi, ['t-reload', 'Neu laden'], ['t-dup', 'Duplizieren'], ['t-mute', byId(id) && byId(id).muted ? 'Ton an' : 'Stummschalten'], ['t-sleep', 'Schlafen legen'], ['t-close', 'Schließen'], ['t-others', 'Andere Tabs schließen']] }, rect); },
+    'b:tabMenu': (id, rect) => { tabMenuId = id; tabMenuX = rect && rect.x; const tm = byId(id); const gi = tm && !tm.priv ? [...groups.filter((g) => g.id !== tm.group).slice(0, 5).map((g) => ['t-g:' + g.id, 'In Gruppe „' + (g.name || 'Ohne Namen') + '“']), ['t-gnew', 'In neue Gruppe'], ...(tm.group ? [['t-gout', 'Aus der Gruppe nehmen']] : [])] : []; if (rect) rect.height = (7 + gi.length) * 36 + 14; openPop('ctx', { items: [...(id !== activeId ? [['t-teil', 'Daneben zeigen']] : []), ...gi, ['t-reload', 'Neu laden'], ['t-dup', 'Duplizieren'], ['t-mute', byId(id) && byId(id).muted ? 'Ton an' : 'Stummschalten'], ['t-sleep', 'Schlafen legen'], ['t-close', 'Schließen'], ['t-others', 'Andere Tabs schließen']] }, rect); },
+    'b:popHin': () => {},
     'b:focusPage': () => { closePop(); const t = active(); if (t && t.view) t.view.webContents.focus(); }
   };
   let tabMenuId = null, tabMenuX = 0;
@@ -1058,7 +1126,7 @@ function createBrowser(d) {
   function menuTun(a, b) {
     const t = active();
     if (a === 'schnell') { closePop(); setTimeout(openSchnell, 60); return; }
-    if (a.startsWith('w:')) { closePop(); setTimeout(() => wz.tu(a.slice(2)), 60); return; }
+    if (a.startsWith('w:')) { closePop(); setTimeout(() => werk(a.slice(2)), 60); return; }
       if (a === 'history' || a === 'downloads' || a === 'find') { openPop(a, null, null, popAnker); return; }
       closePop();
       if (a === 'newtab') newTab();
@@ -1086,6 +1154,7 @@ function createBrowser(d) {
       if (String(a).startsWith('t-')) {
         const tt = byId(tabMenuId); closePop();
         if (!tt) return;
+        if (a === 't-teil') teilen(tt.id);
         if (a === 't-gnew') { const g = newGroup(tt); setTimeout(() => openGroup(g.id, tabMenuX), 190); }
         if (a === 't-gout') setGroup(tt, null);
         if (String(a).startsWith('t-g:')) setGroup(tt, a.slice(4));
@@ -1115,6 +1184,8 @@ function createBrowser(d) {
     else if (kind === 'befehl') befehl(a);
     else if (kind === 'notiz') wz.notizSetz(a);
     else if (kind === 'fokus') { closePop(); if (a) wz.fokusAn(a, b); else wz.fokusAus(); }
+    else if (kind === 'timer') { const n = +a; if (n > 0 && n <= 86400) aus.timerAn(n); }
+    else if (kind === 'toast') win.webContents.send('b:toast', String(a).slice(0, 80));
     else if (kind === 'kopier') clipboard.writeText(String(a || ''));
     else if (kind === 'menu') {
       // Zoom und Werbeblocker: Menü bleibt offen
@@ -1168,13 +1239,14 @@ function createBrowser(d) {
   const saved = readJson('session.json', []);
   if (d.settings().startWith !== 'new') for (const s of saved) if (s && /^https?:/.test(s.url)) {
     const t = { id: nextId++, kind: 'web', url: s.url, title: s.title || s.url, favicon: s.favicon || '', loading: false, audible: false, muted: false, sleeping: true, lastActive: 0, zoom: grundZoom(), canBack: false, canFwd: false, view: null, error: null, group: s.group || null };
+    t.raum = aus.R.liste().some((r) => r.id === s.raum) ? s.raum : aus.R.liste()[0].id;
     tabs.push(t);
   }
   bereit = true;
   ordnen();
   immer(saveSession, 15000);
   immer(altWeg, 6 * 3600000);
-  function saveSession() { writeJson('session.json', tabs.filter((t) => t.kind === 'web' && t.url && !t.priv).map((t) => ({ url: t.url, title: t.title, favicon: t.favicon, active: t.id === activeId, group: t.group || undefined }))); }
+  function saveSession() { writeJson('session.json', tabs.filter((t) => t.kind === 'web' && t.url && !t.priv).map((t) => ({ url: t.url, title: t.title, favicon: t.favicon, active: t.id === activeId, raum: t.raum, group: t.group || undefined }))); }
 
   // Fenster zu (läuft mit Dock im Hintergrund weiter): Inkognito nicht heimlich offen lassen
   win.on('hide', () => tabs.filter((t) => t.priv).forEach((t) => closeTab(t.id)));
@@ -1201,16 +1273,32 @@ function createBrowser(d) {
     introView.webContents.once('did-finish-load', () => { if (introView) introView.webContents.focus(); });
     const v = introView; setTimeout(() => { if (introView === v) endIntro(); }, 12000); // hängt nie fest
   }
-  // Der Film zu Version 1.0: läuft einmal, danach zeigt „Was ist neu“, was alles drin ist
-  function filmEins(danach) {
+  // Update-Führung: kleiner Film nach jedem größeren Update (Szenen in src/film-daten.js), dahinter wartet „Was ist neu“
+  function filmUpdate(danach) {
     if (introView || win.isDestroyed()) return; const v = introView = new WebContentsView({ webPreferences: { preload: d.preload } });
-    v.setBackgroundColor('#070d1e'); v.webContents.on('render-process-gone', endIntro); v.webContents.loadFile(path.join(d.src, 'eins.html')); win.contentView.addChildView(v); fitIntro(); win.on('resize', fitIntro);
-    v.webContents.once('did-finish-load', () => { if (introView === v) v.webContents.focus(); if (danach) openTool('neu'); }); setTimeout(() => { if (introView === v) endIntro(); }, 26000);
+    v.setBackgroundColor('#1c2d50'); v.webContents.on('render-process-gone', endIntro); v.webContents.on('did-fail-load', endIntro); v.webContents.loadFile(path.join(d.src, 'film.html')); win.contentView.addChildView(v); fitIntro(); win.on('resize', fitIntro);
+    v.webContents.once('did-finish-load', () => { if (introView === v) v.webContents.focus(); if (danach) { openTool('neu'); if (introView === v) { win.contentView.addChildView(v); v.webContents.focus(); } } });
   }
+  ipc.on('film:tun', (e, w) => { if (introView && e.sender === introView.webContents) { endIntro(); wunsch(w); } });
+  /* ---------- Eine neue Version ist da: diese hier wird nicht mehr unterstützt ---------- */
+  const altFit = () => { if (altView) { const [w, h] = win.getContentSize(); altView.setBounds({ x: 0, y: 0, width: w, height: h }); } };
+  function altOben() { if (altView && win.contentView.children.at(-1) !== altView) win.contentView.addChildView(altView); }
+  function altZu() { if (!altView) return; const v = altView; altView = null; win.removeListener('resize', altFit); try { win.contentView.removeChildView(v); v.webContents.close(); } catch (e) { /* egal */ } const t = active(); if (t && t.view) t.view.webContents.focus(); }
+  function altPruefen() {
+    clearTimeout(altT); const noetig = altU && altU.alt && (altU.status === 'ready' || altU.status === 'downloading'); if (!noetig) { altZu(); return; }
+    if (altView) { altView.webContents.send('update:state', altU); altOben(); return; }
+    // nicht mitten im Tippen, im Vollbild oder im Intro dazwischengehen
+    const spaeter = Math.max(altRuhe - Date.now(), introView || htmlFull || !win.isVisible() || (win.isFocused() && powerMonitor.getSystemIdleTime() < 3) ? 2000 : 0); if (spaeter > 0) { altT = setTimeout(altPruefen, spaeter); return; }
+    closePop(); altView = new WebContentsView({ webPreferences: { preload: d.preload } }); altView.setBackgroundColor('#5a5e65'); altView.webContents.on('render-process-gone', altZu);
+    altView.webContents.loadFile(path.join(d.src, 'alt.html')); win.contentView.addChildView(altView); altFit(); win.on('resize', altFit); if (win.isFocused()) altView.webContents.focus();
+  }
+  const vonAlt = (e) => altView && e.sender === altView.webContents;
+  ipc.on('alt:da', (e) => { if (vonAlt(e)) e.sender.send('update:state', altU); });
+  ipc.on('alt:spaeter', (e) => { if (vonAlt(e)) { altRuhe = Date.now() + 10 * 60000; altZu(); altPruefen(); } });
   ipc.on('intro:done', (e) => { if (introView && e.sender === introView.webContents) endIntro(); });
   /* ---------- DashOS-Dienste: Postfach und Lesezeichen abgleichen ---------- */
   let post = null;
-  const vomDienst = (e) => e.senderFrame === e.sender.mainFrame && tabs.some((t) => ['dienste', 'zeit', 'neu'].includes(t.kind) && t.view && t.view.webContents === e.sender);
+  const vomDienst = (e) => e.senderFrame === e.sender.mainFrame && tabs.some((t) => SEITEN[t.kind] && t.view && t.view.webContents === e.sender);
   ipc.handle('dienst:post', async (e, was, o) => {
     if (!vomDienst(e)) return null;
     try {
@@ -1233,7 +1321,8 @@ function createBrowser(d) {
   weg.push(() => { if (post) post.aus(); });
   ipc.handle('dienst:zeit', (e) => (vomDienst(e) ? wz.zeit() : null));
   ipc.on('dienst:zeitAuf', (e, l) => { if (!vomDienst(e) || !Array.isArray(l)) return; const da = new Set(tabs.map((t) => t.url)), x = l.filter((u) => /^https?:\/\//.test(u)); x.slice(0, 60).forEach((u, i) => { if (x.length === 1 || !da.has(u)) newTab({ url: u, activate: x.length === 1 || !i }); }); });
-  ipc.on('dienst:tun', (e, w) => { if (!vomDienst(e)) return; if (w === 'schnell') openSchnell(); else if (w === 'film') filmEins(); });
+  ipc.on('dienst:tun', (e, w) => { if (vomDienst(e)) wunsch(w); });
+  function wunsch(w) { if (w === 'schnell') openSchnell(); else if (w === 'film') filmUpdate(); else { const m = /^([twmx]):([a-z]+)(?:\/([a-z/]+))?$/i.exec(String(w)); if (!m) return; const [, a, b, c] = m; if (a === 't' && b === 'dash') activate_(dashTab.id); else if (a === 't' && b === 'settings') d.openSettings(); else if (a === 't' && b === 'schnell') openSchnell(); else if (a === 't' && TOOLS.includes(b)) openTool(b, c); else if (a === 'm' && b === 'newtab') newTab(); else if (a === 'm' && b === 'adresse') { newTab(); setTimeout(focusAddress, 80); } else if (a === 'w' && ['raeume', 'mischer', 'tasten'].includes(b)) werk(b); else if (a === 'x' && b === 'teilen') { newTab(); teilenNeu(); } } }
 
   /* ---------- KI-Stimme für Nachrichten und Wetterbericht ---------- */
   const sender = () => tabs.filter((t) => (t.kind === 'news' || t.kind === 'weather') && t.view);
@@ -1248,29 +1337,49 @@ function createBrowser(d) {
   ipc.on('tv:leer', (e) => { if (vomSender(e)) stimme.leer(); });
   weg.push(() => stimme.aus());
 
+  /* ---------- Ausbau: Räume, Vorschau, Wächter und mehr ---------- */
+  function welt(w) { if (!aus.welt(w)) return; for (const t of tabs) if (t.view && t.kind !== 'web' && !t.priv) t.view.webContents.executeJavaScript(`document.documentElement.dataset.welt=${JSON.stringify(w)};dispatchEvent(new Event('welt'))`).catch(() => {}); pushState(); }
+  // Fragen unserer eigenen Seiten
+  const FRAG = {
+    tabs: () => { aus.knips(active()); return { raeume: aus.R.liste(), farben: aus.R.farben, gruppen: groups, tabs: tabs.filter((t) => t.kind !== 'dash' && t.kind !== 'alle' && !t.priv).map((t) => ({ id: t.id, titel: t.title, url: t.kind === 'web' ? t.url : '', host: t.kind === 'web' ? hostOf(t.url) : 'DashOS', icon: t.favicon, raum: t.raum, gruppe: t.group, schlaeft: t.sleeping, ton: t.audible, paar: t.partner || 0, bild: aus.bilder.get(t.id) || '', zuletzt: t.lastActive })) }; },
+    tabAuf: (x) => activate_(+x.id), tabZu: (x) => closeTab(+x.id), tabRaum: (x) => { const t = byId(+x.id); if (t && aus.R.liste().some((r) => r.id === x.raum)) { const p = partnerVon(t); t.raum = x.raum; t.group = null; if (p) p.raum = x.raum; saveSession(); pushState(); } },
+    tabNeben: (x) => { activate_(+x.a); teilen(+x.b); }, raumNeu: (x) => aus.R.neu(x.name), raumAendern: (x) => { aus.R.aendern(x.id, x); pushState(); }, raumWeg: (x) => { const r = aus.R.weg(x.id); pushState(); saveSession(); return r; }, raumAuf: (x) => raumAuf(x.id),
+    verlauf: () => history.slice(-5000).map((h) => [h.url, h.title, h.t]), verlaufWeg: (x) => { const l = history.length; history = x.alles ? [] : history.filter((h) => !(x.t && h.t === x.t) && !(x.host && hostOf(h.url) === x.host) && !(x.von && h.t >= x.von && h.t < x.bis)); writeJson('history.json', history); return l - history.length; },
+    lesezeichen: () => bookmarks.map((b) => ({ url: b.url, titel: b.title, icon: b.favicon || '' })), lzWeg: (x) => { bookmarks = bookmarks.filter((b) => b.url !== x.url); writeJson('bookmarks.json', bookmarks); pushState(); }, lzName: (x) => { const b = bookmarks.find((y) => y.url === x.url); if (b && String(x.titel || '').trim()) { b.title = String(x.titel).trim().slice(0, 200); writeJson('bookmarks.json', bookmarks); } }, lzReihe: (x) => { if (Array.isArray(x.urls)) { const p = new Map(x.urls.map((u, i) => [u, i])); bookmarks.sort((a, b) => (p.get(a.url) ?? 1e9) - (p.get(b.url) ?? 1e9)); writeJson('bookmarks.json', bookmarks); } },
+    downloads: () => dlList().map(({ priv: _p, ...x }) => x), dl: (x) => { if (/^dl-(open|show|forget|retry|cancel|pause|resume|clear|folder)$/.test(x.was)) dlTun(x.was, x.id); },
+    auf: (x) => { if (/^https?:/.test(x.url)) { if (x.hier) navigate(active(), x.url); else newTab({ url: x.url }); } }, welt: (x) => (x.w ? welt(x.w) : aus.o.welt), banner: () => aus.o.banner || 0,
+    speichern: async (x) => { const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(x.bild || '')); if (!m || m[1].length > 4e7) return false; aus.datei(String(x.name || 'Skizze').slice(0, 60) + '.png', Buffer.from(m[1], 'base64'), 'DashOS'); return true; },
+    status: async () => Promise.all([['Konto und Forms', 'https://dashos-dienste.pages.dev/api/f/studio'], ['Pages', 'https://dashos-seiten.pages.dev/'], ['Meet', 'https://odin-app-development.github.io/DashOS/meet.html'], ['Wegwerf-Adressen', 'https://api.mail.tm/domains']].map(async ([name, u]) => { const t0 = Date.now(); try { const r = await enet.fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(9000) }); return { name, ok: r.status < 500 && (r.ok || r.status === 404 && name === 'Pages'), ms: Date.now() - t0 }; } catch (e) { return { name, ok: false, ms: 0 }; } }))
+  };
+  ipc.handle('dash:heute', (e) => { const t = byWc(e.sender); if (!t || t.kind !== 'dash') { log('dash:heute', 'fremd'); return null; } const h0 = new Date(); h0.setHours(0, 0, 0, 0); const st = Array(24).fill(0); for (let i = history.length - 1; i >= 0 && history[i].t >= +h0; i--) st[new Date(history[i].t).getHours()]++; const w = aus.frag('waechter').filter((x) => x.neu), ra = aus.R.liste(); return { stunden: st, tabs: tabs.filter((x) => x.kind !== 'dash' && !x.priv).length, raum: ra.length > 1 ? ra.find((x) => x.an).name : '', stapel: aus.frag('stapel').filter((x) => (x.gelesen || 0) < .95).length, neu: w.length ? { n: w.length, host: hostOf(w[0].url) } : null }; });
+  ipc.handle('dash:ausbau', (e, x) => { const t = byWc(e.sender); if (!t || t.kind !== 'dash') return null; if (x && x.welt) welt(x.welt); if (x && typeof x.cookieWeg === 'boolean' && x.cookieWeg !== (aus.o.cookieWeg !== false)) aus.tu('cookies'); if (x && typeof x.dunkelAlle === 'boolean' && x.dunkelAlle !== !!aus.o.dunkelAlle) aus.tu('dunkelAlle'); return { welt: aus.o.welt, welten: aus.WELTEN, cookieWeg: aus.o.cookieWeg !== false, banner: aus.o.banner || 0, dunkelAlle: !!aus.o.dunkelAlle }; });
+  ipc.on('dash:zu', (e, k, wo) => { const t = byWc(e.sender); if (t && t.kind === 'dash' && TOOLS.includes(k)) openTool(k, String(wo || '')); });
+  ipc.handle('dienst:frag', async (e, was, x) => { if (!vomDienst(e)) return null; try { if (Object.prototype.hasOwnProperty.call(FRAG, was)) return await FRAG[was](x || {}); const r = aus.frag(was, x); return r === undefined ? null : r; } catch (y) { log('Frage ' + was, y); return null; } });
+
   /* ---------- Werkzeuge für Webseiten ---------- */
   const spielt = new Map();
   const wz = require(path.join(d.src, 'werkzeug.js')).createWerkzeug({
-    readJson, writeJson, hostOf, log, stimme, active, tabs: () => tabs, neu: () => pushState(),
+    readJson, writeJson, hostOf, log, stimme, active, tabs: () => tabs, sicht: () => sicht(), neu: () => pushState(),
     toast: (t) => win.webContents.send('b:toast', t), leiste: (c, x) => win.webContents.send(c, x), pop: (k, x) => openPop(k, x),
     spiel: (nr, a) => new Promise((ok) => { spielt.set(nr, ok); win.webContents.send('b:ton', { nr, rate: a.rate, ton: a.ton }); setTimeout(ok, a.ton.length / a.rate * 1000 + 4000); }),
     zwischen: (i) => clipboard.writeImage(i),
-    datei: (name, daten, woher) => { name = name.replace(/[\\/:*?"<>|]/g, '_'); const x = path.extname(name); let p = path.join(dlOrdner(), name), n = 1; while (fs.existsSync(p)) p = path.join(dlOrdner(), `${path.basename(name, x)} (${n++})${x}`); fs.writeFileSync(p, daten); downloads.unshift({ id: Date.now() + Math.random(), name: path.basename(p), path: p, url: '', host: woher, total: daten.length, got: daten.length, state: 'completed' }); dlMerken(); pushState(); },
+    datei: (...x) => aus.datei(...x),
     schliess: (id) => closeTab(id), gruppe: (name, l) => { const g = newGroup(l[0]); g.name = name; l.slice(1).forEach((t) => setGroup(t, g.id)); pushState(); },
     sperr: (t, f) => { t.gesperrt = t.url; t.view.webContents.loadFile(path.join(d.src, 'fokus.html'), { query: { bis: String(f.bis), dauer: String(f.dauer), h: hostOf(t.url) } }); },
     fokusEnde: () => tabs.forEach((t) => { if (t.gesperrt && t.view) { const u = t.gesperrt; t.gesperrt = null; t.view.webContents.loadURL(u).catch(() => {}); } })
   });
   weg.push(() => wz.aus());
   ipc.on('b:tonFertig', (e, nr) => { if (fromChrome(e) && spielt.has(nr)) { spielt.get(nr)(); spielt.delete(nr); } });
-  ipc.on('b:werkzeug', (e, w) => { if (fromChrome(e)) wz.tu(w); });
+  const werk = (w) => (aus.hat(w) ? aus : wz).tu(w);
+  ipc.on('b:werkzeug', (e, w) => { if (fromChrome(e) || fromPop(e)) werk(w); });
   immer(() => wz.knips(), 60000); setTimeout(() => wz.knips(), 20000);
   // Schnellsuche (Strg+K): alles, was DashOS kann, dazu offene Tabs und Lesezeichen
-  const BEFEHLE = [['w:lesen', 'Lesemodus', 'Nur der Text, ohne Drumherum', 'lines'], ['w:vorlesen', 'Seite vorlesen', 'Thorsten liest dir vor', 'ton'], ['w:foto', 'Bildschirmfoto', 'Speichern und kopieren', 'foto'], ['w:pip', 'Video im kleinen Fenster', 'Bleibt immer im Vordergrund', 'pip'], ['w:qr', 'QR-Code zu dieser Seite', 'Mit dem Handy scannen', 'qr'], ['w:notiz', 'Notiz an diese Seite', 'Ist beim nächsten Besuch wieder da', 'stift'], ['w:umbauen', 'Seite umbauen', 'Wegklicken, was dich stört', 'besen'], ['w:umbauWeg', 'Umbau zurücknehmen', 'Zeigt wieder die ganze Seite', 'reset'], ['w:aufraeumen', 'Tabs aufräumen', 'Gruppen bauen, doppelte schließen', 'besen'], ['w:fokus', 'Fokus-Modus', 'Ablenkende Seiten warten', 'fokus'], ['t:zeit', 'Zeitreise', 'Welche Tabs waren wann offen?', 'history'], ['t:dienste', 'DashOS-Dienste', 'Postfach, Forms, Pages, Meet', 'dienste'], ['t:news', 'Nachrichten', 'Die Sendung von heute', 'news'], ['t:weather', 'Wetter', 'Radar und Aussichten', 'weather'], ['t:speed', 'Speedtest', 'Wie schnell ist dein Internet?', 'speed'], ['t:build', 'Webseitenbauer', 'Deine eigene Seite', 'site'], ['t:neu', 'Was ist neu', 'Alles aus DashOS 1.0', 'claude'], ['m:newtab', 'Neuer Tab', '', 'plus'], ['m:privat', 'Neuer Inkognito-Tab', '', 'mask'], ['x:zurueck', 'Geschlossenen Tab zurückholen', '', 'reset'], ['x:stumm', 'Alle Tabs stummschalten', '', 'ton'], ['m:sleepall', 'Alle Tabs schlafen legen', '', 'moon'], ['m:downloads', 'Downloads', '', 'download'], ['m:history', 'Verlauf', '', 'history'], ['m:print', 'Drucken', '', 'print'], ['m:settings', 'Einstellungen', '', 'settings'], ['m:clear', 'Browserdaten löschen', '', 'trash']];
-  function openSchnell() { if (popOpen === 'schnell') { closePop(); return; } const [w, h] = win.getContentSize(), W = Math.min(640, w - 40); openPop('schnell', { befehle: BEFEHLE, tabs: tabs.filter((t) => t.id !== activeId && t.kind === 'web' && !!t.priv === !!(active() || {}).priv).map((t) => ({ id: t.id, title: t.title, url: t.url })), bm: bookmarks.slice(0, 200).map((x) => ({ url: x.url, title: x.title })) }, { x: (w - W) / 2, y: CHROME_H + 14, width: W, height: Math.min(520, h - CHROME_H - 30) }); }
+  const BEFEHLE = [['t:alle', 'Alle Tabs', 'Jeder Tab als Bild, nach Räumen sortiert', 'grid'], ['x:teilen', 'Zwei Seiten nebeneinander', 'Bildschirm teilen oder wieder zusammen', 'teil'], ['w:raeume', 'Räume', 'Schule, Zocken, Basteln: jeder Raum hat eigene Tabs', 'raum'], ['w:stapeln', 'Auf den Lesestapel', 'Text mitnehmen, geht auch ohne Internet', 'stapel'], ['w:wache', 'Seite bewachen', 'Meldet sich, wenn hier etwas Neues steht', 'auge'], ['w:roentgen', 'Röntgenblick', 'Farben, Schriften und Gewicht der Seite', 'roentgen'], ['w:dunkel', 'Diese Seite dunkel', 'Oder wieder hell', 'moon'], ['w:dunkelAlle', 'Alle Webseiten dunkel', 'Ein und aus', 'moon'], ['w:mischer', 'Ton und Tempo', 'Lautstärke und Geschwindigkeit je Tab', 'ton'], ['w:ganz', 'Ganze Seite fotografieren', 'Von oben bis unten in einem Bild', 'foto'], ['w:cookies', 'Cookie-Banner automatisch ablehnen', 'Ein und aus', 'shield'], ['w:tasten', 'Alle Tastenkürzel', '', 'tasten'], ['t:bib', 'Bibliothek', 'Verlauf, Lesezeichen und Downloads', 'buecher'], ['t:lesen', 'Lesestapel', 'Deine Texte für später', 'stapel'], ['t:funde', 'Fundstücke', 'Bilder und Texte, die du gesammelt hast', 'fund'], ['t:klang', 'Klangwelt', 'Regen, Wellen, Feuer: misch dir deine Ruhe', 'ton'], ['t:skizze', 'Skizze', 'Endlose Fläche zum Zeichnen', 'stift'], ['t:tag', 'Dein Tag', 'Rückblick als kleine Show', 'history'],['w:lesen', 'Lesemodus', 'Nur der Text, ohne Drumherum', 'lines'], ['w:vorlesen', 'Seite vorlesen', 'Thorsten liest dir vor', 'ton'], ['w:foto', 'Bildschirmfoto', 'Speichern und kopieren', 'foto'], ['w:pip', 'Video im kleinen Fenster', 'Bleibt immer im Vordergrund', 'pip'], ['w:qr', 'QR-Code zu dieser Seite', 'Mit dem Handy scannen', 'qr'], ['w:notiz', 'Notiz an diese Seite', 'Ist beim nächsten Besuch wieder da', 'stift'], ['w:umbauen', 'Seite umbauen', 'Wegklicken, was dich stört', 'besen'], ['w:umbauWeg', 'Umbau zurücknehmen', 'Zeigt wieder die ganze Seite', 'reset'], ['w:aufraeumen', 'Tabs aufräumen', 'Gruppen bauen, doppelte schließen', 'besen'], ['w:fokus', 'Fokus-Modus', 'Ablenkende Seiten warten', 'fokus'], ['t:zeit', 'Zeitreise', 'Welche Tabs waren wann offen?', 'history'], ['t:dienste', 'DashOS-Dienste', 'Postfach, Forms, Pages, Meet', 'dienste'], ['t:news', 'Nachrichten', 'Die Sendung von heute', 'news'], ['t:weather', 'Wetter', 'Radar und Aussichten', 'weather'], ['t:speed', 'Speedtest', 'Wie schnell ist dein Internet?', 'speed'], ['t:build', 'Webseitenbauer', 'Deine eigene Seite', 'site'], ['t:neu', 'Was ist neu', 'Alles aus DashOS 1.0', 'claude'], ['m:newtab', 'Neuer Tab', '', 'plus'], ['m:privat', 'Neuer Inkognito-Tab', '', 'mask'], ['x:zurueck', 'Geschlossenen Tab zurückholen', '', 'reset'], ['x:stumm', 'Alle Tabs stummschalten', '', 'ton'], ['m:sleepall', 'Alle Tabs schlafen legen', '', 'moon'], ['m:downloads', 'Downloads', '', 'download'], ['m:history', 'Verlauf', '', 'history'], ['m:print', 'Drucken', '', 'print'], ['m:settings', 'Einstellungen', '', 'settings'], ['m:clear', 'Browserdaten löschen', '', 'trash']];
+  function openSchnell() { if (popOpen === 'schnell') { closePop(); return; } const [w, h] = win.getContentSize(), W = Math.min(640, w - 40); openPop('schnell', { befehle: BEFEHLE, tabs: tabs.filter((t) => t.id !== activeId && t.kind === 'web' && !!t.priv === !!(active() || {}).priv).map((t) => ({ id: t.id, title: t.title, url: t.url })), verlauf: (active() || {}).priv ? [] : [...new Map(history.slice(-1500).map((x) => [x.url, x])).values()].slice(-400).reverse().map((x) => ({ url: x.url, title: x.title })), bm: bookmarks.slice(0, 200).map((x) => ({ url: x.url, title: x.title })) }, { x: (w - W) / 2, y: CHROME_H + 14, width: W, height: Math.min(520, h - CHROME_H - 30) }); }
   function befehl(id) {
     const [a, b] = String(id).split(':'); closePop();
-    if (a === 'w') setTimeout(() => wz.tu(b), 60); else if (a === 't') openTool(b); else if (a === 'tab') activate_(+b); else if (a === 'm') menuTun(b);
-    else if (b === 'zurueck') reopen(); else if (b === 'stumm') { const an = tabs.some((t) => t.view && t.audible && !t.muted); tabs.forEach((t) => { if (t.view && t.kind !== 'dash') { t.muted = an; t.view.webContents.setAudioMuted(an); } }); pushState(); }
+    if (a === 'w') setTimeout(() => werk(b), 60); else if (a === 't') openTool(b); else if (a === 'tab') activate_(+b); else if (a === 'm') menuTun(b);
+    else if (b === 'teilen') teilenNeu(); else if (b === 'zurueck') reopen(); else if (b === 'stumm') { const an = tabs.some((t) => t.view && t.audible && !t.muted); tabs.forEach((t) => { if (t.view && t.kind !== 'dash') { t.muted = an; t.view.webContents.setAudioMuted(an); } }); pushState(); }
   }
 
   /* ---------- Tropfen „Nachrichten anzeigen“: löst sich beim Öffnen aus der Adressleiste ---------- */
@@ -1341,8 +1450,8 @@ function createBrowser(d) {
     allViews: () => [win.webContents, pop.webContents].concat(tabs.filter((t) => t.view && t.kind !== 'web').map((t) => t.view.webContents)),
     setAdblock,
     clearData,
-    dropPruefen, openTool, filmEins,
-    update: (u) => win.webContents.send('b:update', u),
+    dropPruefen, openTool, filmUpdate,
+    update: (u) => { win.webContents.send('b:update', u); altU = u; altPruefen(); },
     resetPerms() { perms = {}; writeJson('permissions.json', perms); win.webContents.send('b:toast', 'Alle Erlaubnisse zurückgesetzt'); },
     clearHistory(tage) { clearTimeout(histT); const ab = tage ? Date.now() - tage * 864e5 : Infinity; history = history.filter((h) => h.t >= ab); writeJson('history.json', history); },
     sleepAll() { tabs.forEach((x) => { if (x.id !== activeId) sleep(x); }); },

@@ -40,7 +40,8 @@
     const now = new Date();
     const h = now.getHours();
     const hello = h >= 5 && h < 11 ? 'Guten Morgen' : h >= 11 && h < 18 ? 'Guten Tag' : h >= 18 && h < 22 ? 'Guten Abend' : 'Gute Nacht';
-    $('clock').textContent = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    // Nur die Ziffer, die sich ändert, klappt um
+    const neu = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }), da = [...$('clock').children]; if (da.length !== neu.length) $('clock').replaceChildren(...[...neu].map((c) => el('span', null, c))); else [...neu].forEach((c, i) => { if (da[i].textContent !== c) { const n = el('span', 'dreh', c); da[i].replaceWith(n); } });
     $('greet').textContent = name ? `${hello}, ${name}` : hello;
     clearTimeout(timer);
     timer = setTimeout(tick, 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 20);
