@@ -976,7 +976,7 @@ function saveNotes(list, melden) {
   if (melden) { const wc = dashWC(); if (wc) wc.send('notes:changed'); } // Dashboard zeigt es gleich mit
 }
 
-ipcMain.on('dash:tool', (e, kind) => { if (browser && dashWC() === e.sender && ['speed', 'build', 'weather', 'news', 'dienste', 'zeit', 'neu'].includes(kind)) browser.openTool(kind); });
+ipcMain.on('dash:tool', (e, kind) => { if (browser && dashWC() === e.sender && ['speed', 'build', 'weather', 'news', 'dienste', 'zeit', 'neu', 'alle', 'bib', 'klang', 'skizze', 'tag', 'lesen', 'funde'].includes(kind)) browser.openTool(kind); });
 
 /* ---------------- Entwicklermodus ---------------- */
 
