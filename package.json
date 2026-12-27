@@ -1,7 +1,7 @@
 {
   "name": "dashos",
   "productName": "DashOS",
-  "version": "1.0.0",
+  "version": "1.1.0-beta.1",
   "description": "DashOS – dein eigenes Dashboard mit flüssigem Mini-Dock",
   "main": "main.js",
   "author": "DashOS",
@@ -54,7 +54,7 @@
     "publish": [
       {
         "provider": "github",
-        "releaseType": "release"
+        "releaseType": "prerelease"
       }
     ],
     "extraResources": [
