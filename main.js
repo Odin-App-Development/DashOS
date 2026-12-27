@@ -109,6 +109,7 @@ const DEFAULTS = {
   lyrics: false,
   onboarded: false,
   dev: false,
+  vorab: false, // Vorabversionen laden, nur im Entwicklermodus
   devStart: false,
   taskbarMode: 'windows', // 'windows' | 'win11' | 'own'
   barPins: [],
@@ -874,10 +875,28 @@ function setUpdate(status, extra) {
   if (browser) browser.update(updateState);
 }
 
+/* Vorabversionen: nur im Entwicklermodus und nur, wenn dort eingeschaltet.
+   GitHub nennt normalen Nutzern nie eine Vorabversion, deshalb wird sie hier gezielt gesucht. */
+const REPO_URL = { owner: 'Odin-App-Development', repo: 'DashOS' };
+let vorabQuelle = false;
+const vorabAn = () => !!(settings.dev && settings.vorab);
+async function neuesteVersion() {
+  const r = await fetch(`https://api.github.com/repos/${REPO_URL.owner}/${REPO_URL.repo}/releases?per_page=30`, { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error('GitHub antwortet mit ' + r.status);
+  const V = autoUpdater.currentVersion.constructor;
+  const l = (await r.json()).filter((x) => !x.draft && /^v\d+\.\d+\.\d+(-[0-9a-z.]+)?$/i.test(x.tag_name) && x.assets.some((a) => a.name === 'latest.yml')).map((x) => ({ tag: x.tag_name, v: new V(x.tag_name.slice(1)) }));
+  return l.sort((a, b) => b.v.compare(a.v))[0] || null;
+}
+async function quelleWaehlen() {
+  const neu = vorabAn() ? await neuesteVersion() : null;
+  if (neu) { autoUpdater.setFeedURL({ provider: 'generic', url: `https://github.com/${REPO_URL.owner}/${REPO_URL.repo}/releases/download/${neu.tag}`, channel: 'latest' }); vorabQuelle = true; }
+  else if (vorabQuelle) { autoUpdater.setFeedURL({ provider: 'github', ...REPO_URL }); vorabQuelle = false; }
+}
+
 function checkUpdates() {
   if (liveApp.zip()) { if (liveApp.jetzt) liveApp.jetzt(); return; }
-  if (!autoUpdater || !app.isPackaged || updateState.status === 'ready') return;
-  autoUpdater.checkForUpdates().catch((e) => { log('Update-Prüfung:', e && e.message); setUpdate('error'); });
+  if (!autoUpdater || !app.isPackaged || updateState.status === 'ready' || updateState.status === 'downloading') return;
+  quelleWaehlen().then(() => autoUpdater.checkForUpdates()).catch((e) => { log('Update-Prüfung:', e && e.message); setUpdate('error'); });
 }
 
 function setupUpdates() {
@@ -994,11 +1013,17 @@ ipcMain.handle('dev:unlock', (_e, pw) => {
 });
 ipcMain.handle('dev:lock', () => {
   settings.dev = false;
+  settings.vorab = false;
   saveSettings();
   applyStartShortcut();
   return publicSettings();
 });
 const isDev = () => !!settings.dev;
+ipcMain.handle('dev:vorab', (e, an) => {
+  if (!devOk(e)) return null;
+  if (typeof an === 'boolean') { settings.vorab = an; saveSettings(); log('Vorabversionen', an ? 'an' : 'aus'); if (an) checkUpdates(); }
+  return { an: vorabAn(), geht: !liveApp.zip(), version: app.getVersion() };
+});
 const startAllowed = () => !!settings.extras && ((isDev() && settings.devStart) || settings.taskbarMode === 'own');
 function winByName(name) {
   if (name === 'dashboard') return dashWC() ? { webContents: dashWC(), isDestroyed: () => dashWC().isDestroyed() } : null;
