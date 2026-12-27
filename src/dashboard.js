@@ -1078,6 +1078,13 @@ $('dvHelpersBtn').addEventListener('click', () => { api.send('dev:restartHelpers
 $('dvFolder').addEventListener('click', () => api.send('dev:folder'));
 $('dvLog').addEventListener('click', () => api.send('log:open'));
 $('dvUpdate').addEventListener('click', () => api.send('update:check'));
+async function vorab(an) {
+  const o = await Promise.resolve(api.invoke('dev:vorab', an)).catch(() => null); if (!o) return;
+  $('dvVorab').classList.toggle('on', o.an); $('dvVorab').setAttribute('aria-checked', String(o.an)); $('dvVorab').disabled = !o.geht;
+  $('dvVorabT').textContent = !o.geht ? 'Geht nur mit dem installierten DashOS, nicht mit der Fassung ohne Installation.' : o.an ? `An. Du hast v${o.version}, neue Testversionen laden sich von selbst.` : 'Lädt neue Testversionen direkt hier. Sie können Fehler haben.';
+}
+$('dvVorab').addEventListener('click', () => vorab($('dvVorab').getAttribute('aria-checked') !== 'true'));
+new MutationObserver(() => { if (document.querySelector('.page[data-page=dev]').classList.contains('active')) vorab(); }).observe(document.querySelector('.page[data-page=dev]'), { attributes: true, attributeFilter: ['class'] });
 $('devStartSw').addEventListener('click', () => set({ devStart: !settings.devStart }));
 async function devLogout() {
   const s = await api.invoke('dev:lock');
