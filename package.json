@@ -9,19 +9,20 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win --publish never",
-    "release": "electron-builder --win --publish always"
+    "release": "electron-builder --win --publish always",
+    "teile": "npx esbuild@0.28.2 src/vendor/teile/quelle.js --bundle --platform=node --target=node20 --minify --legal-comments=eof --outfile=src/vendor/teile/teile.js"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",
-    "electron-updater": "^6.3.9",
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "github:castlabs/electron-releases#v33.4.11+wvcus",
+    "electron-builder": "^25.1.8",
     "imapflow": "^2.15.2",
     "mailparser": "^3.15.15",
     "nodemailer": "^11.4.1",
     "qrcode-generator": "^2.0.4"
-  },
-  "devDependencies": {
-    "electron": "github:castlabs/electron-releases#v33.4.11+wvcus",
-    "electron-builder": "^25.1.8"
   },
   "build": {
     "appId": "de.dashos.app",

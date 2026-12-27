@@ -74,7 +74,7 @@ body.full { display: none; }
 .newtab { -webkit-app-region: no-drag; width: 30px; height: 30px; margin: 0 6px 2px; border-radius: 10px; display: grid; place-items: center; flex: none; transition: background .2s, transform .4s var(--open); }
 .newtab:hover { background: rgba(255,255,255,.08); }
 .newtab:active { transform: scale(.85) rotate(90deg); }
-.newtab svg { width: 16px; height: 16px; }
+.newtab svg { width: 20px; height: 20px; }
 
 .winbtns { display: flex; gap: 4px; padding: 0 8px; align-self: center; -webkit-app-region: no-drag; }
 .winbtns button { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; transition: background .2s, transform .4s var(--open); }
@@ -87,7 +87,7 @@ body.full { display: none; }
 .tb { position: relative; height: 32px; min-width: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 7px; flex: none; transition: background .2s, transform .4s var(--open), opacity .2s; }
 .tb:hover { background: rgba(255,255,255,.08); }
 .tb:active { transform: scale(.88); transition-duration: .08s; }
-.tb svg { width: 17px; height: 17px; }
+.tb svg { width: 21px; height: 21px; } #reload svg { width: 18px; height: 18px; }
 .tb:disabled { opacity: .3; pointer-events: none; }
 .tb .ic-stop { display: none; }
 .loading #reload .ic-stop { display: block; }
@@ -188,3 +188,5 @@ html, body, .tools, .strip { transition: background-color .6s var(--soft); } htm
 body.teil, html:has(body.teil) { height: 100vh; } .teiler { position: fixed; top: 84px; bottom: 0; width: 10px; margin-left: -5px; display: grid; place-items: center; cursor: col-resize; background: var(--ink); -webkit-app-region: no-drag; z-index: 5; } .teiler i { width: 4px; height: 46px; border-radius: 2px; background: rgba(255,255,255,.35); transition: height .4s var(--open), background .2s; } .teiler:hover i, .teiler:focus-visible i, .teiler.zieht i { height: 96px; background: var(--akz); } .teiler:focus-visible { outline: 0; }
 #teil.an svg { stroke: var(--akz); } #shield.klick { animation: huepf .6s var(--open); } @keyframes huepf { 40% { transform: scale(1.350) rotate(-10deg); } } @media (max-width: 1040px) { #alle, #teil { display: none; } }
 .tropf u { background: var(--akz); } .tb.upd.da { background: var(--akz); }
+
+#shield svg, #notiz svg { width: 19px; height: 19px; color: var(--muted); } #back svg, #fwd svg { width: 19px; height: 19px; } #teil.an svg { color: var(--akz); }
