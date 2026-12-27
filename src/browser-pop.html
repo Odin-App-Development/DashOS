@@ -37,13 +37,22 @@ svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; s
 .k-suggest .url { flex: 0 1 45%; font-size: 12px; }
 .k-suggest .main { flex: 0 1 auto; }
 .k-ctx { padding: 3px; }
-.k-menu { padding: 4px; }
-.zoom { padding-right: 3px; }
-.zoom .val { width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; flex: none; }
-.tile { height: 52px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 11px; }
-.tile:hover { background: rgba(255,255,255,.07); }
-.tile svg { color: #8b8d94; }
+.k-menu { padding: 0; }
+/* Menü: oben vier große Knöpfe, darunter wenige Zeilen, der Rest liegt eine Ebene tiefer */
+.pages { position: relative; overflow: hidden; }
+.pg { padding: 6px; width: 100%; }
+.pg .row { height: 38px; font-size: 13.5px; }
+.pg .row > .go { width: 14px; height: 14px; margin-left: auto; opacity: .7; }
+.pg-head { display: flex; align-items: center; gap: 4px; height: 40px; font-size: 14px; font-weight: 600; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 4px; }
+.tile { height: 62px; min-width: 0; border-radius: 14px; background: rgba(255,255,255,.06); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 11px; font-weight: 550; transition: background .12s, transform .35s cubic-bezier(.2,1.3,.3,1); }
+.tile:hover { background: rgba(255,255,255,.12); }
+.tile:active, .pg .row:active { transform: scale(.96); }
+.tile svg { width: 19px; height: 19px; }
+.zoom { padding-right: 0; }
+.zoom:hover { background: none; }
+.zoom .val { min-width: 52px; height: 28px; border-radius: 9px; text-align: center; font-variant-numeric: tabular-nums; }
+.zoom .val:hover { background: rgba(255,255,255,.09); }
 .switch { width: 30px; height: 18px; border-radius: 9px; background: rgba(255,255,255,.14); flex: none; position: relative; transition: background .18s; }
 .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #f5f5f7; transition: transform .25s cubic-bezier(.2,1.3,.3,1), background .18s; }
 [aria-checked="true"] .switch { background: #f5f5f7; }
@@ -65,13 +74,24 @@ svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; s
 .k-shield .row { margin: 0 -8px; width: calc(100% + 16px); height: 42px; }
 .alpha { padding: 1px 7px; border-radius: 7px; background: #2f6bff; color: #fff; font-size: 10.5px; font-weight: 700; }
 
-.list { padding: 0 4px 4px; }
-.dl { display: flex; align-items: center; gap: 11px; padding: 0 6px 0 11px; min-height: 52px; border-radius: 12px; }
-.dl:hover { background: rgba(255,255,255,.07); }
-.dl > svg { color: #8b8d94; width: 20px; height: 20px; }
-.dl .sub { font-size: 11.5px; color: #8b8d94; margin-top: 1px; font-variant-numeric: tabular-nums; }
-.bar { height: 3px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; margin-top: 5px; }
-.bar i { display: block; height: 100%; background: #f5f5f7; border-radius: 3px; }
+.list { padding: 0 6px 6px; }
+.dl-head { display: flex; align-items: center; gap: 2px; padding: 8px 8px 4px 16px; flex: none; }
+.dl-head h1 { flex: 1; font-size: 15px; font-weight: 600; }
+.dl { position: relative; display: flex; align-items: center; gap: 12px; padding: 0 6px 0 8px; height: 58px; border-radius: 14px; transition: background .12s; }
+.dl:hover, .dl:focus-within { background: rgba(255,255,255,.07); }
+.dl:focus-visible { outline: 1.5px solid rgba(255,255,255,.35); outline-offset: -2px; }
+.dl .nm { font-weight: 550; }
+.dl .sub { font-size: 12px; color: #a2a4ab; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.dl.bad .sub { color: #ff9a92; }
+.dl .acts { display: flex; }
+.dl.ok .acts, .dl.bad .acts { opacity: 0; transition: opacity .12s; }
+.dl:hover .acts, .dl:focus-within .acts { opacity: 1; }
+.ty { position: relative; width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.08); font-size: 10px; font-weight: 700; letter-spacing: .01em; }
+.busy .ty { border-radius: 50%; background: none; }
+.ty .ring { position: absolute; inset: 0; width: 38px; height: 38px; transform: rotate(-90deg); stroke-width: 3; stroke: #4c8dff; }
+.ty .ring circle:first-child { stroke: rgba(255,255,255,.12); }
+.ty .ring circle:last-child { stroke-dasharray: 100; transition: stroke-dashoffset .4s linear; }
+.dl:not(.busy) .ring { display: none; }
 
 .search { display: flex; align-items: center; gap: 10px; margin: 8px 8px 4px; padding: 0 12px; height: 38px; flex: none; border-radius: 12px; background: rgba(255,255,255,.06); }
 .search svg { color: #8b8d94; }
@@ -158,7 +178,7 @@ if (!window.dash) {
     group: { id: 'g1', name: 'Schule', color: '#4ed6a0', colors: ['#2f6bff', '#3cc8f0', '#4ed6a0', '#ff9d42', '#ff6fa5', '#9a7bff'], count: 3 },
     shield: { host: 'beispiel.de', count: 14, adblock: true },
     menu: { zoom: 1, adblock: true, dev: true, bookmarks: sites.slice(0, 4) },
-    downloads: { list: [{ id: 1, name: 'DashOS-Setup-2.0.exe', total: 80e6, got: 12.4e6, state: 'progressing' }, { id: 2, name: 'Urlaubsfotos aus dem sehr langen Sommer 2026.zip', total: 80e6, got: 80e6, state: 'completed' }, { id: 3, name: 'video.mp4', total: 5e8, got: 1e7, state: 'cancelled' }] },
+    downloads: { list: [{ id: 1, name: 'DashOS-Setup-2.0.exe', total: 80e6, got: 22.4e6, state: 'progressing', rate: 4e6 }, { id: 2, name: 'Urlaubsfotos aus dem sehr langen Sommer 2026.zip', total: 80e6, got: 80e6, state: 'completed', host: 'beispiel.de' }, { id: 3, name: 'video.mp4', total: 5e8, got: 1e7, state: 'cancelled', url: 'https://beispiel.de/video.mp4' }] },
     history: { list: sites },
     find: {},
     perm: { origin: 'https://meet.google.com', label: 'Kamera/Mikrofon' },
@@ -167,7 +187,7 @@ if (!window.dash) {
   const kind = new URLSearchParams(location.search).get('kind');
   document.body.style.background = '#9a9ba0';
   addEventListener('DOMContentLoaded', () => {
-    if (demo[kind]) { emit('pop:show', { kind, ...demo[kind] }); if (kind === 'find') emit('find:result', { n: 3, total: 12 }); return; }
+    if (demo[kind]) { emit('pop:show', { kind, anker: ['menu', 'downloads', 'shield'].includes(kind) ? innerWidth - 30 : null, ...demo[kind] }); if (kind === 'find') emit('find:result', { n: 3, total: 12 }); return; }
     for (const k of Object.keys(demo)) {
       const a = document.createElement('a');
       a.href = '?kind=' + k; a.textContent = k;
@@ -213,6 +233,12 @@ const P = {
   up: '<path d="m6 15 6-6 6 6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  pause: '<path d="M9 6v12M15 6v12"/>',
+  play: '<path d="M8 5.500v13l10-6.500z"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  left: '<path d="m15 6-6 6 6 6"/>',
+  apps: '<rect x="4" y="4" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="2"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="2"/>',
+  more: '<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>'
 };
 function icon(n) {
@@ -349,6 +375,40 @@ dash.on('ai:done', (r) => {
 });
 
 /* ---------- Ansichten ---------- */
+const FEDER = 'cubic-bezier(.16,1,.3,1)';
+let menuZurueck = null, dlUI = null;
+const num = (n) => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+const size = (b) => (b >= 1e9 ? num(b / 1e9) + ' GB' : b >= 1e6 ? num(b / 1e6) + ' MB' : num(Math.ceil((b || 0) / 1e3)) + ' KB');
+const rest = (s) => (s < 60 ? 'noch ' + Math.max(1, Math.round(s)) + ' Sek.' : s < 3600 ? 'noch ' + Math.round(s / 60) + ' Min.' : 'noch ' + num(s / 3600) + ' Std.');
+function dlZeile(x) {
+  const ext = (x.name.match(/\.([a-z0-9]{1,4})$/i) || [])[1];
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ring.setAttribute('viewBox', '0 0 38 38'); ring.setAttribute('class', 'ring'); ring.setAttribute('aria-hidden', 'true');
+  ring.innerHTML = '<circle cx="19" cy="19" r="17"/><circle cx="19" cy="19" r="17" pathLength="100"/>';
+  const ty = el('span', { class: 'ty' }, ring, el('span', null)), txt = ty.lastChild;
+  const sub = el('div', { class: 'sub cut' }), acts = el('div', { class: 'acts' });
+  const e = el('div', { class: 'dl' }, ty, el('div', { class: 'grow' }, el('div', { class: 'cut nm', title: x.name }, x.name), sub), acts);
+  const stopp = (n, t, was) => iconBtn(n, t, (ev) => { ev.stopPropagation(); act(was, x.id); });
+  e.addEventListener('click', () => { if (e.classList.contains('ok')) act('dl-open', x.id); });
+  e.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target === e) e.click(); });
+  let art = '';
+  return { e, neu(x) {
+    const busy = x.state === 'progressing', ok = x.state === 'completed', zustand = busy ? (x.paused ? 'pause' : 'laeuft') : x.state;
+    if (zustand !== art) {
+      art = zustand;
+      e.className = 'dl ' + (busy ? 'busy' : ok ? 'ok' : 'bad');
+      if (ok) e.tabIndex = 0; else e.removeAttribute('tabindex');
+      acts.replaceChildren(...(busy ? [x.paused ? stopp('play', 'Weiter laden', 'dl-resume') : stopp('pause', 'Pause', 'dl-pause'), stopp('x', 'Abbrechen', 'dl-cancel')]
+        : ok ? [stopp('folder', 'Im Ordner zeigen', 'dl-show'), stopp('x', 'Aus der Liste nehmen', 'dl-forget')]
+          : [x.url && stopp('reset', 'Nochmal versuchen', 'dl-retry'), stopp('x', 'Aus der Liste nehmen', 'dl-forget')].filter(Boolean)));
+    }
+    const p = busy && x.total ? Math.min(100, x.got / x.total * 100) : 0;
+    ring.lastChild.style.strokeDashoffset = 100 - p;
+    txt.textContent = busy ? (x.total ? Math.round(p) + '%' : '…') : (ext || 'Datei').toUpperCase();
+    sub.textContent = busy ? (x.paused ? 'Pausiert · ' : '') + size(x.got) + (x.total ? ' von ' + size(x.total) : '') + (!x.paused && x.rate && x.total ? ' · ' + rest((x.total - x.got) / x.rate) : '')
+      : ok ? (x.weg ? 'Datei gibt es nicht mehr' : size(x.total || x.got) + (x.host ? ' · ' + x.host : '')) : x.state === 'cancelled' ? 'Abgebrochen' : 'Hat nicht geklappt';
+  } };
+}
 let sugItems = [], sugQuery = '';
 const views = {
   suggest(d) {
@@ -417,70 +477,85 @@ const views = {
   },
 
   menu(d) {
-    const list = el('div', { class: 'scroll' });
     const send = (id) => act('menu', id);
     const row = (ic, label, id) => btn('row', () => send(id), ic === 'claude' ? claudeIcon() : icon(ic), el('span', { class: 'cut' }, label));
-    const sep = () => el('div', { class: 'sep' });
+    const mehr = (ic, label, seite) => { const g = icon('right'); g.classList.add('go'); const b = btn('row', () => zu(seite, 1, b), ic === 'claude' ? claudeIcon() : icon(ic), el('span', { class: 'cut' }, label), g); b.setAttribute('aria-haspopup', 'menu'); return b; };
+    const tile = (ic, label, id) => btn('tile', () => send(id), icon(ic), el('span', { class: 'cut' }, label));
 
     // main liefert den Zoom als Faktor (1 = 100 %)
-    let zoom = Math.round(d.zoom > 10 ? d.zoom : (d.zoom || 1) * 100);
-    const val = el('span', { class: 'val' }, zoom + ' %');
+    let zoom = Math.round((d.zoom || 1) * 100);
+    const val = btn('val', () => setZoom(Math.round((d.grund || 1) * 100), 'zoomreset'), zoom + ' %');
+    val.title = 'Zoom zurücksetzen';
     const setZoom = (z, id) => { zoom = Math.max(30, Math.min(300, z)); val.textContent = zoom + ' %'; send(id); };
     const zoomRow = el('div', { class: 'row zoom' }, icon('search'), el('span', { class: 'grow' }, 'Zoom'),
       iconBtn('minus', 'Verkleinern', () => setZoom(zoom - 10, 'zoomout')), val,
-      iconBtn('plus', 'Vergrößern', () => setZoom(zoom + 10, 'zoomin')),
-      iconBtn('reset', 'Zurücksetzen', () => setZoom(100, 'zoomreset')));
-
-    const tile = (ic, label, id) => btn('tile', () => send(id), icon(ic), el('span', null, label));
+      iconBtn('plus', 'Vergrößern', () => setZoom(zoom + 10, 'zoomin')));
     const ad = btn('row', () => { ad.setAttribute('aria-checked', String(ad.getAttribute('aria-checked') !== 'true')); send('adblock'); },
       icon('shield'), el('span', { class: 'grow' }, 'Werbeblocker'), el('span', { class: 'switch' }));
     ad.setAttribute('role', 'switch');
     ad.setAttribute('aria-checked', String(!!d.adblock));
 
-    list.append(
-      row('plus', 'Neuer Tab', 'newtab'), row('mask', 'Neuer Inkognito-Tab', 'privat'), row('claude', 'Claude öffnen', 'claude'), row('lines', 'Seite zusammenfassen', 'summarize'), row('claude', 'Meine Claude-Artifacts', 'artifacts'),
-      sep(), row('news', 'Nachrichten', 'news'), row('weather', 'Wetter', 'weather'), row('speed', 'Speedtest', 'speed'), btn('row', () => send('build'), icon('site'), el('span', { class: 'grow' }, 'Webseitenbauer'), el('span', { class: 'alpha' }, 'Alpha')),
-      sep(), zoomRow, sep(),
-      el('div', { class: 'tiles' }, tile('search', 'Suchen', 'find'), tile('history', 'Verlauf', 'history'), tile('download', 'Downloads', 'downloads'), tile('print', 'Drucken', 'print')),
-      sep(), ad, row('moon', 'Alle Tabs schlafen legen', 'sleepall'), row('trash', 'Browserdaten löschen', 'clear'),
-      ...(d.dev ? [row('code', 'Entwicklertools', 'devtools')] : []),
-      row('settings', 'Einstellungen', 'settings'));
-    if (d.bookmarks && d.bookmarks.length) {
-      list.append(sep(), el('div', { class: 'label' }, 'Lesezeichen'),
-        ...d.bookmarks.map((b) => btn('row', () => act('menu', 'bm', b.url), favicon(b.url), el('span', { class: 'cut' }, b.title || hostOf(b.url) || b.url))));
-    }
-    panel.replaceChildren(list);
+    const bms = d.bookmarks || [];
+    const seiten = {
+      start: () => [el('div', { class: 'tiles' }, tile('plus', 'Neuer Tab', 'newtab'), tile('mask', 'Inkognito', 'privat'), tile('history', 'Verlauf', 'history'), tile('download', 'Downloads', 'downloads')),
+        zoomRow, row('search', 'Auf Seite suchen', 'find'), bms.length > 0 && mehr('bookmark', 'Lesezeichen', 'lesezeichen'),
+        mehr('claude', 'Claude', 'claude'), mehr('apps', 'DashOS-Apps', 'apps'), mehr('more', 'Mehr', 'mehr'), row('settings', 'Einstellungen', 'settings')],
+      claude: () => ['Claude', row('claude', 'Claude öffnen', 'claude'), row('lines', 'Seite zusammenfassen', 'summarize'), row('apps', 'Meine Artifacts', 'artifacts')],
+      apps: () => ['DashOS-Apps', row('news', 'Nachrichten', 'news'), row('weather', 'Wetter', 'weather'), row('speed', 'Speedtest', 'speed'), btn('row', () => send('build'), icon('site'), el('span', { class: 'grow' }, 'Webseitenbauer'), el('span', { class: 'alpha' }, 'Alpha'))],
+      mehr: () => ['Mehr', ad, row('print', 'Drucken', 'print'), row('moon', 'Alle Tabs schlafen legen', 'sleepall'), d.dev && row('code', 'Entwicklertools', 'devtools'), row('trash', 'Browserdaten löschen', 'clear')],
+      lesezeichen: () => ['Lesezeichen', ...bms.map((b) => btn('row', () => act('menu', 'bm', b.url), favicon(b.url), el('span', { class: 'cut' }, b.title || hostOf(b.url) || b.url)))]
+    };
+    const box = el('div', { class: 'pages' });
+    let jetzt = null, her = null;
+    const bau = (n) => {
+      const [kopf, ...rest] = seiten[n]();
+      const zurueck = typeof kopf === 'string' && el('div', { class: 'pg-head' }, iconBtn('left', 'Zurück', () => zu('start', -1)), kopf);
+      return el('div', { class: 'pg' }, zurueck || kopf, ...rest.filter(Boolean));
+    };
+    // Seiten schieben sich wie bei iOS übereinander, die Höhe läuft mit
+    const zu = (n, dir, von) => {
+      const alt = jetzt, h0 = box.offsetHeight, neu = bau(n), tasten = document.activeElement && document.activeElement.matches(':focus-visible');
+      if (von) her = [...alt.querySelectorAll('.row')].indexOf(von);
+      jetzt = neu; menuZurueck = n === 'start' ? null : () => zu('start', -1);
+      box.append(neu);
+      const h1 = neu.offsetHeight;
+      const ziel = dir < 0 ? neu.querySelectorAll('.row')[her] : neu.querySelector('.icon');
+      if (tasten && ziel) ziel.focus();
+      if (reduced.matches) { alt.remove(); return; }
+      const o = { duration: 420, easing: FEDER };
+      [alt, neu].forEach((e) => { e.style.position = 'absolute'; e.style.top = 0; e.inert = e === alt; });
+      box.style.height = h1 + 'px';
+      box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], o);
+      alt.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${dir * -34}%)`, opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).onfinish = () => alt.remove();
+      neu.animate([{ transform: `translateX(${dir * 60}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], o).onfinish = () => { if (jetzt === neu) { neu.style.position = ''; box.style.height = ''; } };
+    };
+    menuZurueck = null;
+    jetzt = bau('start'); box.append(jetzt);
+    panel.replaceChildren(el('div', { class: 'scroll' }, box));
   },
 
-  downloads(d) {
-    const num = (n) => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
-    const size = (b) => (b >= 1e9 ? num(b / 1e9) + ' GB' : b >= 1e6 ? num(b / 1e6) + ' MB' : num(Math.ceil((b || 0) / 1e3)) + ' KB');
+  downloads(d, again) {
     const items = d.list || [];
-    const head = el('div', { class: 'head' }, 'Downloads');
-    if (!items.length) { panel.replaceChildren(head, el('div', { class: 'empty' }, icon('download'), el('span', null, 'Noch keine Downloads'))); return; }
-    const list = el('div', { class: 'scroll list' });
-    for (const x of items) {
-      const busy = x.state === 'progressing';
-      const sub = busy ? size(x.got) + (x.total ? ' von ' + size(x.total) : '')
-        : x.state === 'completed' ? 'Fertig · ' + size(x.total || x.got)
-          : x.state === 'cancelled' ? 'Abgebrochen' : 'Unterbrochen';
-      const info = el('div', { class: 'grow' }, el('div', { class: 'cut', title: x.name }, x.name), el('div', { class: 'sub' }, sub));
-      if (busy) {
-        const i = el('i');
-        i.style.width = (x.total ? Math.min(100, x.got / x.total * 100) : 0) + '%';
-        info.append(el('div', { class: 'bar' }, i));
-      }
-      const row = el('div', { class: 'dl' }, icon('file'), info,
-        iconBtn('folder', 'Im Ordner zeigen', (e) => { e.stopPropagation(); act('dl-show', x.id); }),
-        busy && iconBtn('x', 'Abbrechen', (e) => { e.stopPropagation(); act('dl-cancel', x.id); }));
-      if (x.state === 'completed') {
-        row.tabIndex = 0;
-        row.addEventListener('click', () => act('dl-open', x.id));
-        row.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === row) act('dl-open', x.id); });
-      }
-      list.append(row);
+    if (!again || !dlUI) {
+      dlUI = { rows: new Map(), list: el('div', { class: 'scroll list' }), leeren: iconBtn('trash', 'Liste leeren (Dateien bleiben)', () => act('dl-clear')) };
+      panel.replaceChildren(el('div', { class: 'dl-head' }, el('h1', null, 'Downloads'), iconBtn('folder', 'Download-Ordner öffnen', () => act('dl-folder')), dlUI.leeren), dlUI.list);
     }
-    panel.replaceChildren(head, list);
+    const u = dlUI, h0 = panel.offsetHeight;
+    u.leeren.hidden = !items.some((x) => x.state !== 'progressing');
+    // Zeilen bleiben stehen und ändern nur ihren Inhalt: nichts flackert, kein Klick geht verloren
+    const da = new Set(items.map((x) => x.id));
+    for (const [id, z] of u.rows) if (!da.has(id)) { z.e.remove(); u.rows.delete(id); }
+    items.forEach((x, i) => {
+      let z = u.rows.get(x.id);
+      if (!z) { z = dlZeile(x); u.rows.set(x.id, z); }
+      if (u.list.children[i] !== z.e) u.list.insertBefore(z.e, u.list.children[i] || null);
+      z.neu(x);
+    });
+    let leer = u.list.querySelector('.empty');
+    if (!items.length && !leer) { leer = el('div', { class: 'empty' }, icon('download'), el('span', null, 'Noch keine Downloads')); leer.style.height = '130px'; u.list.append(leer); }
+    if (items.length && leer) leer.remove();
+    const h1 = panel.offsetHeight;
+    if (again && !reduced.matches && Math.abs(h1 - h0) > 2) panel.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 380, easing: FEDER });
   },
 
   history(d) {
@@ -563,37 +638,52 @@ const views = {
 };
 
 /* ---------- Öffnen und Schließen ---------- */
+// Wächst wie bei iOS federnd aus dem Knopf heraus und zieht sich beim Schließen dorthin zurück
+const SPRING = 'linear(0, .009, .035 2.100%, .141 4.400%, .723 12.900%, .938 16.700%, 1.017, 1.050 22.700%, 1.057 25%, 1.047 28.400%, 1.012 37.300%, 1 43.500%, .996 52%, 1)';
+let anker = null, inhalt = [];
 function play(opening) {
   if (anim) anim.cancel();
+  inhalt.forEach((a) => a.cancel()); inhalt = [];
   if (reduced.matches) { anim = null; panel.classList.toggle('on', opening); return; }
   panel.classList.add('on');
+  const gross = ['menu', 'downloads', 'shield', 'history', 'group'].includes(kind);
+  panel.style.transformOrigin = gross && anker != null ? `${anker - panel.offsetLeft}px -14px` : '50% 0';
   if (opening) {
-    anim = panel.animate([
-      { opacity: 0, transform: 'scale(.93,.86)', clipPath: 'inset(-60px -60px 100% -60px round 18px)' },
-      { opacity: 1, offset: .35 },
-      { opacity: 1, transform: 'none', clipPath: 'inset(-60px -60px -60px -60px round 18px)' }
-    ], { duration: 450, easing: 'cubic-bezier(.2,1.12,.3,1)' });
+    if (gross) {
+      anim = panel.animate([{ transform: 'scale(.12,.06)', borderRadius: '60px' }, { transform: 'none', borderRadius: '18px' }], { duration: 760, easing: SPRING });
+      inhalt.push(panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 110, easing: 'ease-out' }));
+      for (const c of panel.children) inhalt.push(c.animate([{ opacity: 0 }, { opacity: 0, offset: .25 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }));
+    } else {
+      anim = panel.animate([{ opacity: 0, transform: 'scale(.94,.9)' }, { opacity: 1, offset: .3 }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.12,.3,1)' });
+    }
   } else {
-    anim = panel.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97,.95)' }], { duration: 150, easing: 'ease-in', fill: 'forwards' });
+    anim = panel.animate([{ opacity: 1, transform: 'none' }, { opacity: gross ? .9 : 0, offset: .6 }, { opacity: 0, transform: gross ? 'scale(.16,.08)' : 'scale(.97,.95)' }], { duration: gross ? 210 : 150, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
     const a = anim;
     a.onfinish = () => { if (anim === a && !open) { panel.classList.remove('on'); a.cancel(); } };
   }
 }
+// Klick neben das Popup schließt es
+document.addEventListener('pointerdown', (e) => { if (open && !panel.contains(e.target)) close(); });
 
 dash.on('pop:show', (d) => {
   if (!d || !views[d.kind]) return;
   // Gleiches Popup noch offen (z. B. neue Vorschläge): ohne Animation aktualisieren
   const again = open && kind === d.kind;
-  if (!again) { kind = d.kind; rows = []; sel = -1; sugQuery = ''; }
+  if (!again) { kind = d.kind; rows = []; sel = -1; sugQuery = ''; dlUI = null; menuZurueck = null; anker = d.anker == null ? null : d.anker; }
   open = true;
   panel.className = 'k-' + kind + (panel.classList.contains('on') ? ' on' : '');
   panel.setAttribute('aria-label', { suggest: 'Vorschläge', ctx: 'Kontextmenü', menu: 'Menü', group: 'Tab-Gruppe', shield: 'Werbeblocker', downloads: 'Downloads', history: 'Verlauf', find: 'Suchen', perm: 'Berechtigung', ai: 'Antwort von Claude' }[kind]);
   if (!again && document.activeElement) document.activeElement.blur();
   panel.classList.add('on'); // vor dem Rendern sichtbar, sonst greift focus() nicht
+  // Der Platz steht von Anfang an fest, das Fenster selbst ist nur so hoch wie sein Inhalt
+  const frei = ['menu', 'downloads', 'shield', 'group'].includes(kind);
+  panel.style.bottom = frei ? 'auto' : ''; panel.style.maxHeight = frei ? 'calc(100% - 8px)' : '';
+  if (!again) panel.style.left = d.luft ? d.luft + 4 + 'px' : ''; // links etwas Luft, damit das Federn nicht abgeschnitten wird
   views[kind](d, again);
   if (!again) play(true);
   // Höhe an den Inhalt anpassen (kein leerer Platz unten)
   if (kind === 'ai') { aiSize(); return; }
+  if (frei) return;
   requestAnimationFrame(() => { panel.style.bottom = 'auto'; const h = Math.ceil(panel.offsetHeight + 8); panel.style.bottom = ''; if (h && Math.abs(h - innerHeight) > 4) dash.send('pop:size', h); });
 });
 
@@ -615,7 +705,14 @@ dash.on('find:result', (r) => {
 
 addEventListener('keydown', (e) => {
   if (!open || kind === 'suggest') return;
-  if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+  if (e.key === 'Escape') { e.preventDefault(); if (kind === 'menu' && menuZurueck) menuZurueck(); else close(); return; }
+  if (kind === 'menu' && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || (e.key === 'ArrowLeft' && menuZurueck))) {
+    e.preventDefault();
+    if (e.key === 'ArrowLeft') { menuZurueck(); return; }
+    const k = [...panel.querySelectorAll('.pg:not([inert]) button')], i = k.indexOf(document.activeElement), n = k[(i + (e.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + k.length) % k.length];
+    if (n) n.focus();
+    return;
+  }
   if (kind !== 'ctx') return;
   if (e.key === 'ArrowDown') { e.preventDefault(); select(sel + 1, true); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); select(sel < 0 ? -1 : sel - 1, true); }

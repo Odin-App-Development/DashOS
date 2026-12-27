@@ -249,8 +249,25 @@
 
       <!-- EINSTELLUNGEN -->
       <section class="page" data-page="settings">
-        <h1 class="page-title">Einstellungen</h1>
-
+        <div class="s-layout">
+          <nav class="s-nav">
+            <h1 class="page-title">Einstellungen</h1>
+            <label class="s-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg><input id="setFind" type="search" placeholder="Suchen" aria-label="Einstellungen durchsuchen" spellcheck="false" autocomplete="off"></label>
+            <div class="s-tabs" id="setNav" role="tablist" aria-label="Bereiche" aria-orientation="vertical"><i class="s-pill" aria-hidden="true"></i>
+            <button type="button" role="tab" id="st-allgemein" aria-controls="sc-allgemein" data-cat="allgemein"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500a7.500 7.500 0 0 1 15 0"/></svg><span>Allgemein</span></button>
+            <button type="button" role="tab" id="st-tabs" aria-controls="sc-tabs" data-cat="tabs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg><span>Suche und Tabs</span></button>
+            <button type="button" role="tab" id="st-downloads" aria-controls="sc-downloads" data-cat="downloads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Downloads</span></button>
+            <button type="button" role="tab" id="st-privat" aria-controls="sc-privat" data-cat="privat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.500 2.800 7.700 7 9.500 4.200-1.800 7-5 7-9.500V6z"/></svg><span>Privatsphäre</span></button>
+            <button type="button" role="tab" id="st-ki" aria-controls="sc-ki" data-cat="ki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3c.8 4.900 2.600 6.700 7.500 7.500-4.900.8-6.700 2.600-7.500 7.500-.8-4.900-2.600-6.700-7.500-7.500C8.400 9.700 10.200 7.900 11 3zM18.500 16v5M16 18.500h5"/></svg><span>KI</span></button>
+            <button type="button" role="tab" id="st-news" aria-controls="sc-news" data-cat="news"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12.500" rx="3"/><path d="M10.300 9.700v5.100l4.200-2.550zM8 21.500h8"/></svg><span>Nachrichten und Wetter</span></button>
+            <button type="button" role="tab" id="st-desk" aria-controls="sc-desk" data-cat="desk"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.500" width="18" height="12" rx="2.500"/><path d="M8.500 20.500h7M12 16.500v4"/></svg><span>Dock und Desktop</span></button>
+            <button type="button" role="tab" id="st-info" aria-controls="sc-info" data-cat="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/></svg><span>Über DashOS</span></button>
+            </div>
+          </nav>
+          <div class="s-main" id="setMain">
+          <div class="s-cat" role="tabpanel" id="sc-allgemein" aria-labelledby="st-allgemein" data-cat="allgemein">
+          <h2>Allgemein</h2>
+          <div class="s-card">
         <div class="setting">
           <div>
             <div class="s-title">Dein Name</div>
@@ -258,25 +275,46 @@
           </div>
           <input class="field" id="setName" maxlength="24" placeholder="Name" aria-label="Dein Name">
         </div>
-
         <div class="setting">
           <div>
-            <div class="s-title">Ort fürs Wetter</div>
-            <div class="s-sub">Leer lassen = automatisch erkennen.</div>
+            <div class="s-title">Beim Öffnen</div>
+            <div class="s-sub">Womit DashOS startet.</div>
           </div>
-          <input class="field" id="setCity" maxlength="40" placeholder="Automatisch" aria-label="Ort fürs Wetter">
+          <div class="seg" id="seg_startWith" data-seg="startWith" data-std="last" role="group" aria-label="Beim Öffnen"><button type="button" data-v="last">Tabs vom letzten Mal</button><button type="button" data-v="new">Neuer Tab</button></div>
         </div>
-
-        <div class="setting" hidden><!-- vorerst pausiert -->
+        <div class="setting">
           <div>
-            <div class="s-title">Sprachbefehle</div>
-            <div class="s-sub" id="voiceStatus">„Hey Dock, öffne Discord“ · „Hey Dock, nächstes Lied“</div>
+            <div class="s-title">Größe der Webseiten</div>
+            <div class="s-sub">Gilt für jeden neuen Tab.</div>
           </div>
-          <button class="switch" id="voiceSw" role="switch" aria-checked="false" aria-label="Sprachbefehle"><span class="knob"></span></button>
+          <div class="seg" id="seg_zoom" data-seg="zoom" data-std="1" role="group" aria-label="Größe der Webseiten"><button type="button" data-v="0.8">80 %</button><button type="button" data-v="0.9">90 %</button><button type="button" data-v="1">100 %</button><button type="button" data-v="1.1">110 %</button><button type="button" data-v="1.25">125 %</button><button type="button" data-v="1.5">150 %</button></div>
         </div>
-
-        <div class="s-group">Browser &amp; KI</div>
-
+        <div class="setting">
+          <div>
+            <div class="s-title">Intro beim Öffnen</div>
+            <div class="s-sub">Die kurze Animation am Anfang. Ein Klick überspringt sie.</div>
+          </div>
+          <button class="switch" id="introSw" role="switch" aria-checked="true" aria-label="Intro beim Öffnen"><span class="knob"></span></button>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="s-title">Animation beim Suchen</div>
+            <div class="s-sub">Zeigt deine Suche kurz groß, während die Ergebnisse laden.</div>
+          </div>
+          <button class="switch" data-sw="searchFx" data-std="1" role="switch" aria-checked="false" aria-label="Animation beim Suchen"><span class="knob"></span></button>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="s-title">Mit Windows starten</div>
+            <div class="s-sub">DashOS startet leise im Hintergrund, das Dock ist sofort da.</div>
+          </div>
+          <button class="switch" id="autostart" role="switch" aria-checked="false" aria-label="Mit Windows starten"><span class="knob"></span></button>
+        </div>
+          </div>
+          </div>
+          <div class="s-cat" role="tabpanel" id="sc-tabs" aria-labelledby="st-tabs" data-cat="tabs">
+          <h2>Suche und Tabs</h2>
+          <div class="s-card">
         <div class="setting">
           <div>
             <div class="s-title">Standardbrowser</div>
@@ -284,7 +322,6 @@
           </div>
           <button type="button" class="btn" id="defaultBrowser">Als Standardbrowser festlegen</button>
         </div>
-
         <div class="setting">
           <div>
             <div class="s-title">Suchmaschine</div>
@@ -294,15 +331,13 @@
             <button type="button" data-v="google">Google</button><button type="button" data-v="duckduckgo">DuckDuckGo</button><button type="button" data-v="bing">Bing</button><button type="button" data-v="ecosia">Ecosia</button>
           </div>
         </div>
-
         <div class="setting">
           <div>
-            <div class="s-title">Werbe- &amp; Trackerblocker</div>
-            <div class="s-sub">Blockiert Werbung und Verfolger – Seiten laden schneller.</div>
+            <div class="s-title">Suchvorschläge aus dem Internet</div>
+            <div class="s-sub">Was du tippst, geht dafür schon beim Schreiben an Google. Aus: nur Verlauf und Lesezeichen.</div>
           </div>
-          <button class="switch" id="adblockSw" role="switch" aria-checked="false" aria-label="Werbe- und Trackerblocker"><span class="knob"></span></button>
+          <button class="switch" data-sw="suggest" data-std="1" role="switch" aria-checked="false" aria-label="Suchvorschläge aus dem Internet"><span class="knob"></span></button>
         </div>
-
         <div class="setting">
           <div>
             <div class="s-title">Tabs schlafen legen nach</div>
@@ -312,7 +347,77 @@
             <button type="button" data-v="5">5 Minuten</button><button type="button" data-v="10">10 Minuten</button><button type="button" data-v="30">30 Minuten</button><button type="button" data-v="0">Nie</button>
           </div>
         </div>
-
+          </div>
+          </div>
+          <div class="s-cat" role="tabpanel" id="sc-downloads" aria-labelledby="st-downloads" data-cat="downloads">
+          <h2>Downloads</h2>
+          <div class="s-card">
+        <div class="setting">
+          <div>
+            <div class="s-title">Ordner für Downloads</div>
+            <div class="s-sub"><span id="dlDir">Downloads</span></div>
+          </div>
+          <div class="s-btns"><button type="button" class="btn ghost" id="dlReset" hidden>Zurücksetzen</button><button type="button" class="btn" id="dlPick">Ändern</button></div>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="s-title">Jedes Mal nach dem Ordner fragen</div>
+            <div class="s-sub">Vor jedem Download kannst du Name und Ort wählen.</div>
+          </div>
+          <button class="switch" data-sw="downloadAsk" data-std="0" role="switch" aria-checked="false" aria-label="Jedes Mal nach dem Ordner fragen"><span class="knob"></span></button>
+        </div>
+          </div>
+          </div>
+          <div class="s-cat" role="tabpanel" id="sc-privat" aria-labelledby="st-privat" data-cat="privat">
+          <h2>Privatsphäre</h2>
+          <div class="s-card">
+        <div class="setting">
+          <div>
+            <div class="s-title">Werbe- &amp; Trackerblocker</div>
+            <div class="s-sub">Blockiert Werbung und Verfolger – Seiten laden schneller.</div>
+          </div>
+          <button class="switch" id="adblockSw" role="switch" aria-checked="false" aria-label="Werbe- und Trackerblocker"><span class="knob"></span></button>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="s-title">Seiten ohne Werbeblocker</div>
+            <div class="s-sub">Hier blockt DashOS nichts. Klick auf eine Seite, um wieder zu blocken.</div>
+          </div>
+          <div class="chips" id="freiListe"></div>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="s-title">Verlauf behalten</div>
+            <div class="s-sub">Ältere Einträge löscht DashOS von selbst.</div>
+          </div>
+          <div class="seg" id="seg_historyDays" data-seg="historyDays" data-std="0" role="group" aria-label="Verlauf behalten"><button type="button" data-v="0">Immer</button><button type="button" data-v="90">90 Tage</button><button type="button" data-v="30">30 Tage</button><button type="button" data-v="7">7 Tage</button></div>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="s-title">Verlauf beim Beenden löschen</div>
+            <div class="s-sub">Deine Anmeldungen bleiben erhalten.</div>
+          </div>
+          <button class="switch" data-sw="historyExit" data-std="0" role="switch" aria-checked="false" aria-label="Verlauf beim Beenden löschen"><span class="knob"></span></button>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="s-title">Erlaubnisse der Webseiten</div>
+            <div class="s-sub">Kamera, Mikrofon, Standort und Mitteilungen: Alle Seiten müssen danach neu fragen.</div>
+          </div>
+          <button type="button" class="btn" id="permReset">Zurücksetzen</button>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="s-title">Browserdaten löschen</div>
+            <div class="s-sub">Verlauf, Cookies und Cache.</div>
+          </div>
+          <button type="button" class="btn red" id="clearData">Löschen</button>
+        </div>
+          </div>
+          </div>
+          <div class="s-cat" role="tabpanel" id="sc-ki" aria-labelledby="st-ki" data-cat="ki">
+          <h2>KI</h2>
+          <div class="s-card">
         <div class="setting">
           <div>
             <div class="s-title">Claude-Schlüssel (optional)</div>
@@ -326,7 +431,6 @@
             <div class="key-msg" id="keyMsg" role="status"></div>
           </div>
         </div>
-
         <div class="setting">
           <div>
             <div class="s-title">KI-Modell</div>
@@ -336,25 +440,37 @@
             <button type="button" data-v="claude-haiku-5-5">Haiku (schnell &amp; günstig)</button><button type="button" data-v="claude-sonnet-5-6">Sonnet (klüger)</button>
           </div>
         </div>
-
+          </div>
+          </div>
+          <div class="s-cat" role="tabpanel" id="sc-news" aria-labelledby="st-news" data-cat="news">
+          <h2>Nachrichten und Wetter</h2>
+          <div class="s-card">
         <div class="setting">
           <div>
-            <div class="s-title">Browserdaten löschen</div>
-            <div class="s-sub">Verlauf, Cookies und Cache.</div>
+            <div class="s-title">Knopf „Nachrichten anzeigen“</div>
+            <div class="s-sub">Der Tropfen, der beim Öffnen unter der Adressleiste erscheint. Die Nachrichten findest du auch im Menü unter DashOS-Apps.</div>
           </div>
-          <button type="button" class="btn red" id="clearData">Löschen</button>
+          <button class="switch" data-sw="newsDrop" data-std="1" role="switch" aria-checked="false" aria-label="Knopf „Nachrichten anzeigen“"><span class="knob"></span></button>
         </div>
-
         <div class="setting">
           <div>
-            <div class="s-title">Animationen</div>
-            <div class="s-sub">Intro beim Öffnen und Animation beim Suchen. Ein Klick überspringt sie.</div>
+            <div class="s-title">Nachrichten jetzt ansehen</div>
+            <div class="s-sub">Mit Sprecher und Wetterbericht.</div>
           </div>
-          <button class="switch" id="introSw" role="switch" aria-checked="true" aria-label="Animationen"><span class="knob"></span></button>
+          <button type="button" class="btn" id="newsGo">Öffnen</button>
         </div>
-
-        <div class="s-group">Desktop-Extras</div>
-
+        <div class="setting">
+          <div>
+            <div class="s-title">Ort fürs Wetter</div>
+            <div class="s-sub">Leer lassen = automatisch erkennen.</div>
+          </div>
+          <input class="field" id="setCity" maxlength="40" placeholder="Automatisch" aria-label="Ort fürs Wetter">
+        </div>
+          </div>
+          </div>
+          <div class="s-cat" role="tabpanel" id="sc-desk" aria-labelledby="st-desk" data-cat="desk">
+          <h2>Dock und Desktop</h2>
+          <div class="s-card">
         <div class="setting">
           <div>
             <div class="s-title">Dock und Desktop-Extras</div>
@@ -362,17 +478,6 @@
           </div>
           <button class="switch" id="extrasSw" role="switch" aria-checked="false" aria-label="Dock und Desktop-Extras"><span class="knob"></span></button>
         </div>
-
-        <div class="setting" hidden><!-- vorerst pausiert -->
-          <div>
-            <div class="s-title">Live-Hintergrund</div>
-            <div class="s-sub">Fließt ganz langsam hinter deinen Desktop-Symbolen. Pausiert bei Spielen und Videos.</div>
-          </div>
-          <div class="seg" id="segWall" aria-label="Live-Hintergrund">
-            <button data-v="off">Aus</button><button data-v="dark">Schwarz</button><button data-v="ink">Tinte</button><button data-v="fog">Nebel</button><button data-v="light">Weiß</button>
-          </div>
-        </div>
-
         <div class="setting">
           <div>
             <div class="s-title">Dock auf Bildschirm</div>
@@ -380,7 +485,13 @@
           </div>
           <select class="field" id="dockDisp" aria-label="Bildschirm fürs Dock"></select>
         </div>
-
+        <div class="setting">
+          <div>
+            <div class="s-title">Haustier am Dock</div>
+            <div class="s-sub">Der kleine Tropfen, der auf dem Dock sitzt.</div>
+          </div>
+          <button class="switch" id="petSw" role="switch" aria-checked="false" aria-label="Haustier am Dock"><span class="knob"></span></button>
+        </div>
         <div class="setting tbm-row">
           <div>
             <div class="s-title">Taskleiste</div>
@@ -392,7 +503,6 @@
             <button type="button" role="radio" data-v="own"><i class="tbp tbp-own"><b></b><s></s><s></s><s></s><u></u></i><span>Eigene DashOS-Leiste</span><em>Ersetzt die Windows-Taskleiste komplett</em></button>
           </div>
         </div>
-
         <div class="setting" id="tbStyleRow">
           <div>
             <div class="s-title">Taskleisten-Stil</div>
@@ -402,7 +512,6 @@
             <button data-v="0">Normal</button><button data-v="1">Klar</button><button data-v="2">Unscharf</button><button data-v="3">Acryl</button><button data-v="4">Schwarz</button>
           </div>
         </div>
-
         <div class="setting">
           <div>
             <div class="s-title">Widgets in der Taskleiste</div>
@@ -410,41 +519,6 @@
           </div>
           <div class="wg-list" id="wgList" aria-label="Widgets"></div>
         </div>
-
-        <div class="setting">
-          <div>
-            <div class="s-title">Runde Ecken am Dashboard</div>
-            <div class="s-sub">Das Dashboard-Fenster bekommt weiche, runde Ecken.</div>
-          </div>
-          <button class="switch" id="roundSw" role="switch" aria-checked="false" aria-label="Runde Ecken am Dashboard"><span class="knob"></span></button>
-        </div>
-
-        <div class="setting">
-          <div>
-            <div class="s-title">Zwischenablage-Verlauf</div>
-            <div class="s-sub">Merkt sich die letzten 30 kopierten Sachen – nur im Speicher, wird beim Beenden gelöscht.</div>
-          </div>
-          <button class="switch" id="clipSw" role="switch" aria-checked="false" aria-label="Zwischenablage-Verlauf"><span class="knob"></span></button>
-        </div>
-
-        <div class="s-group">Musik & Mehr</div>
-
-        <div class="setting">
-          <div>
-            <div class="s-title">Lyrics reagieren auf die Musik</div>
-            <div class="s-sub">Beat, Bass und Lautstärke geben den Lyrics Energie. Nur die Lautstärke wird ausgewertet, alles bleibt auf deinem PC.</div>
-          </div>
-          <button class="switch" id="reactSw" role="switch" aria-checked="false" aria-label="Lyrics reagieren auf die Musik"><span class="knob"></span></button>
-        </div>
-
-        <div class="setting">
-          <div>
-            <div class="s-title">Haustier am Dock</div>
-            <div class="s-sub">Der kleine Tropfen, der auf dem Dock sitzt.</div>
-          </div>
-          <button class="switch" id="petSw" role="switch" aria-checked="false" aria-label="Haustier am Dock"><span class="knob"></span></button>
-        </div>
-
         <div class="setting">
           <div>
             <div class="s-title">Eigene Anzeige unten rechts</div>
@@ -452,7 +526,6 @@
           </div>
           <button class="switch" id="taskSw" role="switch" aria-checked="false" aria-label="Eigene Anzeige unten rechts"><span class="knob"></span></button>
         </div>
-
         <div class="setting">
           <div>
             <div class="s-title">Breite der Anzeige</div>
@@ -460,15 +533,48 @@
           </div>
           <div class="range-wrap"><input type="range" id="taskWidth" min="140" max="520" step="2" aria-label="Breite der Anzeige"><span id="taskWidthNum">250</span></div>
         </div>
-
         <div class="setting">
           <div>
-            <div class="s-title">Mit Windows starten</div>
-            <div class="s-sub">DashOS startet leise im Hintergrund, das Dock ist sofort da.</div>
+            <div class="s-title">Runde Ecken am Dashboard</div>
+            <div class="s-sub">Das Dashboard-Fenster bekommt weiche, runde Ecken.</div>
           </div>
-          <button class="switch" id="autostart" role="switch" aria-checked="false" aria-label="Mit Windows starten"><span class="knob"></span></button>
+          <button class="switch" id="roundSw" role="switch" aria-checked="false" aria-label="Runde Ecken am Dashboard"><span class="knob"></span></button>
         </div>
-
+        <div class="setting">
+          <div>
+            <div class="s-title">Zwischenablage-Verlauf</div>
+            <div class="s-sub">Merkt sich die letzten 30 kopierten Sachen – nur im Speicher, wird beim Beenden gelöscht.</div>
+          </div>
+          <button class="switch" id="clipSw" role="switch" aria-checked="false" aria-label="Zwischenablage-Verlauf"><span class="knob"></span></button>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="s-title">Lyrics reagieren auf die Musik</div>
+            <div class="s-sub">Beat, Bass und Lautstärke geben den Lyrics Energie. Nur die Lautstärke wird ausgewertet, alles bleibt auf deinem PC.</div>
+          </div>
+          <button class="switch" id="reactSw" role="switch" aria-checked="false" aria-label="Lyrics reagieren auf die Musik"><span class="knob"></span></button>
+        </div>
+        <div class="setting" hidden><!-- vorerst pausiert -->
+          <div>
+            <div class="s-title">Live-Hintergrund</div>
+            <div class="s-sub">Fließt ganz langsam hinter deinen Desktop-Symbolen. Pausiert bei Spielen und Videos.</div>
+          </div>
+          <div class="seg" id="segWall" aria-label="Live-Hintergrund">
+            <button data-v="off">Aus</button><button data-v="dark">Schwarz</button><button data-v="ink">Tinte</button><button data-v="fog">Nebel</button><button data-v="light">Weiß</button>
+          </div>
+        </div>
+        <div class="setting" hidden><!-- vorerst pausiert -->
+          <div>
+            <div class="s-title">Sprachbefehle</div>
+            <div class="s-sub" id="voiceStatus">„Hey Dock, öffne Discord“ · „Hey Dock, nächstes Lied“</div>
+          </div>
+          <button class="switch" id="voiceSw" role="switch" aria-checked="false" aria-label="Sprachbefehle"><span class="knob"></span></button>
+        </div>
+          </div>
+          </div>
+          <div class="s-cat" role="tabpanel" id="sc-info" aria-labelledby="st-info" data-cat="info">
+          <h2>Über DashOS</h2>
+          <div class="s-card">
         <div class="setting">
           <div>
             <div class="s-title">Updates</div>
@@ -476,14 +582,12 @@
           </div>
           <button class="btn" id="checkUpdate">Jetzt suchen</button>
         </div>
-
         <div class="setting">
           <div>
             <div class="s-title">Version</div>
             <div class="s-sub" id="versionFull">DashOS 0.1.0</div>
           </div>
         </div>
-
         <div class="setting">
           <div>
             <div class="s-title">Protokoll</div>
@@ -491,7 +595,6 @@
           </div>
           <button class="btn" id="openLog">Öffnen</button>
         </div>
-
         <div class="setting danger">
           <div>
             <div class="s-title">DashOS beenden</div>
@@ -499,8 +602,6 @@
           </div>
           <button class="btn red" id="quit">Beenden</button>
         </div>
-
-        <div class="s-group">Entwickler</div>
         <div class="setting" id="devRow">
           <div>
             <div class="s-title">Entwicklermodus</div>
@@ -513,6 +614,11 @@
           <div class="dev-on" id="devOn" hidden><span class="dev-badge">Aktiv</span><button class="btn" type="button" id="devGo">Öffnen</button><button class="btn" type="button" id="devOut">Abmelden</button></div>
         </div>
         <div class="dev-err" id="devErr" aria-live="polite"></div>
+          </div>
+          </div>
+          <p class="s-none" id="setNone" hidden>Dazu gibt es keine Einstellung.</p>
+          </div>
+        </div>
       </section>
 
       <!-- ENTWICKLER -->

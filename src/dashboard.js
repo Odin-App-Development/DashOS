@@ -466,6 +466,11 @@ function applySettings(s) {
   segSet('segSearch', settings.searchEngine || 'google');
   setSwitch($('adblockSw'), settings.adblock !== false);
   segSet('segSleep', settings.sleepAfter ?? 10);
+  $$('[data-sw]').forEach((b) => setSwitch(b, wert(b)));
+  $$('[data-seg]').forEach((g) => segSet(g.id, settings[g.dataset.seg] ?? g.dataset.std));
+  $('dlDir').textContent = settings.downloadDir || 'Dein normaler Downloads-Ordner';
+  $('dlReset').hidden = !settings.downloadDir;
+  freieSeiten();
   segSet('segModel', settings.claudeModel || 'claude-haiku-5-5');
   $('claudeKey').placeholder = settings.claudeKey ? 'Gespeichert' : 'Schlüssel einfügen';
   $('keyRemove').hidden = !settings.claudeKey;
@@ -483,6 +488,7 @@ function applySettings(s) {
   $('floatBtn').classList.toggle('on', !!settings.lyricsWidget);
   $('floatBtn').setAttribute('aria-pressed', settings.lyricsWidget ? 'true' : 'false');
   applyDev();
+  ordneZeilen();
   if (clipsCache) showClips(clipsCache);
   if (settings.onboarded === false && !onbShown) openOnboarding();
   tick();
@@ -682,6 +688,52 @@ $$('#tbMode button').forEach((b) => b.addEventListener('click', () => set({ task
 $$('#segWall button').forEach((b) => b.addEventListener('click', () => set({ wallpaper: b.dataset.v })));
 $$('#segTb button').forEach((b) => b.addEventListener('click', () => set({ taskbarStyle: +b.dataset.v })));
 /* ---------- Browser & KI ---------- */
+// Einfache Schalter und Auswahlen stehen direkt im HTML: data-sw / data-seg = Name der Einstellung
+const wert = (b) => (settings[b.dataset.sw] === undefined ? b.dataset.std === '1' : !!settings[b.dataset.sw]);
+$$('[data-sw]').forEach((b) => b.addEventListener('click', () => set({ [b.dataset.sw]: !wert(b) })));
+$$('[data-seg] button').forEach((b) => b.addEventListener('click', () => { const v = b.dataset.v; set({ [b.parentNode.dataset.seg]: isNaN(v) ? v : +v }); }));
+$('dlPick').addEventListener('click', () => api.invoke('settings:pickDownloads').then((s) => s && applySettings(s)));
+$('dlReset').addEventListener('click', () => set({ downloadDir: '' }));
+$('permReset').addEventListener('click', () => api.send('browser:resetPerms'));
+$('newsGo').addEventListener('click', () => api.send('dash:tool', 'news'));
+function freieSeiten() {
+  const l = settings.adblockOff || [], box = $('freiListe');
+  box.closest('.setting').classList.toggle('leer', !l.length);
+  box.replaceChildren(...l.map((h) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = h + '  ×'; b.setAttribute('aria-label', h + ' wieder blocken'); b.addEventListener('click', () => set({ adblockOff: l.filter((x) => x !== h) })); return b; }));
+  ordneZeilen();
+}
+/* Bereiche und Suche */
+let setCat = 'allgemein';
+function ordneZeilen() {
+  const q = $('setFind').value.trim().toLowerCase(), woerter = q.split(/\s+/).filter(Boolean);
+  $('setMain').parentNode.classList.toggle('suche', !!q);
+  let treffer = 0;
+  $$('#setMain .s-cat').forEach((c) => {
+    const name = c.querySelector('h2').textContent.toLowerCase();
+    let n = 0;
+    c.querySelectorAll('.setting').forEach((z) => {
+      const passt = woerter.every((w) => (name + ' ' + z.textContent + ' ' + [...z.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label')).join(' ')).toLowerCase().includes(w));
+      z.classList.toggle('weg', !passt || z.classList.contains('leer'));
+      const da = !z.hidden && !z.classList.contains('weg') && !(z.classList.contains('x-only') && !settings.extras);
+      z.classList.toggle('erste', da && !n);
+      if (da) n++;
+    });
+    const an = q ? n > 0 : c.dataset.cat === setCat;
+    c.classList.toggle('on', an);
+    if (an) treffer++;
+  });
+  $('setNone').hidden = treffer > 0;
+  $$('#setNav button').forEach((b, i) => { const on = b.dataset.cat === setCat; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on) document.querySelector('.s-pill').style.transform = `translateY(${i * 46}px)`; });
+}
+function zeigeBereich(k) {
+  if (k === setCat && !$('setFind').value) return;
+  setCat = k; $('setFind').value = ''; ordneZeilen();
+  document.querySelector('.page[data-page="settings"]').scrollTop = 0;
+  if (!reduceMotion.matches) $$('.s-cat.on').forEach((c) => c.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.16,1,.3,1)' }));
+}
+$$('#setNav button').forEach((b) => b.addEventListener('click', () => zeigeBereich(b.dataset.cat)));
+$('setNav').addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const l = $$('#setNav button'), n = l[([...l].indexOf(document.activeElement) + d + l.length) % l.length]; zeigeBereich(n.dataset.cat); n.focus(); });
+$('setFind').addEventListener('input', ordneZeilen);
 $('defaultBrowser').addEventListener('click', () => api.send('browser:default'));
 $$('#segSearch button').forEach((b) => b.addEventListener('click', () => set({ searchEngine: b.dataset.v })));
 $$('#segSleep button').forEach((b) => b.addEventListener('click', () => set({ sleepAfter: +b.dataset.v })));
