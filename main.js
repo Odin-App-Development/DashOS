@@ -109,6 +109,7 @@ const DEFAULTS = {
   lyrics: false,
   onboarded: false,
   dev: false,
+  fest: '', // im Entwicklermodus gewählte Version, auf der DashOS bleibt
   vorab: false, // Vorabversionen laden, nur im Entwicklermodus
   devStart: false,
   taskbarMode: 'windows', // 'windows' | 'win11' | 'own'
@@ -708,9 +709,9 @@ function openDashboard(page) {
     introDone = true;
     const neu = settings.introSeen !== INTRO; // einmal die lange Fassung, danach nur noch kurz
     if (neu) { settings.introSeen = INTRO; saveSettings(); }
-    // Beim ersten Start mit 1.0 läuft einmal der Film; wer ganz neu ist, bekommt das normale Intro
-    const eins = settings.onboarded && !settings.einsSeen; if (!settings.einsSeen) { settings.einsSeen = true; saveSettings(); }
-    if (eins) browser.filmEins(true);
+    // Nach einem größeren Update läuft einmal die Führung dazu; wer ganz neu ist, bekommt das normale Intro
+    const FILM = '1.1', neues = settings.onboarded && settings.filmSeen !== FILM; if (settings.filmSeen !== FILM) { settings.filmSeen = FILM; saveSettings(); }
+    if (neues) browser.filmUpdate(true);
     else if (settings.intro !== false && !process.argv.includes('--live-show')) browser.playIntro(neu);
   }
   const wc = dashWC();
@@ -875,28 +876,36 @@ function setUpdate(status, extra) {
   if (browser) browser.update(updateState);
 }
 
-/* Vorabversionen: nur im Entwicklermodus und nur, wenn dort eingeschaltet.
-   GitHub nennt normalen Nutzern nie eine Vorabversion, deshalb wird sie hier gezielt gesucht. */
-const REPO_URL = { owner: 'Odin-App-Development', repo: 'DashOS' };
-let vorabQuelle = false;
+/* Welche Versionen es gibt, steht in der Liste der Tags bei GitHub. Die ist klein und darf oft gelesen werden,
+   deshalb schaut DashOS alle 20 Sekunden nach. Vorabversionen sieht nur, wer sie im Entwicklermodus einschaltet. */
+const REPO_WEB = 'https://github.com/Odin-App-Development/DashOS';
+const AB_VERSION = '1.1.0-beta.2'; // ältere kennen die Auswahl nicht und würden sofort wieder aktualisieren
+let gewaehlt = false, laut = false, sucht = false, pause = 0, fehl = 0;
 const vorabAn = () => !!(settings.dev && settings.vorab);
-async function neuesteVersion() {
-  const r = await fetch(`https://api.github.com/repos/${REPO_URL.owner}/${REPO_URL.repo}/releases?per_page=30`, { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
+const festAn = () => !!(settings.dev && settings.fest && settings.fest === app.getVersion());
+async function versionen() {
+  const r = await enet.fetch(REPO_WEB + '.git/info/refs?service=git-upload-pack', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error('GitHub antwortet mit ' + r.status);
   const V = autoUpdater.currentVersion.constructor;
-  const l = (await r.json()).filter((x) => !x.draft && /^v\d+\.\d+\.\d+(-[0-9a-z.]+)?$/i.test(x.tag_name) && x.assets.some((a) => a.name === 'latest.yml')).map((x) => ({ tag: x.tag_name, v: new V(x.tag_name.slice(1)) }));
-  return l.sort((a, b) => b.v.compare(a.v))[0] || null;
+  return [...new Set([...(await r.text()).matchAll(/refs\/tags\/v(\d+\.\d+\.\d+(?:-[0-9a-z.]+)?)(?=\^|\s)/gi)].map((m) => m[1]))].map((v) => new V(v)).sort((a, b) => b.compare(a));
 }
-async function quelleWaehlen() {
-  const neu = vorabAn() ? await neuesteVersion() : null;
-  if (neu) { autoUpdater.setFeedURL({ provider: 'generic', url: `https://github.com/${REPO_URL.owner}/${REPO_URL.repo}/releases/download/${neu.tag}`, channel: 'latest' }); vorabQuelle = true; }
-  else if (vorabQuelle) { autoUpdater.setFeedURL({ provider: 'github', ...REPO_URL }); vorabQuelle = false; }
+function ladeVersion(v, runter) {
+  autoUpdater.allowDowngrade = !!runter;
+  autoUpdater.setFeedURL({ provider: 'generic', url: `${REPO_WEB}/releases/download/v${v}`, channel: 'latest' });
+  return autoUpdater.checkForUpdates();
 }
 
-function checkUpdates() {
+async function checkUpdates(klick) {
   if (liveApp.zip()) { if (liveApp.jetzt) liveApp.jetzt(); return; }
-  if (!autoUpdater || !app.isPackaged || updateState.status === 'ready' || updateState.status === 'downloading') return;
-  quelleWaehlen().then(() => autoUpdater.checkForUpdates()).catch((e) => { log('Update-Prüfung:', e && e.message); setUpdate('error'); });
+  if (!autoUpdater || !app.isPackaged || sucht || updateState.status === 'ready' || updateState.status === 'downloading') return;
+  if (festAn()) { setUpdate('fest'); return; }
+  if (klick !== true && Date.now() < pause) return;
+  sucht = true; laut = klick === true; if (laut) setUpdate('checking');
+  try {
+    const l = (await versionen()).filter((v) => vorabAn() || !v.prerelease.length), n = l[0];
+    if (n && n.compare(autoUpdater.currentVersion) > 0) await ladeVersion(n.version); else setUpdate('latest');
+  } catch (e) { log('Update-Prüfung:', e && e.message); if (updateState.status !== 'ready') setUpdate(laut ? 'error' : 'latest'); }
+  sucht = false;
 }
 
 function setupUpdates() {
@@ -904,14 +913,25 @@ function setupUpdates() {
   if (!autoUpdater || !app.isPackaged) { setUpdate('dev'); return; }
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('checking-for-update', () => setUpdate('checking'));
-  autoUpdater.on('update-available', (i) => setUpdate('downloading', { version: i.version, percent: 0 }));
+  autoUpdater.on('update-available', (i) => setUpdate('downloading', { version: i.version, percent: 0, alt: !gewaehlt }));
   autoUpdater.on('download-progress', (p) => setUpdate('downloading', { percent: Math.round(p.percent || 0) }));
-  autoUpdater.on('update-not-available', () => setUpdate('latest'));
-  autoUpdater.on('update-downloaded', (i) => { setUpdate('ready', { version: i.version, percent: 100 }); scheduleAutoInstall(); });
-  autoUpdater.on('error', (e) => { log('Update-Fehler:', e && e.message); quitting = false; setUpdate('error'); });
+  autoUpdater.on('update-not-available', () => { gewaehlt = false; setUpdate('latest'); });
+  autoUpdater.on('update-downloaded', (i) => {
+    fehl = 0; settings.fest = gewaehlt ? i.version : ''; saveSettings();
+    setUpdate('ready', { version: i.version, percent: 100, alt: !gewaehlt });
+    if (gewaehlt) showUpdateScreen(); else scheduleAutoInstall();
+  });
+  // Klappt etwas nicht, wird die Pause bis zum nächsten Versuch immer länger, damit nichts endlos neu lädt
+  autoUpdater.on('error', (e) => { log('Update-Fehler:', e && e.message); quitting = false; pause = Date.now() + Math.min(600, 20 * 2 ** ++fehl) * 1000; setUpdate(laut || gewaehlt ? 'error' : 'latest'); gewaehlt = false; });
   setTimeout(checkUpdates, 4000);
-  setInterval(checkUpdates, 10 * 60 * 1000); // alle 10 Minuten nachsehen
+  setInterval(checkUpdates, 20 * 1000); // alle 20 Sekunden nachsehen
+}
+// Eine bestimmte Version laden, auch eine ältere. DashOS bleibt dann dort, bis „Neueste“ gewählt wird
+async function versionWaehlen(v) {
+  if (!autoUpdater || !app.isPackaged || liveApp.zip() || sucht || updateState.status === 'downloading') return false;
+  const da = (await versionen()).some((x) => x.version === v); if (!da || v === app.getVersion()) return false;
+  gewaehlt = true; laut = true; clearTimeout(autoT); updateState = { status: 'idle' };
+  ladeVersion(v, true).catch((e) => log('Version laden:', e && e.message)); return true;
 }
 
 /* Update installiert sich von selbst – aber nie mitten im Spiel/Video
@@ -1013,7 +1033,7 @@ ipcMain.handle('dev:unlock', (_e, pw) => {
 });
 ipcMain.handle('dev:lock', () => {
   settings.dev = false;
-  settings.vorab = false;
+  settings.vorab = false; settings.fest = '';
   saveSettings();
   applyStartShortcut();
   return publicSettings();
@@ -1021,8 +1041,17 @@ ipcMain.handle('dev:lock', () => {
 const isDev = () => !!settings.dev;
 ipcMain.handle('dev:vorab', (e, an) => {
   if (!devOk(e)) return null;
-  if (typeof an === 'boolean') { settings.vorab = an; saveSettings(); log('Vorabversionen', an ? 'an' : 'aus'); if (an) checkUpdates(); }
+  if (typeof an === 'boolean') { settings.vorab = an; saveSettings(); log('Vorabversionen', an ? 'an' : 'aus'); if (an) checkUpdates(true); }
   return { an: vorabAn(), geht: !liveApp.zip(), version: app.getVersion() };
+});
+ipcMain.handle('dev:versionen', async (e) => {
+  if (!devOk(e) || !autoUpdater || liveApp.zip()) return null;
+  try { const l = (await versionen()).filter((v) => v.compare(AB_VERSION) >= 0).map((v) => v.version); return { l, ist: app.getVersion(), fest: festAn() }; } catch (x) { return null; }
+});
+ipcMain.handle('dev:version', async (e, v) => {
+  if (!devOk(e)) return false;
+  if (v === 'neueste') { settings.fest = ''; saveSettings(); checkUpdates(true); return true; }
+  try { return await versionWaehlen(String(v)); } catch (x) { log('Version laden:', x && x.message); return false; }
 });
 const startAllowed = () => !!settings.extras && ((isDev() && settings.devStart) || settings.taskbarMode === 'own');
 function winByName(name) {
@@ -1171,7 +1200,9 @@ ipcMain.on('dev:simulate', (e, what) => {
     }, 500);
   }
   if (what === 'voice') broadcast('voice:heard', { text: 'Test-Befehl erkannt', sub: 'Entwicklermodus' });
-  if (what === 'update') broadcast('update:state', { status: 'ready', version: '9.9.9', percent: 100, fake: true });
+  if (what === 'update') broadcast('update:state', { status: 'ready', version: '9.9.9', percent: 100, fake: true, alt: true });
+  if (what === 'update' && browser) browser.update({ status: 'ready', version: '9.9.9', percent: 100, alt: true });
+  if (what === 'updateEnd' && browser) browser.update(updateState);
   if (what === 'updateEnd') broadcast('update:state', updateState);
   if (what === 'fullscreen') { setFullscreen(true); setTimeout(() => setFullscreen(false), 5000); }
 });
@@ -1538,7 +1569,7 @@ ipcMain.on('music:open', () => { openDashboard(); if (browser) browser.focusOrOp
 ipcMain.on('explorer:open', () => shell.openPath(os.homedir()));
 ipcMain.on('app:quit', () => { quitting = true; app.quit(); });
 ipcMain.on('update:install', () => { if (updateState.status === 'ready') showUpdateScreen(); });
-ipcMain.on('update:check', checkUpdates);
+ipcMain.on('update:check', () => checkUpdates(true));
 ipcMain.on('b:updateFrag', () => { if (browser) browser.update(updateState); });
 ipcMain.on('weather:refresh', refreshWeather);
 ipcMain.handle('app:info', () => ({

@@ -1,6 +1,6 @@
 // DashOS – der Browser: Tabs, schlafende Tabs, Werbeblocker, Claude-Seitenleiste
 const {
-  BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, app, net: enet, dialog, utilityProcess, safeStorage
+  BrowserWindow, WebContentsView, powerMonitor, ipcMain, session, shell, clipboard, app, net: enet, dialog, utilityProcess, safeStorage
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -148,6 +148,7 @@ function createBrowser(d) {
   let nextId = 1;
   let activeId = 0;
   let htmlFull = false;
+  let altView = null, altU = null, altRuhe = 0, altT = 0;
   const aus = require(path.join(d.src, 'ausbau.js')).createAusbau({
     readJson, writeJson, hostOf, log, active: () => active(), tabs: () => tabs, sichtbar: (t) => !win.isDestroyed() && win.isVisible() && !win.isMinimized() && imBild(t),
     toast: (x) => { if (!win.isDestroyed()) win.webContents.send('b:toast', x); }, leiste: (c, x) => { if (!win.isDestroyed()) win.webContents.send(c, x); }, pop: (k, x) => openPop(k, x), fetch: (u, x) => web.fetch(u, x), oeffne: (u) => { if (win.isMinimized()) win.restore(); win.show(); newTab({ url: u }); }, datei: (...x) => aus.datei(...x)
@@ -775,12 +776,13 @@ function createBrowser(d) {
   win.on('resize', layout);
   win.on('maximize', () => win.webContents.send('win:max', true));
   win.on('unmaximize', () => win.webContents.send('win:max', false));
-  win.on('focus', () => { const t = active(); if (t && t.view && !popOpen) t.view.webContents.focus(); });
+  win.on('focus', () => { if (altView) { altView.webContents.focus(); return; } const t = active(); if (t && t.view && !popOpen) t.view.webContents.focus(); });
 
   /* ---------- Zustand an die Leiste ---------- */
   let stateT = null;
   function pushStateSoon() { if (!stateT) stateT = setTimeout(pushState, 120); }
   function pushState() {
+    altOben();
     if (win.isDestroyed()) return;
     clearTimeout(stateT); stateT = null;
     if (win.isDestroyed()) return;
@@ -1271,12 +1273,28 @@ function createBrowser(d) {
     introView.webContents.once('did-finish-load', () => { if (introView) introView.webContents.focus(); });
     const v = introView; setTimeout(() => { if (introView === v) endIntro(); }, 12000); // hängt nie fest
   }
-  // Der Film zu Version 1.0: läuft einmal, danach zeigt „Was ist neu“, was alles drin ist
-  function filmEins(danach) {
+  // Update-Führung: kleiner Film nach jedem größeren Update (Szenen in src/film-daten.js), dahinter wartet „Was ist neu“
+  function filmUpdate(danach) {
     if (introView || win.isDestroyed()) return; const v = introView = new WebContentsView({ webPreferences: { preload: d.preload } });
-    v.setBackgroundColor('#070d1e'); v.webContents.on('render-process-gone', endIntro); v.webContents.loadFile(path.join(d.src, 'eins.html')); win.contentView.addChildView(v); fitIntro(); win.on('resize', fitIntro);
-    v.webContents.once('did-finish-load', () => { if (introView === v) v.webContents.focus(); if (danach) openTool('neu'); }); setTimeout(() => { if (introView === v) endIntro(); }, 26000);
+    v.setBackgroundColor('#1c2d50'); v.webContents.on('render-process-gone', endIntro); v.webContents.on('did-fail-load', endIntro); v.webContents.loadFile(path.join(d.src, 'film.html')); win.contentView.addChildView(v); fitIntro(); win.on('resize', fitIntro);
+    v.webContents.once('did-finish-load', () => { if (introView === v) v.webContents.focus(); if (danach) { openTool('neu'); if (introView === v) { win.contentView.addChildView(v); v.webContents.focus(); } } });
   }
+  ipc.on('film:tun', (e, w) => { if (introView && e.sender === introView.webContents) { endIntro(); wunsch(w); } });
+  /* ---------- Eine neue Version ist da: diese hier wird nicht mehr unterstützt ---------- */
+  const altFit = () => { if (altView) { const [w, h] = win.getContentSize(); altView.setBounds({ x: 0, y: 0, width: w, height: h }); } };
+  function altOben() { if (altView && win.contentView.children.at(-1) !== altView) win.contentView.addChildView(altView); }
+  function altZu() { if (!altView) return; const v = altView; altView = null; win.removeListener('resize', altFit); try { win.contentView.removeChildView(v); v.webContents.close(); } catch (e) { /* egal */ } const t = active(); if (t && t.view) t.view.webContents.focus(); }
+  function altPruefen() {
+    clearTimeout(altT); const noetig = altU && altU.alt && (altU.status === 'ready' || altU.status === 'downloading'); if (!noetig) { altZu(); return; }
+    if (altView) { altView.webContents.send('update:state', altU); altOben(); return; }
+    // nicht mitten im Tippen, im Vollbild oder im Intro dazwischengehen
+    const spaeter = Math.max(altRuhe - Date.now(), introView || htmlFull || !win.isVisible() || (win.isFocused() && powerMonitor.getSystemIdleTime() < 3) ? 2000 : 0); if (spaeter > 0) { altT = setTimeout(altPruefen, spaeter); return; }
+    closePop(); altView = new WebContentsView({ webPreferences: { preload: d.preload } }); altView.setBackgroundColor('#5a5e65'); altView.webContents.on('render-process-gone', altZu);
+    altView.webContents.loadFile(path.join(d.src, 'alt.html')); win.contentView.addChildView(altView); altFit(); win.on('resize', altFit); if (win.isFocused()) altView.webContents.focus();
+  }
+  const vonAlt = (e) => altView && e.sender === altView.webContents;
+  ipc.on('alt:da', (e) => { if (vonAlt(e)) e.sender.send('update:state', altU); });
+  ipc.on('alt:spaeter', (e) => { if (vonAlt(e)) { altRuhe = Date.now() + 10 * 60000; altZu(); altPruefen(); } });
   ipc.on('intro:done', (e) => { if (introView && e.sender === introView.webContents) endIntro(); });
   /* ---------- DashOS-Dienste: Postfach und Lesezeichen abgleichen ---------- */
   let post = null;
@@ -1303,7 +1321,8 @@ function createBrowser(d) {
   weg.push(() => { if (post) post.aus(); });
   ipc.handle('dienst:zeit', (e) => (vomDienst(e) ? wz.zeit() : null));
   ipc.on('dienst:zeitAuf', (e, l) => { if (!vomDienst(e) || !Array.isArray(l)) return; const da = new Set(tabs.map((t) => t.url)), x = l.filter((u) => /^https?:\/\//.test(u)); x.slice(0, 60).forEach((u, i) => { if (x.length === 1 || !da.has(u)) newTab({ url: u, activate: x.length === 1 || !i }); }); });
-  ipc.on('dienst:tun', (e, w) => { if (!vomDienst(e)) return; if (w === 'schnell') openSchnell(); else if (w === 'film') filmEins(); else { const m = /^([twmx]):([a-z]+)(?:\/([a-z/]+))?$/i.exec(String(w)); if (!m) return; const [, a, b, c] = m; if (a === 't' && b === 'dash') activate_(dashTab.id); else if (a === 't' && b === 'settings') d.openSettings(); else if (a === 't' && b === 'schnell') openSchnell(); else if (a === 't' && TOOLS.includes(b)) openTool(b, c); else if (a === 'm' && b === 'newtab') newTab(); else if (a === 'm' && b === 'adresse') { newTab(); setTimeout(focusAddress, 80); } else if (a === 'w' && ['raeume', 'mischer', 'tasten'].includes(b)) werk(b); else if (a === 'x' && b === 'teilen') { newTab(); teilenNeu(); } } });
+  ipc.on('dienst:tun', (e, w) => { if (vomDienst(e)) wunsch(w); });
+  function wunsch(w) { if (w === 'schnell') openSchnell(); else if (w === 'film') filmUpdate(); else { const m = /^([twmx]):([a-z]+)(?:\/([a-z/]+))?$/i.exec(String(w)); if (!m) return; const [, a, b, c] = m; if (a === 't' && b === 'dash') activate_(dashTab.id); else if (a === 't' && b === 'settings') d.openSettings(); else if (a === 't' && b === 'schnell') openSchnell(); else if (a === 't' && TOOLS.includes(b)) openTool(b, c); else if (a === 'm' && b === 'newtab') newTab(); else if (a === 'm' && b === 'adresse') { newTab(); setTimeout(focusAddress, 80); } else if (a === 'w' && ['raeume', 'mischer', 'tasten'].includes(b)) werk(b); else if (a === 'x' && b === 'teilen') { newTab(); teilenNeu(); } } }
 
   /* ---------- KI-Stimme für Nachrichten und Wetterbericht ---------- */
   const sender = () => tabs.filter((t) => (t.kind === 'news' || t.kind === 'weather') && t.view);
@@ -1431,8 +1450,8 @@ function createBrowser(d) {
     allViews: () => [win.webContents, pop.webContents].concat(tabs.filter((t) => t.view && t.kind !== 'web').map((t) => t.view.webContents)),
     setAdblock,
     clearData,
-    dropPruefen, openTool, filmEins,
-    update: (u) => win.webContents.send('b:update', u),
+    dropPruefen, openTool, filmUpdate,
+    update: (u) => { win.webContents.send('b:update', u); altU = u; altPruefen(); },
     resetPerms() { perms = {}; writeJson('permissions.json', perms); win.webContents.send('b:toast', 'Alle Erlaubnisse zurückgesetzt'); },
     clearHistory(tage) { clearTimeout(histT); const ab = tage ? Date.now() - tage * 864e5 : Infinity; history = history.filter((h) => h.t >= ab); writeJson('history.json', history); },
     sleepAll() { tabs.forEach((x) => { if (x.id !== activeId) sleep(x); }); },

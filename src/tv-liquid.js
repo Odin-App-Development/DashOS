@@ -1,9 +1,9 @@
 // DashOS – flüssige Bühne für die Nachrichten: Bilder schweben in verschmelzenden Tropfen, der Hintergrund fließt in ihren Farben.
 // Jede Form wird frisch ausgewürfelt, es gibt keine festen Vorlagen.
-window.DashLiquid = (cv) => {
+window.DashLiquid = (cv, blub) => { // blub: glänzende blaue Tropfen ohne Bild, für den Update-Film
   const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, N = 8, rnd = (a, b) => a + Math.random() * (b - a);
   const VS = '#version 300 es\nin vec2 p;out vec2 u;void main(){u=p*.5+.5;gl_Position=vec4(p,0,1);}';
-  const FS = `#version 300 es
+  let FS = `#version 300 es
 precision highp float; in vec2 u; out vec4 o;
 uniform vec2 size; uniform float t, ruhe; uniform vec3 c0, c1, c2;
 uniform vec4 A[${N}], B[${N}]; uniform vec4 pa, pb, za, zb; uniform vec2 da, db; uniform sampler2D ia, ib; // p: Art, Verschmelzung, Seitenverhältnis, Brechung  z: Mitte, Höhe, Drehung  d: Abdunkeln
@@ -26,6 +26,7 @@ void schicht(inout vec4 bg, vec2 p, float d, vec4 par, vec4 z, vec2 dk, sampler2
 void main(){ vec2 p=(u-.5)*vec2(size.x/size.y,-1.); vec4 c=vec4(himmel(p),1.); float wob=.006*sin(p.x*9.+t*1.3)*sin(p.y*8.-t)*ruhe;
   schicht(c,p,feld(A,p,pa.y)+wob,pa,za,da,ia); schicht(c,p,feld(B,p,pb.y)+wob,pb,zb,db,ib);
   float g=fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5); c.rgb+=(g-.5)*.012; c.rgb=clamp(c.rgb,0.,1.); o=vec4(c.rgb*c.a,c.a); }`;
+  if (blub) FS = FS.replace('mix(vec3(.298,.51,1.),vec3(.184,.42,1.),smoothstep(-.45,.4,p.y))', 'mix(vec3(.28,.56,1.),vec3(.07,.2,.62),smoothstep(-.5,.55,p.y+.2*sin(p.x*2.+t*.4)))').replace('(r*r*.3*max(l,0.)+r*.05)*(par.x>1.5&&par.x<2.5?.4:1.)', '(r*r*.8*max(l,0.)+r*.17)').replace('.3*r*r)),m)', '.6*r*r)),m)');
   if (!gl) return null;
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }, pr = gl.createProgram();
   gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const lp = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 0, 0);
@@ -47,14 +48,14 @@ void main(){ vec2 p=(u-.5)*vec2(size.x/size.y,-1.); vec4 c=vec4(himmel(p),1.); f
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
   // Eine neue Form auswürfeln. seite: wo das Bild sitzt (x, y von -1 bis 1), voll: fast die ganze Fläche
-  function form(s, { x, y, voll, dunkel, ruhig, klein }) {
-    const a = w / h, cx = x * a * .5, cy = y * .5, n = voll ? 3 : Math.floor(ruhig ? rnd(2, 4) : rnd(3, N + .99)), weit = rnd(.72, 1.15), dreh = rnd(0, 7), lang = rnd(-.9, .9), gross = voll ? a * .75 : (klein ? rnd(.13, .19) : rnd(.27, .37)) * Math.min(1, a / 1.5), streck = rnd(.85, 1.35);
+  function form(s, { x, y, voll, dunkel, ruhig, klein, gr = 1 }) {
+    const a = w / h, cx = x * a * .5, cy = y * .5, n = voll ? 3 : Math.floor(ruhig ? rnd(2, 4) : rnd(3, N + .99)), weit = rnd(.72, 1.15), dreh = rnd(0, 7), lang = rnd(-.9, .9), gross = voll ? a * .75 : gr * (klein ? rnd(.13, .19) : rnd(.27, .37)) * Math.min(1, a / 1.5), streck = rnd(.85, 1.35);
     let e = 0; s.b.forEach((b, i) => { if (i >= n) { b.zr = 0; return; } if (!i) { b.zx = cx; b.zy = cy; b.zr = gross; b.zs = voll ? 1 : streck; } else { const w_ = dreh + i * 2.4 + rnd(-.5, .5), r = voll ? rnd(.3, .6) : gross * rnd(.2, .62), l = gross * weit + r * rnd(.1, .75); b.zx = cx + Math.cos(w_) * l * (1 + lang * .35); b.zy = cy + Math.sin(w_) * l * (1 - lang * .35); b.zr = r; b.zs = rnd(.85, 1.25); } e = Math.max(e, Math.abs(b.zy - cy) + b.zr, (Math.abs(b.zx - cx) + b.zr * b.zs) / s.ar); });
     s.kz = rnd(9, 26); s.br = ruhig ? .2 : rnd(.3, .8); s.zz = voll ? [0, 0, Math.max(1, a / s.ar) * rnd(1.06, 1.28), rnd(-.03, .03)] : [cx + rnd(-.03, .03), cy + rnd(-.03, .03), e * 2 * rnd(1.04, 1.2), ruhig ? 0 : rnd(-.09, .09)]; s.dz = dunkel || [0, 0];
   }
   return {
     // Neues Bild wächst als Tropfen über das alte. Ohne Bild bleibt unser Himmel frei. art: 1 Bild, 2 Farbe, 3 Loch zur Karte
-    zeig(bild, o = {}) { if (!bild && !o.loch) { this.weg(); ask(); return; } const s = S[0]; S = [S[1], s]; const alt = S[0]; s.art = o.loch ? 3 : bild ? 1 : 2; if (bild) { s.ar = bild.naturalWidth / bild.naturalHeight; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bild); } const q = alt.b.filter((b) => b.r > .02), sx = rnd(-.9, .9), sy = rnd(-.6, .6); s.b.forEach((b) => { const v = q.length ? q[Math.floor(Math.random() * q.length)] : { x: sx, y: sy }; b.x = v.x + rnd(-.1, .1); b.y = v.y + rnd(-.1, .1); b.r = 0; b.vx = rnd(-1, 1) * .8; b.vy = rnd(-1, 1) * .6; b.vr = 0; }); form(s, o); s.z = [...s.zz]; s.d = [...s.dz]; const fort = () => alt.b.forEach((b) => { b.zr = 0; b.zx += rnd(-.5, .5); b.zy += rnd(-.4, .4); }); if (!o.voll) fort(); else setTimeout(() => { if (S[0] === alt) { alt.b.forEach((b) => { b.r = b.zr = b.vr = 0; }); alt.art = 0; } }, 1900); ask(); if (calm) S.forEach((k) => k.b.forEach((b) => { b.x = b.zx; b.y = b.zy; b.r = b.zr; })); },
+    zeig(bild, o = {}) { if (!bild && !o.loch && !blub) { this.weg(); ask(); return; } const s = S[0]; S = [S[1], s]; const alt = S[0]; s.art = o.loch ? 3 : bild ? 1 : 2; if (bild) { s.ar = bild.naturalWidth / bild.naturalHeight; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bild); } const q = alt.b.filter((b) => b.r > .02), sx = rnd(-.9, .9), sy = rnd(-.6, .6); s.b.forEach((b) => { const v = q.length ? q[Math.floor(Math.random() * q.length)] : { x: sx, y: sy }; b.x = v.x + rnd(-.1, .1); b.y = v.y + rnd(-.1, .1); b.r = 0; b.vx = rnd(-1, 1) * .8; b.vy = rnd(-1, 1) * .6; b.vr = 0; }); form(s, o); s.z = [...s.zz]; s.d = [...s.dz]; const fort = () => alt.b.forEach((b) => { b.zr = 0; b.zx += rnd(-.5, .5); b.zy += rnd(-.4, .4); }); if (!o.voll) fort(); else setTimeout(() => { if (S[0] === alt) { alt.b.forEach((b) => { b.r = b.zr = b.vr = 0; }); alt.art = 0; } }, 1900); ask(); if (calm) S.forEach((k) => k.b.forEach((b) => { b.x = b.zx; b.y = b.zy; b.r = b.zr; })); },
     form(o) { form(S[1], o); }, weg() { S.forEach((s) => s.b.forEach((b) => { b.zr = 0; })); }, farben(c, r = 1) { c.forEach((x, i) => { colZ[i] = x; }); ruheZ = calm ? 0 : r; },
     puls(v) { lautZ = calm ? 0 : Math.min(1, v) * ruheZ; }, an(v) { an = v; cv.style.visibility = v ? '' : 'hidden'; ask(); }, pause(v) { halt = v; ask(); }
   };
