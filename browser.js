@@ -660,6 +660,8 @@ function createBrowser(d) {
     pushState();
   };
   web.on('will-download', onDownload);
+  // Fertige Seiten aus dem Webseitenbauer landen genauso in der Download-Liste
+  if (session.defaultSession !== web) { session.defaultSession.on('will-download', onDownload); weg.push(() => session.defaultSession.removeListener('will-download', onDownload)); }
   weg.push(() => web.removeListener('will-download', onDownload));
   const dlList = () => downloads.map(({ item, ...x }) => ({ ...x, weg: x.state === 'completed' && !fs.existsSync(x.path) }));
   function dlTun(was, id) {
@@ -1119,7 +1121,7 @@ function createBrowser(d) {
     return { name: s.name || '', tiles: tiles.filter((x) => !artifacts.some((y) => y.url === x.url)), artifacts, ai: hasKey(), recent: history.slice(-6).reverse(), weather: d.weather(), tabs: { all: tabs.length - 1, sleeping: tabs.filter((x) => x.sleeping).length }, engine: s.searchEngine || 'google' };
   });
   ipc.on('nt:page', (e, page) => { const t = fromNewtab(e); if (!t) return; if (TOOLS.includes(page)) openTool(page); });
-  const openTool = (kind) => { const t = tabs.find((x) => x.kind === kind); if (t) activate_(t.id); else newTab({ kind }); };
+  const openTool = (kind) => { const t = tabs.find((x) => x.kind === kind); if (t) activate_(t.id); else newTab({ kind }); dropPruefen(); };
   ipc.on('nt:go', (e, text) => { const t = fromNewtab(e); if (t) navigate(t, text); });
   ipc.on('nt:open', (e, url) => { const t = fromNewtab(e); if (t && /^https?:/.test(url)) navigate(t, url); });
   ipc.on('nt:claude', (e, text) => { if (fromNewtab(e)) ask('Claude', String(text || '').slice(0, 8000)); });
@@ -1207,7 +1209,7 @@ function createBrowser(d) {
     clearTimeout(dropT);
     if (drop || win.isDestroyed() || !win.isVisible() || d.settings().newsDrop === false || Date.now() - dropZuletzt < 30 * 60000 || readJson('tropfen.json', {}).nicht === heute()) return;
     const t = active();
-    if (introView || htmlFull || popOpen || (t && (t.priv || t.kind === 'news'))) { if (rest) dropT = setTimeout(dropZeigen, 800, rest - 1); return; }
+    if (introView || htmlFull || popOpen || (t && (t.priv || TOOLS.includes(t.kind)))) { if (rest) dropT = setTimeout(dropZeigen, 800, rest - 1); return; }
     win.webContents.executeJavaScript('(() => { const r = document.getElementById("omni").getBoundingClientRect(); return [r.left + r.width / 2, r.bottom]; })()').then(([x, y]) => {
       if (drop || win.isDestroyed()) return;
       dropZuletzt = Date.now();
@@ -1219,6 +1221,7 @@ function createBrowser(d) {
       win.contentView.addChildView(drop);
     }).catch((e) => log('Tropfen:', e));
   }
+  const dropPruefen = () => { const t = active(); if (drop && (d.settings().newsDrop === false || (t && TOOLS.includes(t.kind)))) dropWeg(); };
   const vomTropfen = (e) => drop && e.sender === drop.webContents;
   ipc.on('drop:auf', (e) => { if (vomTropfen(e)) { dropWeg(); openTool('news'); } });
   ipc.on('drop:weg', (e) => { if (vomTropfen(e)) dropWeg(); });
@@ -1261,6 +1264,7 @@ function createBrowser(d) {
     allViews: () => [win.webContents, pop.webContents].concat(tabs.filter((t) => t.view && t.kind !== 'web').map((t) => t.view.webContents)),
     setAdblock,
     clearData,
+    dropPruefen,
     resetPerms() { perms = {}; writeJson('permissions.json', perms); win.webContents.send('b:toast', 'Alle Erlaubnisse zurückgesetzt'); },
     clearHistory(tage) { clearTimeout(histT); const ab = tage ? Date.now() - tage * 864e5 : Infinity; history = history.filter((h) => h.t >= ab); writeJson('history.json', history); },
     sleepAll() { tabs.forEach((x) => { if (x.id !== activeId) sleep(x); }); },

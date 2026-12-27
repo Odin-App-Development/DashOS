@@ -1563,6 +1563,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
     lyricsWin.setBounds(lyricsBounds(settings.lyricsMode, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), true);
   }
   if ('devStart' in patch) applyStartShortcut();
+  if ('newsDrop' in patch && browser) browser.dropPruefen();
   if ('historyDays' in patch && settings.historyDays && browser) browser.clearHistory(settings.historyDays);
   if ('adblock' in patch && browser) browser.setAdblock(settings.adblock !== false);
   if ('taskbarMode' in patch) setTaskbarMode(settings.taskbarMode);
