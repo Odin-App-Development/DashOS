@@ -10,7 +10,7 @@ const toastEl = $('toast');
 const pet = $('pet');
 document.querySelectorAll('.items > *').forEach((el, i) => el.style.setProperty('--i', i));
 
-const DOCK_H = 350; // muss zu --H in dock.css passen
+const DOCK_H = 312; // muss zu --H in dock.css passen
 let isOpen = false;
 let peeking = false;
 let interactive = false;
@@ -70,7 +70,7 @@ function nudge(vx, vy) { if (reduced) return; S.x.v += vx; S.y.v += vy; kickLoop
 function paint() {
   const x = S.x.x, y = S.y.x, r = S.r.x;
   const L = Math.max(0, lerp(74, 10, x));
-  const T = Math.max(0, lerp(147, 14, y));
+  const T = Math.max(0, lerp((DOCK_H + 28) / 2 - 42, 14, y));
   const R = Math.max(0, lerp(0, 16, r));
   const rl = lerp(42, 33, cl(y));
   const rr = lerp(0, 33, cl(r));

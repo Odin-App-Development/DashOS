@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https://dashos-dienste.pages.dev http://localhost:*">
 <title>Webseitenbauer</title>
 <link rel="stylesheet" href="builder.css">
 </head>
@@ -19,7 +19,8 @@
   <button id="undo" class="ib" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"><svg viewBox="0 0 24 24"><path d="M9 6 4 11l5 5M4 11h10a5.500 5.500 0 0 1 0 11h-2"/></svg></button><button id="redo" class="ib" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"><svg viewBox="0 0 24 24"><path d="m15 6 5 5-5 5M20 11H10a5.500 5.500 0 0 0 0 11h2"/></svg></button>
   <button id="zoomv" class="tb-b zv" title="Zoom" aria-haspopup="menu">100 %</button>
   <button id="look" class="tb-b"><svg viewBox="0 0 24 24"><path d="M8 5.500v13l10-6.500z"/></svg>Vorschau</button>
-  <button id="save" class="tb-b go">Fertige Webseite</button>
+  <button id="save" class="tb-b">Als Datei</button>
+  <button id="live" class="tb-b go"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.200 3 14.800 0 18M12 3c-3 3.200-3 14.800 0 18"/></svg>Veröffentlichen</button>
 </header>
 
 <aside class="left">
@@ -35,7 +36,9 @@
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
 <input type="file" id="file" accept="image/*" hidden><input type="file" id="proj" accept=".dashseite,application/json" hidden><input type="file" id="fontf" accept=".woff2,.woff,.ttf,.otf" hidden>
+<script src="fluss.js"></script>
 <script src="builder-kern.js"></script>
+<script src="dienste-api.js"></script>
 <script src="builder.js"></script>
 </body>
 </html>

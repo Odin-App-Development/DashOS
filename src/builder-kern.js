@@ -189,6 +189,7 @@ function pruef(d) {
   const da = new Set(), geh = (l) => l.forEach((n) => { if (da.has(n.id)) n.id = uid(); da.add(n.id); if (n.c) geh(n.c); }); o.seiten.forEach((s) => geh(s.c));
   for (const [k, v] of Object.entries(d.bilder || {})) if (/^[a-z0-9]{4,12}$/.test(k) && okBild(v)) o.bilder[k] = v;
   o.eigen = (Array.isArray(d.eigen) ? d.eigen : []).slice(0, 60).map((e) => ({ name: String((e && e.name) || 'Baustein').slice(0, 40), n: putz(e && e.n) })).filter((e) => e.n);
+  if (typeof d.adresse === 'string' && /^[a-z0-9-]{3,30}$/.test(d.adresse)) o.adresse = d.adresse;
   if (d.schrift && /^data:(font\/[a-z0-9-]+|application\/[a-z0-9.-]+);base64,[a-z0-9+/=]+$/i.test(d.schrift.src)) o.schrift = { name: String(d.schrift.name || 'Eigene').slice(0, 40), src: d.schrift.src };
   if (o.font === 'eigen' && !o.schrift) o.font = 'klar';
   return o;
@@ -257,5 +258,5 @@ function zip(l) {
   return new Blob([...teile, ...ende, new Uint8Array(s.buffer)], { type: 'application/zip' });
 }
 
-window.Kern = { uid, FARBEN, THEMES, FONTS, ICONS, SEKTIONEN, ELEMENTE, VORLAGEN, BASIS, ANIM, thema, farbe, eff, css, klassen, tagVon, neu, seite, box, putz, pruef, ausAlt, okLink, okBild, dateien, vars, schrift, html, zip, esc };
+window.Kern = { slug, uid, FARBEN, THEMES, FONTS, ICONS, SEKTIONEN, ELEMENTE, VORLAGEN, BASIS, ANIM, thema, farbe, eff, css, klassen, tagVon, neu, seite, box, putz, pruef, ausAlt, okLink, okBild, dateien, vars, schrift, html, zip, esc };
 })();

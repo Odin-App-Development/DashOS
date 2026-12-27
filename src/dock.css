@@ -5,7 +5,7 @@
   --muted: #8b8d94;
   --open: cubic-bezier(.2, 1.12, .3, 1);
   --close: cubic-bezier(.55, 0, .25, 1);
-  --H: 350px;
+  --H: 312px;
 }
 
 [hidden] { display: none !important; }
@@ -28,7 +28,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   position: absolute; right: 0; top: 50%;
   width: 92px; height: calc(var(--H) + 28px); margin-top: calc((var(--H) + 28px) / -2);
   background: radial-gradient(120% 40% at 30% 4%, rgba(255,255,255,.10), transparent 60%), var(--ink);
-  clip-path: inset(147px 0 147px 74px round 42px 0 0 42px);
+  clip-path: inset(128px 0 128px 74px round 42px 0 0 42px);
   will-change: clip-path;
   --p: 0;
 }
