@@ -14,6 +14,9 @@
     // Bild oder, solange keins da ist, der Anfangsbuchstabe
     zeichen(h, cls = 'zei') { const s = WELT.el('span', { class: cls + (h === 'DashOS' ? ' dz' : ''), 'aria-hidden': 'true' }, h === 'DashOS' ? WELT.svg(window.DZEICHEN, '104 88 296 336') : (h || '?')[0].toUpperCase()), i = new Image(); s.style.setProperty('--h', 192 + WELT.farbe(h || '?') % 38); if (h && h !== 'DashOS') { i.alt = ''; i.onload = () => { s.replaceChildren(i); s.classList.add('da'); }; i.src = WELT.icon(h); } return s; }
   };
+  // Weiße Karten neigen sich zur Maus, und ein Lichtschein läuft über sie
+  const KARTEN = '.n, .ang article, .vier article, .st .b, main > .k, .kd .d, .kachel > *, .std > div, .wis > div:not(.faq)'; let kart = null;
+  if (!window.WELT.ruhig) addEventListener('pointermove', (e) => { const k = e.target.closest && e.target.closest(KARTEN); if (kart && kart !== k) { kart.classList.remove('licht'); kart = null; } if (!k) return; const r = k.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, m = Math.min(1, 420 / r.width) * 5; k.style.setProperty('--lx', x * 100 + '%'); k.style.setProperty('--ly', y * 100 + '%'); k.style.setProperty('--nx', (.5 - y) * m + 'deg'); k.style.setProperty('--ny', (x - .5) * m + 'deg'); k.classList.add('licht'); kart = k; }, { passive: true });
   // Jede eigene Seite bekommt unsere Kreise und den Stern, wenn sie nichts Eigenes zeichnet
   addEventListener('DOMContentLoaded', () => { if (!window.Fluss || !document.documentElement.classList.contains('seite') || document.querySelector('.fluss') || document.documentElement.classList.contains('ohne-netz')) return; const c = document.createElement('canvas'); c.className = 'fluss'; c.setAttribute('aria-hidden', 'true'); document.body.prepend(c); Fluss(c); });
 })();

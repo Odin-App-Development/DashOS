@@ -8,15 +8,20 @@ precision highp float; in vec2 u; out vec4 o;
 uniform vec2 size; uniform float t, ruhe; uniform vec3 c0, c1, c2;
 uniform vec4 A[${N}], B[${N}]; uniform vec4 pa, pb, za, zb; uniform vec2 da, db; uniform sampler2D ia, ib; // p: Art, Verschmelzung, Seitenverhältnis, Brechung  z: Mitte, Höhe, Drehung  d: Abdunkeln
 float feld(vec4 b[${N}], vec2 p, float k){ float s=0.; for(int i=0;i<${N};i++){ if(b[i].z<.002) continue; vec2 q=p-b[i].xy; q.x/=b[i].w; s+=exp(-k*(length(q)-b[i].z)); } return s>0.?-log(s)/k:9.; }
-vec3 himmel(vec2 p){ vec2 q=p*1.1; float T=t*.07*ruhe; for(int i=0;i<3;i++){ q+=.55*vec2(sin(q.y*1.7+T*3.+float(i)*2.1),cos(q.x*1.5-T*2.3+float(i)*1.3)); } float a=.5+.5*sin(q.x*1.25+T), b=.5+.5*sin(q.y*1.4-q.x*.6+T*1.7); vec3 c=mix(c0,c1,smoothstep(.15,1.,a*b*1.5)); return c+c2*.13*smoothstep(.72,1.,b)*a; }
+float strich(float d){ return smoothstep(fwidth(d)*1.6,0.,abs(d)); }
+vec3 himmel(vec2 p){ // unser Himmel: Marineblau zu Hellblau, Türkis oben rechts, feine Kreise, Linien und der Stern
+  float a=size.x/size.y, y=p.y+.5, T=t*.05*ruhe; vec3 c=mix(vec3(.110,.176,.314),vec3(.161,.263,.463),smoothstep(0.,.42,y+.05*sin(p.x*1.6+T*3.))); c=mix(c,vec3(.435,.604,.773),smoothstep(.45,1.12,y+.04*sin(p.x*2.1-T*2.))); c=mix(c,c1,.2);
+  vec2 q=(p-vec2(a*.39,-.46))/vec2(a*.42,.5); c+=(vec3(.306,.839,.784)-c)*.3*exp(-dot(q,q)*2.4);
+  vec2 m=vec2(sin(T)*.02,-.03+cos(T*.8)*.012); float g=max(a*.5,1.), l=length(p-m), w=sin(T*1.7)*.5; vec2 e=m+vec2(cos(w),sin(w))*g*.56, v=abs(p-e);
+  c+=.15*max(max(strich(l-g*.33),strich(l-g*.56)),max(strich(p.y-m.y),strich(p.x-e.x)))*(1.-c); float k=sqrt(v.x)+sqrt(v.y); c=mix(c,vec3(1.),.85*smoothstep(.215,.2,k)); return c; }
 void schicht(inout vec4 bg, vec2 p, float d, vec4 par, vec4 z, vec2 dk, sampler2D im){
   if(par.x<.5) return; float w=fwidth(d)*1.2+.0008, m=smoothstep(w,-w,d);
-  bg.rgb*=1.-.42*smoothstep(.13,0.,d)*(1.-m)*bg.a; if(m<=0.) return;
+  bg.rgb*=1.-.26*smoothstep(.13,0.,d)*(1.-m)*bg.a; if(m<=0.) return;
   vec2 n=vec2(dFdx(d),dFdy(d)); n/=max(length(n),1e-5); n.y=-n.y; float e=clamp(1.+d/.085,0.,1.), r=e*e*e;
-  vec4 c; if(par.x>2.5) c=vec4(0.); else if(par.x>1.5) c=vec4(mix(vec3(.24,.5,1.),vec3(.07,.2,.6),smoothstep(-.45,.5,p.y+.25*sin(p.x*2.+t*.4))),1.);
+  vec4 c; if(par.x>2.5) c=vec4(0.); else if(par.x>1.5) c=vec4(mix(vec3(.298,.51,1.),vec3(.184,.42,1.),smoothstep(-.45,.4,p.y)),1.);
   else { vec2 q=(p-z.xy)-n*r*.16*par.w; float s=sin(z.w),k=cos(z.w); q=mat2(k,s,-s,k)*q; vec2 v=q/(z.z*vec2(par.z,1.))+.5; v=1.-abs(1.-mod(v,2.)); vec3 x=texture(im,v).rgb; x+=.05*r*vec3(texture(im,v+n*.012).r-x.r,0.,x.b)*3.; float sd=smoothstep(-.55,.45,p.x*dk.x+p.y*dk.y*1.6); x*=mix(1.,.2,sd*min(1.,length(dk))); c=vec4(x,1.); }
-  float l=dot(n,normalize(vec2(-.6,-.8))); vec3 glanz=vec3(1.)*(r*r*.75*max(l,0.)+r*.16+.35*r*r*max(-l-.35,0.)); 
-  bg=mix(bg,vec4(c.rgb+glanz*min(1.,c.a+.55*r),max(c.a,.62*r*r)),m);
+  float l=dot(n,normalize(vec2(-.6,-.8))); vec3 glanz=vec3(1.)*(r*r*.3*max(l,0.)+r*.05)*(par.x>1.5&&par.x<2.5?.4:1.); 
+  bg=mix(bg,vec4(c.rgb+glanz*min(1.,c.a+.55*r),max(c.a,.3*r*r)),m);
 }
 void main(){ vec2 p=(u-.5)*vec2(size.x/size.y,-1.); vec4 c=vec4(himmel(p),1.); float wob=.006*sin(p.x*9.+t*1.3)*sin(p.y*8.-t)*ruhe;
   schicht(c,p,feld(A,p,pa.y)+wob,pa,za,da,ia); schicht(c,p,feld(B,p,pb.y)+wob,pb,zb,db,ib);
@@ -48,8 +53,8 @@ void main(){ vec2 p=(u-.5)*vec2(size.x/size.y,-1.); vec4 c=vec4(himmel(p),1.); f
     s.kz = rnd(9, 26); s.br = ruhig ? .2 : rnd(.3, .8); s.zz = voll ? [0, 0, Math.max(1, a / s.ar) * rnd(1.06, 1.28), rnd(-.03, .03)] : [cx + rnd(-.03, .03), cy + rnd(-.03, .03), e * 2 * rnd(1.04, 1.2), ruhig ? 0 : rnd(-.09, .09)]; s.dz = dunkel || [0, 0];
   }
   return {
-    // Neues Bild wächst als Tropfen über das alte. art: 1 Bild, 2 Farbe, 3 Loch zur Karte
-    zeig(bild, o = {}) { const s = S[0]; S = [S[1], s]; const alt = S[0]; s.art = o.loch ? 3 : bild ? 1 : 2; if (bild) { s.ar = bild.naturalWidth / bild.naturalHeight; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bild); } const q = alt.b.filter((b) => b.r > .02), sx = rnd(-.9, .9), sy = rnd(-.6, .6); s.b.forEach((b) => { const v = q.length ? q[Math.floor(Math.random() * q.length)] : { x: sx, y: sy }; b.x = v.x + rnd(-.1, .1); b.y = v.y + rnd(-.1, .1); b.r = 0; b.vx = rnd(-1, 1) * .8; b.vy = rnd(-1, 1) * .6; b.vr = 0; }); form(s, o); s.z = [...s.zz]; s.d = [...s.dz]; const fort = () => alt.b.forEach((b) => { b.zr = 0; b.zx += rnd(-.5, .5); b.zy += rnd(-.4, .4); }); if (!o.voll) fort(); else setTimeout(() => { if (S[0] === alt) { alt.b.forEach((b) => { b.r = b.zr = b.vr = 0; }); alt.art = 0; } }, 1900); ask(); if (calm) S.forEach((k) => k.b.forEach((b) => { b.x = b.zx; b.y = b.zy; b.r = b.zr; })); },
+    // Neues Bild wächst als Tropfen über das alte. Ohne Bild bleibt unser Himmel frei. art: 1 Bild, 2 Farbe, 3 Loch zur Karte
+    zeig(bild, o = {}) { if (!bild && !o.loch) { this.weg(); ask(); return; } const s = S[0]; S = [S[1], s]; const alt = S[0]; s.art = o.loch ? 3 : bild ? 1 : 2; if (bild) { s.ar = bild.naturalWidth / bild.naturalHeight; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bild); } const q = alt.b.filter((b) => b.r > .02), sx = rnd(-.9, .9), sy = rnd(-.6, .6); s.b.forEach((b) => { const v = q.length ? q[Math.floor(Math.random() * q.length)] : { x: sx, y: sy }; b.x = v.x + rnd(-.1, .1); b.y = v.y + rnd(-.1, .1); b.r = 0; b.vx = rnd(-1, 1) * .8; b.vy = rnd(-1, 1) * .6; b.vr = 0; }); form(s, o); s.z = [...s.zz]; s.d = [...s.dz]; const fort = () => alt.b.forEach((b) => { b.zr = 0; b.zx += rnd(-.5, .5); b.zy += rnd(-.4, .4); }); if (!o.voll) fort(); else setTimeout(() => { if (S[0] === alt) { alt.b.forEach((b) => { b.r = b.zr = b.vr = 0; }); alt.art = 0; } }, 1900); ask(); if (calm) S.forEach((k) => k.b.forEach((b) => { b.x = b.zx; b.y = b.zy; b.r = b.zr; })); },
     form(o) { form(S[1], o); }, weg() { S.forEach((s) => s.b.forEach((b) => { b.zr = 0; })); }, farben(c, r = 1) { c.forEach((x, i) => { colZ[i] = x; }); ruheZ = calm ? 0 : r; },
     puls(v) { lautZ = calm ? 0 : Math.min(1, v) * ruheZ; }, an(v) { an = v; cv.style.visibility = v ? '' : 'hidden'; ask(); }, pause(v) { halt = v; ask(); }
   };

@@ -20,3 +20,5 @@ html.seite.hell { background: radial-gradient(70% 46% at 50% 100%, #c9e4fb, rgba
 html.seite h1:not(#h) { font-size: clamp(38px, 4.600vw, 66px) !important; letter-spacing: -.055em !important; font-weight: 660; line-height: 1 !important; }
 .zei.dz { background: linear-gradient(170deg, #3a5a99, #1e2f52) !important; color: #fff; } .zei.dz svg { width: 46%; height: 52%; }
 html.hell .kn.dunkel { background: var(--glas); color: var(--navy); box-shadow: var(--kante), 0 14px 30px -18px rgba(20,40,80,.6); }
+/* Neigung und Lichtschein auf Karten (welt.js) */
+.licht { position: relative; transform: perspective(900px) translateY(-6px) rotateX(var(--nx, 0deg)) rotateY(var(--ny, 0deg)) !important; transition: transform .22s var(--aus), box-shadow .3s !important; } .licht::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(260px circle at var(--lx) var(--ly), rgba(255,255,255,.75), transparent 72%); mix-blend-mode: soft-light; animation: schein .3s; } @keyframes schein { from { opacity: 0; } }
