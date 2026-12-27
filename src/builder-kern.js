@@ -170,12 +170,12 @@ const okBild = (v) => typeof v === 'string' && /^data:image\/(png|jpeg|webp|gif|
 const okLink = (v) => { v = String(v || '').trim(); if (!v) return ''; if (/^(https?:\/\/|mailto:|tel:|#|seite:)/i.test(v)) return v; if (/^[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/i.test(v)) return 'mailto:' + v; if (/^[a-z][a-z0-9+.-]*:/i.test(v)) return ''; return 'https://' + v; };
 function putz(n, tief = 0) {
   if (!n || typeof n !== 'object' || tief > 30 || !['box', 'text', 'img', 'icon'].includes(n.k)) return null;
-  const o = { id: /^[a-z0-9]{4,12}$/.test(n.id) ? n.id : uid(), k: n.k, name: String(n.name || 'Element').slice(0, 60), s: putzStil(n.s) };
+  const o = { id: typeof n.id === 'string' && /^[a-z0-9]{4,12}$/.test(n.id) ? n.id : uid(), k: n.k, name: String(n.name || 'Element').slice(0, 60), s: putzStil(n.s) };
   if (n.t) o.t = putzStil(n.t); if (n.m) o.m = putzStil(n.m);
   if (['heben', 'gross', 'hell', 'blass'].includes(n.hov)) o.hov = n.hov; if (['auf', 'seite', 'gross', 'blur'].includes(n.an)) o.an = n.an;
   if (n.zu) o.zu = 1; if (n.sek) o.sek = 1; if (n.href) o.href = okLink(n.href); if (n.tab) o.tab = 1;
   if (n.k === 'text') { o.tx = String(n.tx == null ? '' : n.tx).slice(0, 20000); o.tag = ['p', 'h1', 'h2', 'h3', 'a', 'span'].includes(n.tag) ? n.tag : 'p'; }
-  if (n.k === 'img') { o.src = /^[a-z0-9]{4,12}$/.test(n.src) ? n.src : ''; o.alt = String(n.alt || '').slice(0, 300); }
+  if (n.k === 'img') { o.src = typeof n.src === 'string' && /^[a-z0-9]{4,12}$/.test(n.src) ? n.src : ''; o.alt = String(n.alt || '').slice(0, 300); }
   if (n.k === 'icon') o.ic = ICONS[n.ic] ? n.ic : 'stern';
   if (n.k === 'box') o.c = (Array.isArray(n.c) ? n.c : []).slice(0, 400).map((x) => putz(x, tief + 1)).filter(Boolean);
   return o;
@@ -184,7 +184,7 @@ function pruef(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.seiten) || !d.seiten.length) return null;
   const o = neu('leer'); o.name = String(d.name || 'Meine Seite').slice(0, 60); o.font = FONTS[d.font] || d.font === 'eigen' ? d.font : 'klar';
   for (const [k] of FARBEN) if (d.farben && HEX.test(d.farben[k])) o.farben[k] = d.farben[k];
-  o.seiten = d.seiten.slice(0, 60).map((s) => ({ id: /^[a-z0-9]{4,12}$/.test(s.id) ? s.id : uid(), name: String(s.name || 'Seite').slice(0, 40), titel: String(s.titel || '').slice(0, 120), text: String(s.text || '').slice(0, 300), c: (Array.isArray(s.c) ? s.c : []).map((x) => putz(x)).filter(Boolean) }));
+  o.seiten = d.seiten.slice(0, 60).map((s) => ({ id: typeof s.id === 'string' && /^[a-z0-9]{4,12}$/.test(s.id) ? s.id : uid(), name: String(s.name || 'Seite').slice(0, 40), titel: String(s.titel || '').slice(0, 120), text: String(s.text || '').slice(0, 300), c: (Array.isArray(s.c) ? s.c : []).map((x) => putz(x)).filter(Boolean) }));
   // jede Kennung nur einmal
   const da = new Set(), geh = (l) => l.forEach((n) => { if (da.has(n.id)) n.id = uid(); da.add(n.id); if (n.c) geh(n.c); }); o.seiten.forEach((s) => geh(s.c));
   for (const [k, v] of Object.entries(d.bilder || {})) if (/^[a-z0-9]{4,12}$/.test(k) && okBild(v)) o.bilder[k] = v;

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https://dashos-dienste.pages.dev http://localhost:*">
+<title>DashOS-Dienste</title>
+<link rel="stylesheet" href="dienste.css">
+</head>
+<body>
+<canvas id="fluss" aria-hidden="true"></canvas>
+<header id="kopf"><button class="marke" data-zu="">Dienste</button><nav id="nav" aria-label="Dienste"><i class="pille" aria-hidden="true"></i><button data-zu="post">Postfach</button><button data-zu="forms">Forms</button><button data-zu="pages">Pages</button><button data-zu="meet">Meet</button><button data-zu="studio">Studio</button></nav><button id="ich" data-zu="konto">Konto</button></header>
+
+<div id="schau">
+  <section class="held"><h1 id="h1" aria-label="Eine Anmeldung. Alles drin."></h1><p>Postfach, Formulare, Webseiten, Videoanrufe. Alles in DashOS, alles mit einem Konto.</p><div class="kn-r"><button class="kn hell gross" id="los" data-zu="konto">Konto anlegen</button></div><span class="rolle" aria-hidden="true"><i></i></span></section>
+
+  <section class="sz" data-f="#1b48c9,#2f6bff,#7fe3ff"><div class="st"><div class="tx"><h2>Dein Postfach.<br>Ohne Müll.</h2><p>Hol deine eigene E-Mail nach DashOS. Und wenn eine Seite nervt, bekommt sie einfach eine Wegwerf-Adresse.</p><div class="kn-r"><button class="kn hell" data-zu="post">Postfach öffnen</button><button class="kn" data-zu="post/weg">Wegwerf-Adresse</button></div></div>
+    <div class="bi b-post" aria-hidden="true"><div class="ma" style="--i:0"><u style="--c:#2f6bff">L</u><b>Lena</b><span>Bist du heute Abend dabei?</span></div><div class="ma" style="--i:1"><u style="--c:#ff9d42">B</u><b>Bücherei</b><span>Dein Buch liegt bereit</span></div><div class="ma" style="--i:2"><u style="--c:#4ed6a0">M</u><b>Mia</b><span>Fotos vom Wochenende</span></div><div class="ma" style="--i:3"><u style="--c:#9a7bff">T</u><b>Turnverein</b><span>Training fällt aus</span></div><div class="wegw"><svg viewBox="0 0 24 24"><path d="M12 3.500c3.500 4.300 5.500 7.300 5.500 10a5.500 5.500 0 0 1-11 0c0-2.700 2-5.700 5.500-10z"/></svg>funke4821@…<small>nur für heute</small></div></div></div></section>
+
+  <section class="sz re" data-f="#0f8f7d,#3cc8f0,#c9fff0"><div class="st"><div class="tx"><h2>Fragen stellen.<br>Antworten sehen.</h2><p>Umfrage, Anmeldung oder Kontakt: Formular bauen, Link verschicken, zuschauen, wie die Antworten reinkommen.</p><div class="kn-r"><button class="kn hell" data-zu="forms">Formular bauen</button></div></div>
+    <div class="bi b-form" aria-hidden="true"><div class="ka"><b class="q" style="--i:0">Wann passt es dir?</b><div class="op" style="--i:1"><i></i>Freitag<s style="--v:.72"></s></div><div class="op an" style="--i:2"><i></i>Samstag<s style="--v:.94"></s></div><div class="op" style="--i:3"><i></i>Sonntag<s style="--v:.38"></s></div><b class="q" style="--i:4">Wie war’s?</b><div class="ste" style="--i:5"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.300 5.900.9-4.200 4.100 1 5.800-5.300-2.700-5.300 2.700 1-5.800-4.200-4.100 5.900-.9z"/></svg><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.300 5.900.9-4.200 4.100 1 5.800-5.300-2.700-5.300 2.700 1-5.800-4.200-4.100 5.900-.9z"/></svg><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.300 5.900.9-4.200 4.100 1 5.800-5.300-2.700-5.300 2.700 1-5.800-4.200-4.100 5.900-.9z"/></svg><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.300 5.900.9-4.200 4.100 1 5.800-5.300-2.700-5.300 2.700 1-5.800-4.200-4.100 5.900-.9z"/></svg><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.300 5.900.9-4.200 4.100 1 5.800-5.300-2.700-5.300 2.700 1-5.800-4.200-4.100 5.900-.9z"/></svg></div></div></div></div></section>
+
+  <section class="sz" data-f="#c2411c,#ff7a3d,#ffe0b8"><div class="st"><div class="tx"><h2>Bauen.<br>Klick. Online.</h2><p>Deine Seite aus dem Webseitenbauer geht mit einem Knopf ins Internet, mit eigener Adresse zum Weitergeben.</p><div class="kn-r"><button class="kn hell" data-zu="pages">Meine Webseiten</button><button class="kn" data-auf="build">Webseitenbauer</button></div></div>
+    <div class="bi b-page" aria-hidden="true"><div class="fen"><div class="adr"><span>dashos-seiten…/mein-laden</span></div><i style="--i:0;--x:-60vw;--y:-20vh;left:5%;top:19%;width:40%;height:9%;background:#1e2f52"></i><i style="--i:1;--x:40vw;--y:-40vh;left:5%;top:32%;width:52%;height:5%;background:#c5d3e6"></i><i style="--i:2;--x:-30vw;--y:60vh;left:5%;top:42%;width:18%;height:8%;background:#ff7a3d;border-radius:20px"></i><i style="--i:3;--x:50vw;--y:10vh;left:62%;top:19%;width:33%;height:31%;background:linear-gradient(140deg,#ffb37e,#ff6a2c)"></i><i style="--i:4;--x:-50vw;--y:40vh;left:5%;top:57%;width:28%;height:35%;background:#ffe9db"></i><i style="--i:5;--x:0vw;--y:70vh;left:36%;top:57%;width:28%;height:35%;background:#ffe9db"></i><i style="--i:6;--x:50vw;--y:50vh;left:67%;top:57%;width:28%;height:35%;background:#ffe9db"></i></div><b class="onl">Online</b></div></div></section>
+
+  <section class="sz re" data-f="#5a2fd6,#9a7bff,#f0dcff"><div class="st"><div class="tx"><h2>Link schicken.<br>Losreden.</h2><p>Videoanrufe ohne Installation. Bild und Ton gehen direkt von Gerät zu Gerät, nicht über unseren Server.</p><div class="kn-r"><button class="kn hell" data-zu="meet">Treffen starten</button></div></div>
+    <div class="bi b-meet" aria-hidden="true"><div class="ki" style="--i:0;--a:#2f6bff;--b:#7fe3ff"><u></u></div><div class="ki" style="--i:1;--a:#ff6fa5;--b:#ffd0a8"><u></u></div><div class="ki" style="--i:2;--a:#1f8a5b;--b:#b9f5a8"><u></u></div><div class="ki" style="--i:3;--a:#5a2fd6;--b:#e6c6ff"><u></u></div><div class="lei"><i></i><i></i><i></i><i class="rot"></i></div></div></div></section>
+
+  <section class="sz" data-f="#16305f,#2f6bff,#a9d4ff"><div class="st"><div class="tx"><h2>Dein Passwort<br>bleibt bei dir.</h2><p>Es verlässt nie dein Gerät. Deine Lesezeichen werden verschlüsselt, bevor sie losgeschickt werden. Lesen können sie nur deine Geräte.</p><div class="kn-r"><button class="kn hell" data-zu="konto">Zum Konto</button></div></div>
+    <div class="bi b-schl" aria-hidden="true"><svg viewBox="0 0 400 400"><circle class="r1" cx="200" cy="200" r="184"/><circle class="r2" cx="200" cy="200" r="146"/><circle class="r3" cx="200" cy="200" r="108"/><path class="bue" d="M150 190v-34a50 50 0 0 1 100 0v34"/><rect x="128" y="186" width="144" height="108" rx="30"/><circle class="lo" cx="200" cy="234" r="13"/><path class="lo2" d="M200 240v24"/></svg></div></div></section>
+
+  <section class="sz re" data-f="#0c6b9c,#3cc8f0,#e2fbff"><div class="st"><div class="tx"><h2>Cloud.<br>Läuft gerade voll.</h2><p>Dateien überall dabei haben. Noch nicht fertig, aber du kannst zusehen, wie weit wir sind.</p><div class="tank" data-p="cloud"></div></div><div class="bi b-glas" data-p="cloud" aria-hidden="true"></div></div></section>
+
+  <section class="sz" data-f="#7a1fb8,#ff5fa8,#ffe1b0"><div class="st"><div class="tx"><h2>Unsere KI.<br>Sie lernt laufen.</h2><p>Ein Helfer für Postfach, Formulare und Webseiten. Auch hier siehst du ehrlich, was schon geht.</p><div class="tank" data-p="ki"></div></div><div class="bi b-orb" aria-hidden="true"><canvas id="orb"></canvas></div></div></section>
+
+  <section class="sz re" data-f="#123b2f,#2fb37c,#eaffd0"><div class="st"><div class="tx"><h2>Studio.<br>Wir bauen es dir.</h2><p>Keine Zeit für eine eigene Webseite? Schreib uns, was du brauchst. Wir melden uns und besprechen alles mit dir.</p><div class="kn-r"><button class="kn hell" data-zu="studio">Anfrage schreiben</button></div></div>
+    <div class="bi b-stu" aria-hidden="true"><div style="--i:-1;--a:#fbfdf9;--b:#1f8a5b;--c:#12322a"><b></b><i></i><u></u></div><div style="--i:0;--a:#10141f;--b:#7fb4ff;--c:#f3f7ff"><b></b><i></i><u></u></div><div style="--i:1;--a:#fffaf6;--b:#e8562a;--c:#3a1d3f"><b></b><i></i><u></u></div></div></div></section>
+
+  <section class="schluss"><h2>Und das ist erst<br>Version 1.</h2><button class="kn hell gross" data-zu="konto">Los geht’s</button></section>
+</div>
+
+<main id="app" hidden></main>
+<div id="blase" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+<script src="fluss.js"></script><script src="dienste-api.js"></script><script src="dienste.js"></script>
+</body>
+</html>

@@ -8,3 +8,4 @@ CREATE TABLE IF NOT EXISTS meet(id INTEGER PRIMARY KEY,raum TEXT,von TEXT,an TEX
 CREATE INDEX IF NOT EXISTS m1 ON meet(raum,id);
 CREATE TABLE IF NOT EXISTS meldungen(id INTEGER PRIMARY KEY,was TEXT,grund TEXT,seit INTEGER);
 CREATE TABLE IF NOT EXISTS bremse(k TEXT PRIMARY KEY,n INTEGER,bis INTEGER);
+INSERT OR IGNORE INTO formulare VALUES('studio','studio','{"titel":"Studio","text":"","farbe":"#2f6bff","danke":"","felder":[{"id":"name1","art":"kurz","frage":"Name","muss":1,"wahl":[]},{"id":"mail1","art":"mail","frage":"E-Mail","muss":1,"wahl":[]},{"id":"was1","art":"lang","frage":"Was brauchst du?","muss":1,"wahl":[]}]}',1,0);
