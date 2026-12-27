@@ -707,7 +707,10 @@ function openDashboard(page) {
     introDone = true;
     const neu = settings.introSeen !== INTRO; // einmal die lange Fassung, danach nur noch kurz
     if (neu) { settings.introSeen = INTRO; saveSettings(); }
-    if (settings.intro !== false && !process.argv.includes('--live-show')) browser.playIntro(neu);
+    // Beim ersten Start mit 1.0 läuft einmal der Film; wer ganz neu ist, bekommt das normale Intro
+    const eins = settings.onboarded && !settings.einsSeen; if (!settings.einsSeen) { settings.einsSeen = true; saveSettings(); }
+    if (eins) browser.filmEins(true);
+    else if (settings.intro !== false && !process.argv.includes('--live-show')) browser.playIntro(neu);
   }
   const wc = dashWC();
   if (wc) wc.send('dash:opened', page || null);
@@ -868,6 +871,7 @@ function setUpdate(status, extra) {
   if (updateState.status === 'ready' && status !== 'ready') return;
   updateState = { ...updateState, status, ...(extra || {}) };
   broadcast('update:state', updateState);
+  if (browser) browser.update(updateState);
 }
 
 function checkUpdates() {
@@ -972,7 +976,7 @@ function saveNotes(list, melden) {
   if (melden) { const wc = dashWC(); if (wc) wc.send('notes:changed'); } // Dashboard zeigt es gleich mit
 }
 
-ipcMain.on('dash:tool', (e, kind) => { if (browser && dashWC() === e.sender && ['speed', 'build', 'weather', 'news'].includes(kind)) browser.openTool(kind); });
+ipcMain.on('dash:tool', (e, kind) => { if (browser && dashWC() === e.sender && ['speed', 'build', 'weather', 'news', 'dienste', 'zeit', 'neu'].includes(kind)) browser.openTool(kind); });
 
 /* ---------------- Entwicklermodus ---------------- */
 
@@ -1510,6 +1514,7 @@ ipcMain.on('explorer:open', () => shell.openPath(os.homedir()));
 ipcMain.on('app:quit', () => { quitting = true; app.quit(); });
 ipcMain.on('update:install', () => { if (updateState.status === 'ready') showUpdateScreen(); });
 ipcMain.on('update:check', checkUpdates);
+ipcMain.on('b:updateFrag', () => { if (browser) browser.update(updateState); });
 ipcMain.on('weather:refresh', refreshWeather);
 ipcMain.handle('app:info', () => ({
   version: app.getVersion(),

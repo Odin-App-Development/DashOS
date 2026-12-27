@@ -168,3 +168,13 @@ body.full { display: none; }
 .tab.ing > .x::before { content: none; }
 .tab.ing { box-shadow: inset 0 2px 0 -0.500px var(--g); }
 .tab.folded { max-width: 0 !important; min-width: 0; flex-basis: 0; padding: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+
+/* ---------- 1.0: Tropfen füllen sich, Tabs zerplatzen ---------- */
+.tropf { position: relative; width: 18px; height: 18px; border-radius: 50%; overflow: hidden; flex: none; background: rgba(255,255,255,.16); } .tropf u { position: absolute; left: -9px; top: calc(100% - var(--v, 0) * 100%); width: 36px; height: 36px; border-radius: 40%; background: #4c8dff; animation: rolle 3.200s linear infinite; transition: top .8s var(--soft); } @keyframes rolle { to { transform: rotate(360deg); } }
+.tb.upd, .tb.fok { padding: 0 12px 0 8px; margin-right: 4px; border-radius: 16px; background: rgba(255,255,255,.07); font-variant-numeric: tabular-nums; animation: chipIn .7s var(--open); } .tb.upd b, .tb.fok b { font-weight: 650; } .tb.upd.da { background: #2f6bff; } .tb.upd.da:hover { background: #4279ff; } .tb.upd.da .tropf { display: none; } .tb.upd.da { padding: 0 14px; }
+.tb.lies { gap: 3px; } .tb.lies i { width: 3px; height: 14px; border-radius: 2px; background: #7fb4ff; animation: liest .9s ease-in-out infinite alternate; } .tb.lies i:nth-child(2) { animation-delay: -.5s; } .tb.lies i:nth-child(3) { animation-delay: -.2s; } .tb.lies i:nth-child(4) { animation-delay: -.7s; } @keyframes liest { from { transform: scaleY(.25); } }
+#notiz svg { stroke: #7fb4ff; } .omni.empty #notiz, .omni.inner #notiz { display: none; }
+.tr { position: fixed; z-index: 20; width: var(--g); height: var(--g); margin: calc(var(--g) / -2); border-radius: 50%; background: #3a3a43; pointer-events: none; } .tab.act.leaving, .tab.leaving { transition: max-width .42s var(--open) .05s, opacity .12s, padding .3s, transform .16s; transform: scale(.86); }
+.blitz { position: fixed; inset: 0; z-index: 30; background: #fff; pointer-events: none; animation: blitz .45s ease-out forwards; } @keyframes blitz { to { opacity: 0; } }
+.tab .ttl { transition: color .2s; } .tab:active:not(.dash) { transform: scale(.975); }
+@media (max-width: 900px) { #schnell { display: none; } }

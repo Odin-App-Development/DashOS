@@ -1,7 +1,7 @@
 {
   "name": "dashos",
   "productName": "DashOS",
-  "version": "0.14.0",
+  "version": "1.0.0",
   "description": "DashOS – dein eigenes Dashboard mit flüssigem Mini-Dock",
   "main": "main.js",
   "author": "DashOS",
@@ -13,7 +13,11 @@
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "imapflow": "^2.15.2",
+    "mailparser": "^3.15.15",
+    "nodemailer": "^11.4.1",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "electron": "github:castlabs/electron-releases#v33.4.11+wvcus",

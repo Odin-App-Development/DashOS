@@ -12,16 +12,23 @@ const MASK = '<svg class="mask" viewBox="0 0 24 24"><path d="M3.5 11.5h17M6.5 11
 const SPEED = '<svg class="mask" viewBox="0 0 24 24"><path d="M4.500 17a8.500 8.500 0 1 1 15 0M12 13.500l4-4.500"/><circle cx="12" cy="14" r="1.500"/></svg>';
 const SITE = '<svg class="mask" viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="15" rx="3"/><path d="M3.500 9h17M9.500 9v10.500"/></svg>';
 const WETTER = '<svg class="mask" viewBox="0 0 24 24"><path d="M7 18h10.500a4 4 0 0 0 .3-8 6 6 0 0 0-11.500-.8A4.500 4.500 0 0 0 7 18z"/></svg>';
-const SENDUNG = '<svg class="mask" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12.500" rx="3"/><path d="M10.300 9.700v5.100l4.200-2.550zM8 21.500h8"/></svg>';
+const SENDUNG = '<svg class="mask" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12.500" rx="3"/><path d="M10.300 9.700v5.100l4.200-2.550zM8 21.500h8"/></svg>'; const DIENSTE = '<svg class="mask" viewBox="0 0 24 24"><path d="M12 3.500 20 8v8l-8 4.500L4 16V8zM4 8l8 4.500L20 8M12 12.500v8"/></svg>';
 const X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+
+const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
+// Ein geschlossener Tab zerplatzt in ein paar Tropfen
+function platz(el) {
+  if (ruhig.matches || document.hidden || st.tabs.length < 1) return; const r = el.getBoundingClientRect(); if (r.width < 30) return;
+  for (let i = 0; i < 9; i++) { const t = document.createElement('i'), x = r.left + r.width * (i + .5) / 9, w = Math.random() * 6.283, l = 14 + Math.random() * 26; t.className = 'tr'; t.style.cssText = `left:${x}px;top:${r.top + r.height / 2}px;--g:${6 + Math.random() * 13}px`; document.body.append(t); t.animate([{ transform: 'scale(1.300)', opacity: 1 }, { transform: `translate(${Math.cos(w) * l}px,${Math.sin(w) * l * .6 + 12}px) scale(0)`, opacity: 1 }], { duration: 420 + Math.random() * 240, easing: 'cubic-bezier(.16,.8,.4,1)' }).onfinish = () => t.remove(); }
+}
 
 /* ---------- Tabs zeichnen (nur Änderungen, keine Flacker-Neuaufbauten) ---------- */
 function render() {
   const keep = new Set(st.tabs.map((t) => t.id));
   for (const [id, el] of els) {
     if (!keep.has(id) && !el.classList.contains('leaving')) {
-      el.classList.add('leaving');
-      setTimeout(() => { el.remove(); els.delete(id); }, 320);
+      platz(el); el.classList.add('leaving');
+      setTimeout(() => { el.remove(); els.delete(id); }, 440);
     }
   }
   // Gruppen-Schildchen stehen vor dem ersten Tab ihrer Gruppe
@@ -65,6 +72,7 @@ function render() {
   $('fwd').disabled = !st.canFwd;
   $('reload').disabled = st.kind !== 'web';
   $('star').classList.toggle('on', !!st.bookmarked);
+  $('notiz').hidden = !st.notiz;
   $('shield').classList.toggle('off', !st.adblock || !!st.siteOff);
   $('blocked').textContent = st.blocked ? (st.blocked > 999 ? '999+' : st.blocked) : '';
   $('shield').title = st.adblock ? `${st.blocked || 0} Werbung und Tracker auf dieser Seite geblockt` : 'Werbeblocker aus';
@@ -124,7 +132,7 @@ function update(el, t) {
   if (ttl.textContent !== title) ttl.textContent = title;
   el.title = t.sleeping ? `${title} (schläft – spart Energie)` : title;
   const ico = el.querySelector('.ico');
-  const key = t.kind === 'dash' ? 'dash' : ['speed', 'build', 'weather', 'news'].includes(t.kind) ? t.kind : t.priv ? 'priv' : t.favicon || ('L' + (title || '?').charAt(0));
+  const key = t.kind === 'dash' ? 'dash' : ['speed', 'build', 'weather', 'news', 'dienste', 'zeit', 'neu'].includes(t.kind) ? t.kind : t.priv ? 'priv' : t.favicon || ('L' + (title || '?').charAt(0));
   if (ico.dataset.key !== key) {
     ico.dataset.key = key;
     ico.querySelectorAll('img, .ltr, svg').forEach((n) => n.remove());
@@ -133,6 +141,7 @@ function update(el, t) {
     else if (t.kind === 'build') ico.insertAdjacentHTML('beforeend', SITE);
     else if (t.kind === 'weather') ico.insertAdjacentHTML('beforeend', WETTER);
     else if (t.kind === 'news') ico.insertAdjacentHTML('beforeend', SENDUNG);
+    else if (['dienste', 'zeit', 'neu'].includes(t.kind)) ico.insertAdjacentHTML('beforeend', DIENSTE);
     else if (t.priv) ico.insertAdjacentHTML('beforeend', MASK);
     else if (t.favicon) {
       const img = new Image();
@@ -223,6 +232,19 @@ addr.addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape') { showUrl(); addr.blur(); api.send('b:focusPage'); }
 });
 api.on('b:focusAddress', () => { addr.focus(); });
+
+/* ---------- Update, Fokus, Vorlesen ---------- */
+api.on('b:update', (u) => { const b = $('upd'), laedt = u && u.status === 'downloading', da = u && u.status === 'ready'; b.hidden = !(laedt || da); if (b.hidden) return; b.classList.toggle('da', da); b.querySelector('b').textContent = da ? 'Jetzt aktualisieren' : (u.percent || 0) + ' %'; b.title = da ? `DashOS ${u.version || ''} ist fertig geladen. Dauert nur ein paar Sekunden, deine Tabs kommen wieder.` : `DashOS ${u.version || ''} wird im Hintergrund geladen`; b.style.setProperty('--v', (u.percent || 0) / 100); });
+$('upd').addEventListener('click', () => { if ($('upd').classList.contains('da')) api.send('update:install'); }); api.send('b:updateFrag');
+let fokus = null, fokusT = 0; const fokusBild = () => { if (!fokus) return; const s = Math.max(0, fokus.bis - Date.now()); $('fok').querySelector('b').textContent = Math.ceil(s / 6e4) + ' Min.'; $('fok').style.setProperty('--v', 1 - s / fokus.dauer); };
+api.on('b:fokus', (f) => { fokus = f; clearInterval(fokusT); $('fok').hidden = !f; if (f) { fokusBild(); fokusT = setInterval(fokusBild, 5000); } }); $('fok').addEventListener('click', () => api.send('b:werkzeug', 'fokus'));
+let ac = null, quelle = null, liestNr = 0; const still = () => { liestNr = 0; if (quelle) { quelle.onended = null; quelle.stop(); quelle = null; } speechSynthesis.cancel(); };
+api.on('b:liest', (l) => { $('lies').hidden = !l.an; if (!l.an) still(); else $('lies').title = 'Liest vor: ' + l.titel + '. Klick zum Beenden.'; }); $('lies').addEventListener('click', () => api.send('b:werkzeug', 'still'));
+api.on('b:ton', (a) => { ac = ac || new AudioContext(); const b = ac.createBuffer(1, a.ton.length, a.rate); b.copyToChannel(Float32Array.from(a.ton), 0); quelle = ac.createBufferSource(); quelle.buffer = b; quelle.connect(ac.destination); quelle.onended = () => { quelle = null; api.send('b:tonFertig', a.nr); }; ac.resume().then(() => quelle && quelle.start()); });
+// Solange Thorsten noch geladen wird, liest die Windows-Stimme
+api.on('b:sprich', ({ nr, saetze }) => { liestNr = nr; const v = speechSynthesis.getVoices().find((x) => /^de/i.test(x.lang)); let i = 0; const w = () => { if (liestNr !== nr) return; if (i >= saetze.length) { api.send('b:werkzeug', 'still'); return; } const u = new SpeechSynthesisUtterance(saetze[i++]); if (v) u.voice = v; u.lang = 'de-DE'; u.onend = w; u.onerror = () => { if (liestNr === nr) api.send('b:werkzeug', 'still'); }; speechSynthesis.speak(u); }; w(); });
+api.on('b:blitz', () => { const b = document.createElement('div'); b.className = 'blitz'; document.body.append(b); setTimeout(() => b.remove(), 500); });
+$('notiz').addEventListener('click', () => api.send('b:werkzeug', 'notiz')); $('schnell').addEventListener('click', () => api.send('b:pop', 'schnell'));
 
 /* ---------- Knöpfe ---------- */
 $('newTab').addEventListener('click', () => api.send('b:new'));

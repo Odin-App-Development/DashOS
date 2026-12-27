@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS konten(id TEXT PRIMARY KEY,name TEXT UNIQUE,salz TEXT,probe TEXT,ersatz TEXT,fach1 TEXT,fach2 TEXT,tresor TEXT,stand INTEGER DEFAULT 0,admin INTEGER DEFAULT 0,seit INTEGER);
+CREATE TABLE IF NOT EXISTS sitz(schl TEXT PRIMARY KEY,konto TEXT,bis INTEGER);
+CREATE TABLE IF NOT EXISTS formulare(id TEXT PRIMARY KEY,konto TEXT,inhalt TEXT,offen INTEGER,seit INTEGER);
+CREATE TABLE IF NOT EXISTS antworten(id INTEGER PRIMARY KEY,form TEXT,inhalt TEXT,seit INTEGER);
+CREATE INDEX IF NOT EXISTS a1 ON antworten(form);
+CREATE TABLE IF NOT EXISTS seiten(name TEXT PRIMARY KEY,konto TEXT,dateien TEXT,gesperrt INTEGER DEFAULT 0,seit INTEGER);
+CREATE TABLE IF NOT EXISTS meet(id INTEGER PRIMARY KEY,raum TEXT,von TEXT,an TEXT,inhalt TEXT,seit INTEGER);
+CREATE INDEX IF NOT EXISTS m1 ON meet(raum,id);
+CREATE TABLE IF NOT EXISTS meldungen(id INTEGER PRIMARY KEY,was TEXT,grund TEXT,seit INTEGER);
+CREATE TABLE IF NOT EXISTS bremse(k TEXT PRIMARY KEY,n INTEGER,bis INTEGER);
+INSERT OR IGNORE INTO formulare VALUES('studio','studio','{"titel":"Studio","text":"","farbe":"#2f6bff","danke":"","felder":[{"id":"name1","art":"kurz","frage":"Name","muss":1,"wahl":[]},{"id":"mail1","art":"mail","frage":"E-Mail","muss":1,"wahl":[]},{"id":"was1","art":"lang","frage":"Was brauchst du?","muss":1,"wahl":[]}]}',1,0);
