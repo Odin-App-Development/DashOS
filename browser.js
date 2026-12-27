@@ -1,6 +1,6 @@
 // DashOS – der Browser: Tabs, schlafende Tabs, Werbeblocker, Claude-Seitenleiste
 const {
-  BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, app, net: enet, dialog, utilityProcess
+  BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, app, net: enet, dialog, utilityProcess, safeStorage
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -159,6 +159,7 @@ function createBrowser(d) {
     if (kind === 'dash') return new WebContentsView({ webPreferences: { preload: d.preload } });
     if (kind === 'newtab') return new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-newtab.js'), sandbox: true } });
     if (kind === 'build') return new WebContentsView({ webPreferences: { sandbox: true } });
+    if (kind === 'dienste') return new WebContentsView({ webPreferences: { sandbox: true, preload: path.join(d.src, 'dienste-preload.js') } });
     if (kind === 'weather' || kind === 'news') return new WebContentsView({ webPreferences: { session: weatherSession(), sandbox: true, autoplayPolicy: 'no-user-gesture-required', preload: path.join(d.src, 'tv-preload.js') } });
     // ohne Herkunfts-Sperre, sonst lehnt der Testserver den Upload ab. Die Seite ist unsere eigene und darf per CSP nur dorthin.
     if (kind === 'speed') return new WebContentsView({ webPreferences: { session: speedSession(), sandbox: true, webSecurity: false } });
@@ -183,7 +184,7 @@ function createBrowser(d) {
   // Wetter-App und Nachrichten: eigene Sitzung, merkt sich nur die gespeicherten Orte. Wetterdienste und RSS-Feeds dürfen von unserer Seite gelesen werden.
   // Zwischen Wetter und Wetterbericht darf die Seite selbst wechseln, sonst nirgendwohin
   const eigene = (url) => { try { const u = new URL(url); return u.protocol === 'file:' && ['weather.html', 'tv.html'].some((f) => path.normalize(fileURLToPath(u)) === path.join(d.src, f)); } catch (e) { return false; } };
-  const TOOLS = ['speed', 'build', 'weather', 'news'];
+  const TOOLS = ['speed', 'build', 'weather', 'news', 'dienste'];
   let weatherSes = null;
   function weatherSession() {
     if (weatherSes) return weatherSes;
@@ -242,9 +243,9 @@ function createBrowser(d) {
   }
   const newPrivTab = () => newTab({ priv: true });
 
-  function newTab({ url = '', kind, activate = true, after = null, title, priv: privat = false } = {}) {
+  function newTab({ url = '', kind, wohin = '', activate = true, after = null, title, priv: privat = false } = {}) {
     kind = kind || (url ? 'web' : 'newtab');
-    const t = { id: nextId++, kind, priv: !!privat, url: url || '', title: title || (kind === 'newtab' ? (privat ? 'Inkognito' : 'Neuer Tab') : kind === 'dash' ? 'DashOS' : kind === 'speed' ? 'Speedtest' : kind === 'build' ? 'Webseitenbauer' : kind === 'weather' ? 'Wetter' : kind === 'news' ? 'Nachrichten' : ''), favicon: '', loading: false, audible: false, muted: false, sleeping: false, lastActive: Date.now(), zoom: kind === 'web' || kind === 'newtab' ? grundZoom() : 1, canBack: false, canFwd: false, error: null };
+    const t = { id: nextId++, kind, wohin, priv: !!privat, url: url || '', title: title || (kind === 'newtab' ? (privat ? 'Inkognito' : 'Neuer Tab') : kind === 'dash' ? 'DashOS' : kind === 'speed' ? 'Speedtest' : kind === 'build' ? 'Webseitenbauer' : kind === 'weather' ? 'Wetter' : kind === 'news' ? 'Nachrichten' : kind === 'dienste' ? 'DashOS-Dienste' : ''), favicon: '', loading: false, audible: false, muted: false, sleeping: false, lastActive: Date.now(), zoom: kind === 'web' || kind === 'newtab' ? grundZoom() : 1, canBack: false, canFwd: false, error: null };
     const at = after != null ? tabs.findIndex((x) => x.id === after) + 1 : tabs.length;
     const nach = after != null && byId(after);
     t.group = nach && !t.priv && !nach.priv ? nach.group || null : null; // Links aus einer Gruppe bleiben in der Gruppe
@@ -264,6 +265,7 @@ function createBrowser(d) {
     else t.view.setBackgroundColor('#0b0b0d');
     wireView(t);
     if (t.kind === 'dash') wc.loadFile(path.join(d.src, 'dashboard.html'), { query: { tab: '1' } });
+    else if (t.kind === 'dienste') wc.loadFile(path.join(d.src, 'dienste.html'), { hash: t.wohin || '' });
     else if (t.kind === 'speed' || t.kind === 'build') wc.loadFile(path.join(d.src, t.kind === 'speed' ? 'speed.html' : 'builder.html'));
     else if (t.kind === 'weather' || t.kind === 'news') { const o = d.weatherPlace(); wc.loadFile(path.join(d.src, t.kind === 'news' ? 'tv.html' : 'weather.html'), { query: o ? { name: String(o.name || ''), lat: String(o.lat), lon: String(o.lon) } : {} }); }
     else if (t.kind === 'newtab') wc.loadFile(path.join(d.src, 'newtab.html'), t.priv ? { query: { privat: '1' } } : {});
@@ -517,7 +519,7 @@ function createBrowser(d) {
     if (t.kind !== 'web') {
       if (t.kind === 'dash') { wc.on('did-finish-load', () => d.onDashLoad(wc)); }
       if (['weather', 'news'].includes(t.kind)) wc.on('page-title-updated', (_e, title) => { t.title = title; t.kind = title === 'Nachrichten' ? 'news' : 'weather'; pushState(); });
-      if (['speed', 'build', 'weather', 'news'].includes(t.kind)) { wc.on('will-navigate', (e, url) => { if (!(['weather', 'news'].includes(t.kind) && eigene(url))) e.preventDefault(); }); wc.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) newTab({ url }); return { action: 'deny' }; }); }
+      if (TOOLS.includes(t.kind)) { wc.on('will-navigate', (e, url) => { if (!(['weather', 'news'].includes(t.kind) && eigene(url))) e.preventDefault(); }); wc.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) newTab({ url }); return { action: 'deny' }; }); }
       if (t.kind === 'newtab') {
         wc.on('will-navigate', (e, url) => { e.preventDefault(); navigate(t, url); });
         wc.setWindowOpenHandler(({ url }) => { newTab({ url, priv: t.priv }); return { action: 'deny' }; });
@@ -1121,7 +1123,7 @@ function createBrowser(d) {
     return { name: s.name || '', tiles: tiles.filter((x) => !artifacts.some((y) => y.url === x.url)), artifacts, ai: hasKey(), recent: history.slice(-6).reverse(), weather: d.weather(), tabs: { all: tabs.length - 1, sleeping: tabs.filter((x) => x.sleeping).length }, engine: s.searchEngine || 'google' };
   });
   ipc.on('nt:page', (e, page) => { const t = fromNewtab(e); if (!t) return; if (TOOLS.includes(page)) openTool(page); });
-  const openTool = (kind) => { const t = tabs.find((x) => x.kind === kind); if (t) activate_(t.id); else newTab({ kind }); dropPruefen(); };
+  const openTool = (kind, wohin) => { const t = tabs.find((x) => x.kind === kind); if (t) { activate_(t.id); if (wohin && t.view) t.view.webContents.send('dienst:zu', wohin); } else newTab({ kind, wohin }); dropPruefen(); };
   ipc.on('nt:go', (e, text) => { const t = fromNewtab(e); if (t) navigate(t, text); });
   ipc.on('nt:open', (e, url) => { const t = fromNewtab(e); if (t && /^https?:/.test(url)) navigate(t, url); });
   ipc.on('nt:claude', (e, text) => { if (fromNewtab(e)) ask('Claude', String(text || '').slice(0, 8000)); });
@@ -1183,6 +1185,30 @@ function createBrowser(d) {
     setTimeout(endIntro, 12000); // hängt nie fest
   }
   ipc.on('intro:done', (e) => { if (introView && e.sender === introView.webContents) endIntro(); });
+  /* ---------- DashOS-Dienste: Postfach und Lesezeichen abgleichen ---------- */
+  let post = null;
+  const vomDienst = (e) => e.senderFrame === e.sender.mainFrame && tabs.some((t) => t.kind === 'dienste' && t.view && t.view.webContents === e.sender);
+  ipc.handle('dienst:post', async (e, was, o) => {
+    if (!vomDienst(e)) return null;
+    try {
+      post = post || require(path.join(d.src, 'post.js')).createPost({ dir: d.dataDir, safe: safeStorage, fetch: (u, x) => enet.fetch(u, x), log });
+      const r = await post.tu(was, o);
+      if (was !== 'anhang') return { r };
+      const x = path.extname(r.name); let p = path.join(dlOrdner(), r.name), n = 1;
+      while (fs.existsSync(p)) p = path.join(dlOrdner(), `${path.basename(r.name, x)} (${n++})${x}`);
+      fs.writeFileSync(p, r.daten);
+      downloads.unshift({ id: Date.now() + Math.random(), name: path.basename(p), path: p, url: '', host: 'Postfach', total: r.daten.length, got: r.daten.length, state: 'completed' }); dlMerken(); pushState();
+      return { r: path.basename(p) };
+    } catch (x) { return { fehler: String((x && x.message) || 'Das hat nicht geklappt.').slice(0, 300) }; }
+  });
+  ipc.handle('dienst:lesezeichen', (e, l) => {
+    if (!vomDienst(e)) return null;
+    if (Array.isArray(l)) { const da = new Set(bookmarks.map((b) => b.url)); for (const b of l.slice(0, 2000)) if (b && /^https?:/.test(b.url) && !da.has(b.url)) { da.add(b.url); bookmarks.push({ url: String(b.url).slice(0, 2000), title: String(b.title || b.url).slice(0, 300), favicon: '' }); } writeJson('bookmarks.json', bookmarks); pushState(); }
+    return bookmarks.map((b) => ({ url: b.url, title: b.title }));
+  });
+  ipc.on('dienst:oeffnen', (e, was) => { if (!vomDienst(e)) return; if (TOOLS.includes(was)) openTool(was); else if (/^https:\/\//.test(was)) newTab({ url: was }); });
+  weg.push(() => { if (post) post.aus(); });
+
   /* ---------- KI-Stimme für Nachrichten und Wetterbericht ---------- */
   const sender = () => tabs.filter((t) => (t.kind === 'news' || t.kind === 'weather') && t.view);
   const vomSender = (e) => sender().some((t) => t.view.webContents === e.sender);
@@ -1264,7 +1290,7 @@ function createBrowser(d) {
     allViews: () => [win.webContents, pop.webContents].concat(tabs.filter((t) => t.view && t.kind !== 'web').map((t) => t.view.webContents)),
     setAdblock,
     clearData,
-    dropPruefen,
+    dropPruefen, openTool,
     resetPerms() { perms = {}; writeJson('permissions.json', perms); win.webContents.send('b:toast', 'Alle Erlaubnisse zurückgesetzt'); },
     clearHistory(tage) { clearTimeout(histT); const ab = tage ? Date.now() - tage * 864e5 : Infinity; history = history.filter((h) => h.t >= ab); writeJson('history.json', history); },
     sleepAll() { tabs.forEach((x) => { if (x.id !== activeId) sleep(x); }); },
