@@ -87,7 +87,7 @@ exports.start = ({ log, neuladen, neustart, bereit, zuAlt }) => {
     if (laeuft) return;
     const fest = Date.now() >= ENDE; // nach dem Live-Tag nur noch veröffentlichte Versionen
     if (fest && !zip()) { clearInterval(uhr); return; }
-    if (fest && sofort !== true && Date.now() - zuletzt < 600000) return; // alle 10 Minuten reicht
+    if (fest && sofort !== true && Date.now() - zuletzt < 20000) return; // alle 20 Sekunden
     zuletzt = Date.now();
     laeuft = true;
     try {
