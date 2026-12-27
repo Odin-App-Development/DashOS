@@ -2,7 +2,7 @@
 const liveApp = require('./live-app');
 if (liveApp.boot()) return; // neuerer Live-Code läuft stattdessen
 const {
-  app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer,
+  app, BrowserWindow, dialog, ipcMain, screen, Tray, Menu, nativeImage, shell, session, desktopCapturer,
   protocol, net: enet, clipboard, globalShortcut, crashReporter, powerMonitor, Notification
 } = require('electron');
 const { pathToFileURL } = require('url');
@@ -116,6 +116,15 @@ const DEFAULTS = {
   adblockOff: [], // Seiten, auf denen der Werbeblocker aus ist
   searchEngine: 'google',
   sleepAfter: 10,
+  startWith: 'last',      // 'last' = Tabs vom letzten Mal, 'new' = neuer Tab
+  zoom: 1,                // Größe der Webseiten in neuen Tabs
+  searchFx: null,         // Animation beim Suchen (null = wie „intro“, bis man es selbst einstellt)
+  suggest: true,          // Suchvorschläge aus dem Internet
+  newsDrop: true,         // Tropfen „Nachrichten anzeigen“
+  downloadDir: '',
+  downloadAsk: false,
+  historyDays: 0,         // 0 = Verlauf immer behalten
+  historyExit: false,
   hiddenTiles: [],
   claudeKey: '',          // optional: eigener Claude-API-Schlüssel für Sofort-Antworten
   claudeModel: 'claude-haiku-5-5',
@@ -141,6 +150,11 @@ function cleanSettings(s) {
   if (PAUSED.wallpaper) out.wallpaper = 'off';
   if (PAUSED.voice) out.voice = false; if (!Array.isArray(out.adblockOff)) out.adblockOff = [];
   out.tbWidgets = { ...DEFAULTS.tbWidgets, ...(s.tbWidgets && typeof s.tbWidgets === 'object' ? s.tbWidgets : {}) };
+  if (typeof out.searchFx !== 'boolean') out.searchFx = out.intro !== false;
+  if (!['last', 'new'].includes(out.startWith)) out.startWith = 'last';
+  if (!(out.zoom >= .5 && out.zoom <= 2)) out.zoom = 1;
+  if (typeof out.downloadDir !== 'string') out.downloadDir = '';
+  out.historyDays = Math.max(0, +out.historyDays || 0);
   out.countdown = { ...DEFAULTS.countdown, ...(s.countdown && typeof s.countdown === 'object' ? s.countdown : {}) };
   if (!Array.isArray(out.tbOrder)) out.tbOrder = DEFAULTS.tbOrder.slice();
   if (!['windows', 'win11', 'own'].includes(out.taskbarMode)) out.taskbarMode = 'windows';
@@ -1512,6 +1526,15 @@ ipcMain.handle('app:info', () => ({
 ipcMain.handle('app:autostart', (_e, on) => { setAutostart(on); return autostartOn(); });
 
 const LOCKED_KEYS = ['dev', 'lastVersion', 'autostartInit'];
+ipcMain.on('browser:resetPerms', (e) => { if (fromDash(e) && browser) browser.resetPerms(); });
+ipcMain.handle('settings:pickDownloads', async (e) => {
+  if (!fromDash(e)) return null;
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender) || dashWin, { title: 'Ordner für Downloads', defaultPath: settings.downloadDir || app.getPath('downloads'), properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  settings = cleanSettings({ ...settings, downloadDir: r.filePaths[0] });
+  saveSettings();
+  return publicSettings();
+});
 ipcMain.handle('settings:set', (_e, patch) => {
   if (!patch || typeof patch !== 'object') return publicSettings();
   patch = { ...patch };
@@ -1540,6 +1563,8 @@ ipcMain.handle('settings:set', (_e, patch) => {
     lyricsWin.setBounds(lyricsBounds(settings.lyricsMode, { x: b.x + b.width / 2, y: b.y + b.height / 2 }), true);
   }
   if ('devStart' in patch) applyStartShortcut();
+  if ('newsDrop' in patch && browser) browser.dropPruefen();
+  if ('historyDays' in patch && settings.historyDays && browser) browser.clearHistory(settings.historyDays);
   if ('adblock' in patch && browser) browser.setAdblock(settings.adblock !== false);
   if ('taskbarMode' in patch) setTaskbarMode(settings.taskbarMode);
   if ('barPins' in patch) sendBarWins();
@@ -1721,7 +1746,7 @@ if (gotLock) {
   app.on('before-quit', () => {
     // Hält etwas das Beenden auf (z. B. eine Webseite), bliebe DashOS unsichtbar hängen und ließe sich nicht mehr öffnen
     setTimeout(() => { if (quitting) { log('Beenden hing, wird erzwungen'); app.exit(0); } }, 4000);
-    try { if (browser) browser.saveSession(); } catch (e) { /* egal */ }
+    try { if (browser) { browser.saveSession(); if (settings.historyExit) browser.clearHistory(0); } } catch (e) { /* egal */ }
     if (!quitting) log('DashOS wird beendet');
     quitting = true;
     // Helfer räumen selbst auf (Taskleiste, Hintergrund) und beenden sich dann

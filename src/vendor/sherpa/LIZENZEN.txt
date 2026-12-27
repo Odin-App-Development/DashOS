@@ -1,0 +1,5 @@
+sherpa-onnx (k2-fsa), Apache License 2.0 – https://github.com/k2-fsa/sherpa-onnx
+Enthält espeak-ng, GNU GPL Version 3 oder neuer – https://github.com/espeak-ng/espeak-ng
+Enthält ONNX Runtime, MIT – https://github.com/microsoft/onnxruntime
+Stimme „Thorsten“ (wird beim ersten Benutzen geladen), CC0 – https://github.com/thorstenMueller/Thorsten-Voice
+seek-bzip, MIT – https://github.com/cscott/seek-bzip

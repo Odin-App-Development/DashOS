@@ -233,9 +233,9 @@ $('star').addEventListener('click', () => api.send('b:bookmark'));
 $('claude').addEventListener('click', () => api.send('b:claude'));
 // Symbol von claude.ai zeigen, sobald es geladen ist (ohne Internet bleibt das eigene Zeichen)
 { const i = $('claude').querySelector('.cl'), ok = () => { i.hidden = false; $('claude').querySelector('svg').style.display = 'none'; }; if (i.complete && i.naturalWidth) ok(); else i.addEventListener('load', ok); }
-$('shield').addEventListener('click', () => { const r = $('shield').getBoundingClientRect(); api.send('b:pop', 'shield', { x: Math.max(6, r.right - 300), y: 78, width: 320, height: 210 }); });
-$('menu').addEventListener('click', () => api.send('b:pop', 'menu'));
-$('dl').addEventListener('click', () => api.send('b:pop', 'downloads'));
+$('shield').addEventListener('click', () => { const r = $('shield').getBoundingClientRect(); api.send('b:pop', 'shield', { x: Math.max(6, r.right - 300), y: 78, width: 320, height: 230 }, r.left + r.width / 2); });
+// Mitte des Knopfs mitgeben: von dort wächst das Popup heraus
+for (const [id, was] of [['menu', 'menu'], ['dl', 'downloads']]) $(id).addEventListener('click', () => { const r = $(id).getBoundingClientRect(); api.send('b:pop', was, null, r.left + r.width / 2); });
 document.querySelectorAll('[data-win]').forEach((b) => b.addEventListener('click', () => api.send('win:' + b.dataset.win)));
 $('strip').addEventListener('dblclick', (e) => { if (e.target.classList.contains('drag') || e.target === $('strip')) api.send('win:maximize'); });
 

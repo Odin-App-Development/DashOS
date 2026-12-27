@@ -1,6 +1,6 @@
 // DashOS – der Browser: Tabs, schlafende Tabs, Werbeblocker, Claude-Seitenleiste
 const {
-  BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, app, net: enet, dialog
+  BrowserWindow, WebContentsView, ipcMain, session, shell, clipboard, app, net: enet, dialog, utilityProcess
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -102,6 +102,8 @@ function createBrowser(d) {
   let bookmarks = readJson('bookmarks.json', []);
   let perms = readJson('permissions.json', {});
   let histT = null;
+  const altWeg = () => { const n = d.settings().historyDays; if (!n) return; const ab = Date.now() - n * 864e5, l = history.length; history = history.filter((h) => h.t >= ab); if (history.length !== l) writeJson('history.json', history); };
+  altWeg();
   function addHistory(url, title) {
     if (!/^https?:/.test(url)) return;
     const last = history[history.length - 1];
@@ -135,7 +137,7 @@ function createBrowser(d) {
   const pop = new WebContentsView({ webPreferences: { preload: d.preload } });
   pop.setBackgroundColor('#00000000');
   pop.webContents.loadFile(path.join(d.src, 'browser-pop.html'));
-  let popOpen = null;
+  let popOpen = null, popAnker = null; // popAnker: Mitte des Knopfs, aus dem das Popup wächst
   let popGone = { kind: null, t: 0 }; // zuletzt durch Wegklicken geschlossen
 
   // Claude-Seitenleiste (claude.ai mit deinem Konto)
@@ -157,7 +159,7 @@ function createBrowser(d) {
     if (kind === 'dash') return new WebContentsView({ webPreferences: { preload: d.preload } });
     if (kind === 'newtab') return new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-newtab.js'), sandbox: true } });
     if (kind === 'build') return new WebContentsView({ webPreferences: { sandbox: true } });
-    if (kind === 'weather' || kind === 'news') return new WebContentsView({ webPreferences: { session: weatherSession(), sandbox: true, autoplayPolicy: 'no-user-gesture-required' } });
+    if (kind === 'weather' || kind === 'news') return new WebContentsView({ webPreferences: { session: weatherSession(), sandbox: true, autoplayPolicy: 'no-user-gesture-required', preload: path.join(d.src, 'tv-preload.js') } });
     // ohne Herkunfts-Sperre, sonst lehnt der Testserver den Upload ab. Die Seite ist unsere eigene und darf per CSP nur dorthin.
     if (kind === 'speed') return new WebContentsView({ webPreferences: { session: speedSession(), sandbox: true, webSecurity: false } });
     if (!privat && spare) { const v = spare; spare = null; clearTimeout(spareT); return v; }
@@ -186,7 +188,7 @@ function createBrowser(d) {
   function weatherSession() {
     if (weatherSes) return weatherSes;
     weatherSes = session.fromPartition('persist:wetter');
-    weatherSes.webRequest.onHeadersReceived({ urls: ['https://api.brightsky.dev/*', 'https://*.open-meteo.com/*', 'https://www.zdfheute.de/*', 'https://www.t-online.de/*', 'https://images.t-online.de/*'] }, (x, cb) => {
+    weatherSes.webRequest.onHeadersReceived({ urls: ['https://api.brightsky.dev/*', 'https://*.open-meteo.com/*', 'https://www.zdfheute.de/*', 'https://www.t-online.de/*', 'https://images.t-online.de/*', 'https://api.frankfurter.dev/*', 'https://earthquake.usgs.gov/*', 'https://de.wikipedia.org/*'] }, (x, cb) => {
       const h = {};
       for (const [k, v] of Object.entries(x.responseHeaders || {})) if (!/^access-control-allow-origin$/i.test(k)) h[k] = v;
       cb({ responseHeaders: { ...h, 'Access-Control-Allow-Origin': ['*'] } });
@@ -242,7 +244,7 @@ function createBrowser(d) {
 
   function newTab({ url = '', kind, activate = true, after = null, title, priv: privat = false } = {}) {
     kind = kind || (url ? 'web' : 'newtab');
-    const t = { id: nextId++, kind, priv: !!privat, url: url || '', title: title || (kind === 'newtab' ? (privat ? 'Inkognito' : 'Neuer Tab') : kind === 'dash' ? 'DashOS' : kind === 'speed' ? 'Speedtest' : kind === 'build' ? 'Webseitenbauer' : kind === 'weather' ? 'Wetter' : kind === 'news' ? 'Nachrichten' : ''), favicon: '', loading: false, audible: false, muted: false, sleeping: false, lastActive: Date.now(), zoom: 1, canBack: false, canFwd: false, error: null };
+    const t = { id: nextId++, kind, priv: !!privat, url: url || '', title: title || (kind === 'newtab' ? (privat ? 'Inkognito' : 'Neuer Tab') : kind === 'dash' ? 'DashOS' : kind === 'speed' ? 'Speedtest' : kind === 'build' ? 'Webseitenbauer' : kind === 'weather' ? 'Wetter' : kind === 'news' ? 'Nachrichten' : ''), favicon: '', loading: false, audible: false, muted: false, sleeping: false, lastActive: Date.now(), zoom: kind === 'web' || kind === 'newtab' ? grundZoom() : 1, canBack: false, canFwd: false, error: null };
     const at = after != null ? tabs.findIndex((x) => x.id === after) + 1 : tabs.length;
     const nach = after != null && byId(after);
     t.group = nach && !t.priv && !nach.priv ? nach.group || null : null; // Links aus einer Gruppe bleiben in der Gruppe
@@ -280,7 +282,7 @@ function createBrowser(d) {
     pushState();
   }
   immer(() => {
-    const mins = +(d.settings().sleepAfter || SLEEP_MIN_DEFAULT);
+    const mins = +(d.settings().sleepAfter ?? SLEEP_MIN_DEFAULT);
     if (!mins) return;
     const limit = Date.now() - mins * 60000;
     for (const t of tabs) {
@@ -464,7 +466,7 @@ function createBrowser(d) {
     const url = toUrl(text);
     if (!url) return;
     // Suche aus dem aktiven Tab: mit Animation öffnen
-    if (t.id === activeId && t.kind !== 'dash' && isSearch(url) && d.settings().intro !== false) {
+    if (t.id === activeId && t.kind !== 'dash' && isSearch(url) && d.settings().searchFx !== false) {
       let frage = String(text).trim();
       if (/^https?:/i.test(frage)) try { frage = new URL(frage).searchParams.get('q') || ''; } catch (e) { /* egal */ }
       playSearch(t, frage, url, () => openUrlIn(t, url, true));
@@ -551,6 +553,8 @@ function createBrowser(d) {
       if (!t.error && !t.priv) addHistory(t.url, t.title);
       pushState();
     };
+    // Größe gilt auch für neue und wieder aufgeweckte Tabs
+    if (t.kind === 'web') wc.on('dom-ready', () => { if (!wc.isDestroyed() && Math.abs(wc.getZoomFactor() - t.zoom) > .01) wc.setZoomFactor(t.zoom); });
     wc.on('did-navigate', () => {
       if (wc.dashosWarm) { if (wc.getURL() === 'about:blank') return; wc.dashosWarm = false; wc.navigationHistory.clear(); } // leere Startseite nicht im Zurück-Knopf
       t.favicon = ''; onNav(); if (t.id === activeId) syncHint();
@@ -607,9 +611,10 @@ function createBrowser(d) {
     const c = closed.pop();
     if (c) newTab({ url: c.url, title: c.title });
   }
+  function grundZoom() { const z = +d.settings().zoom; return z >= .5 && z <= 2 ? z : 1; }
   function zoom(t, step) {
     if (!t || !t.view) return;
-    t.zoom = step === 0 ? 1 : Math.max(0.3, Math.min(3, Math.round((t.zoom + step) * 10) / 10));
+    t.zoom = step === 0 ? grundZoom() : Math.max(0.3, Math.min(3, Math.round((t.zoom + step) * 10) / 10));
     t.view.webContents.setZoomFactor(t.zoom);
     pushState();
   }
@@ -627,24 +632,54 @@ function createBrowser(d) {
   }
 
   /* ---------- Downloads ---------- */
-  const downloads = [];
+  const downloads = readJson('downloads.json', []).filter((x) => x && x.path && x.state !== 'progressing').slice(0, 50);
+  const dlMerken = () => writeJson('downloads.json', downloads.filter((x) => !x.priv && x.state !== 'progressing').map(({ item, ...x }) => x));
+  const dlZeigen = () => { if (popOpen === 'downloads') pop.webContents.send('pop:show', { kind: 'downloads', list: dlList(), update: true }); };
+  const dlOrdner = () => { const o = d.settings().downloadDir; try { if (o && fs.statSync(o).isDirectory()) return o; } catch (e) { /* Ordner ist weg */ } return app.getPath('downloads'); };
   const onPrivDownload = (e, item) => onDownload(e, item, null, true);
   const onDownload = (_e, item, _wc, privat) => {
-    const dir = app.getPath('downloads');
+    const dir = dlOrdner();
     let name = item.getFilename(), p = path.join(dir, name), n = 1;
     while (fs.existsSync(p)) { const ext = path.extname(name); p = path.join(dir, `${path.basename(name, ext)} (${n++})${ext}`); }
-    item.setSavePath(p);
-    const dl = { id: Date.now() + Math.random(), name: path.basename(p), path: p, total: item.getTotalBytes(), got: 0, state: 'progressing', item, priv: privat === true };
+    const fragen = !!d.settings().downloadAsk;
+    if (fragen) item.setSaveDialogOptions({ defaultPath: p }); else item.setSavePath(p);
+    const url = /^https?:/.test(item.getURL()) ? item.getURL() : '';
+    const dl = { id: Date.now() + Math.random(), name: path.basename(p), path: p, url, host: hostOf(url), total: item.getTotalBytes(), got: 0, state: 'progressing', item, priv: privat === true };
     downloads.unshift(dl);
-    if (downloads.length > 30) downloads.pop();
-    const refresh = () => { pushStateSoon(); if (popOpen === 'downloads') pop.webContents.send('pop:show', { kind: 'downloads', list: dlList(), update: true }); };
-    item.on('updated', (_e2, st) => { dl.got = item.getReceivedBytes(); dl.total = item.getTotalBytes(); dl.state = st === 'interrupted' ? 'interrupted' : 'progressing'; refresh(); });
-    item.once('done', (_e2, st) => { dl.state = st; dl.got = dl.total; delete dl.item; refresh(); });
+    while (downloads.length > 50) { const i = downloads.findLastIndex((x) => x.state !== 'progressing'); if (i < 0) break; downloads.splice(i, 1); }
+    const refresh = () => { pushStateSoon(); dlZeigen(); };
+    const pfad = () => { const q = item.getSavePath(); if (q) { dl.path = q; dl.name = path.basename(q); } };
+    let t0 = Date.now(), b0 = 0;
+    item.on('updated', (_e2, st) => {
+      pfad(); dl.got = item.getReceivedBytes(); dl.total = item.getTotalBytes(); dl.paused = item.isPaused() || st === 'interrupted';
+      const dt = (Date.now() - t0) / 1000;
+      if (dt >= 1) { const r = (dl.got - b0) / dt; dl.rate = dl.rate ? dl.rate * .6 + r * .4 : r; t0 = Date.now(); b0 = dl.got; }
+      refresh();
+    });
+    item.once('done', (_e2, st) => { pfad(); dl.state = st; dl.got = dl.total = item.getReceivedBytes() || dl.total; delete dl.item; delete dl.rate; dl.paused = false; refresh(); dlMerken(); });
     pushState();
   };
   web.on('will-download', onDownload);
+  // Fertige Seiten aus dem Webseitenbauer landen genauso in der Download-Liste
+  if (session.defaultSession !== web) { session.defaultSession.on('will-download', onDownload); weg.push(() => session.defaultSession.removeListener('will-download', onDownload)); }
   weg.push(() => web.removeListener('will-download', onDownload));
-  const dlList = () => downloads.map(({ item, ...x }) => x);
+  const dlList = () => downloads.map(({ item, ...x }) => ({ ...x, weg: x.state === 'completed' && !fs.existsSync(x.path) }));
+  function dlTun(was, id) {
+    if (was === 'dl-folder') { shell.openPath(dlOrdner()); return; }
+    const raus = (f) => { for (let i = downloads.length - 1; i >= 0; i--) if (downloads[i].state !== 'progressing' && f(downloads[i])) downloads.splice(i, 1); dlMerken(); pushState(); dlZeigen(); };
+    if (was === 'dl-clear') { raus(() => true); return; }
+    const x = downloads.find((y) => y.id === id);
+    if (!x) return;
+    if (was === 'dl-open' || was === 'dl-show') { if (!fs.existsSync(x.path)) { dlZeigen(); return; } if (was === 'dl-show') shell.showItemInFolder(x.path); else if (x.state === 'completed') shell.openPath(x.path); }
+    else if (was === 'dl-forget') raus((y) => y === x);
+    else if (was === 'dl-retry' && x.url) { const wo = x.priv ? priv : web; raus((y) => y === x); if (wo) wo.downloadURL(x.url); }
+    else if (x.item) {
+      if (was === 'dl-cancel') x.item.cancel();
+      if (was === 'dl-pause') x.item.pause();
+      if (was === 'dl-resume') x.item.resume();
+      if (x.item) { x.paused = x.item.isPaused(); dlZeigen(); }
+    }
+  }
 
   /* ---------- Berechtigungen (Kamera, Mikro, Standort, Mitteilungen) ---------- */
   const ASK = { media: 'Kamera/Mikrofon', geolocation: 'Standort', notifications: 'Mitteilungen', 'clipboard-read': 'Zwischenablage lesen', midi: 'MIDI-Geräte', idleDetection: 'Aktivität', 'window-management': 'Fensterverwaltung' };
@@ -725,15 +760,15 @@ function createBrowser(d) {
   }
 
   /* ---------- Popup-Ebene ---------- */
-  function openPop(kind, data, rect) {
+  function openPop(kind, data, rect, anker) {
     if (!win.contentView.children.includes(pop)) win.contentView.addChildView(pop);
     else { win.contentView.removeChildView(pop); win.contentView.addChildView(pop); } // ganz nach oben
     const [w, h] = win.getContentSize();
     // Standardplätze
     const R = rect || {
-      downloads: { x: w - 380, y: CHROME_H - 6, width: 370, height: 420 },
+      downloads: { x: w - 404, y: CHROME_H - 6, width: 398, height: 470, luft: 24 },
       history: { x: w - 460, y: CHROME_H - 6, width: 450, height: Math.min(560, h - CHROME_H) },
-      menu: { x: w - 290, y: CHROME_H - 6, width: 280, height: 664 },
+      menu: { x: w - 314, y: CHROME_H - 6, width: 308, height: 560, luft: 24 },
       shield: { x: w - 460, y: CHROME_H - 6, width: 320, height: 210 },
       find: { x: w - 380, y: CHROME_H - 2, width: 370, height: 64 },
       perm: { x: 110, y: CHROME_H - 6, width: 380, height: 170 }
@@ -741,8 +776,8 @@ function createBrowser(d) {
     const r = { x: Math.max(0, Math.round(R.x)), y: Math.round(R.y), width: Math.round(R.width), height: Math.round(Math.min(R.height, h - R.y)) };
     pop.setBounds(r);
     popOpen = kind;
-    const extra = kind === 'downloads' ? { list: dlList() } : kind === 'history' ? { list: history.slice(-300).reverse() } : kind === 'shield' ? shieldInfo() : kind === 'menu' ? { zoom: (active() || {}).zoom || 1, adblock: d.settings().adblock !== false, dev: !!d.settings().dev, bookmarks: bookmarks.slice(0, 12) } : {};
-    pop.webContents.send('pop:show', { kind, ...extra, ...(data || {}), w: r.width, h: r.height });
+    const extra = kind === 'downloads' ? { list: dlList() } : kind === 'history' ? { list: history.slice(-300).reverse() } : kind === 'shield' ? shieldInfo() : kind === 'menu' ? { zoom: (active() || {}).zoom || 1, grund: grundZoom(), adblock: d.settings().adblock !== false, dev: !!d.settings().dev, bookmarks: bookmarks.slice(0, 12) } : {};
+    pop.webContents.send('pop:show', { kind, ...extra, ...(data || {}), anker: anker == null ? null : anker - r.x, luft: R.luft || 0, w: r.width, h: r.height });
     if (kind !== 'suggest') pop.webContents.focus();
   }
   function shieldInfo() {
@@ -754,7 +789,7 @@ function createBrowser(d) {
     const was = popOpen;
     popOpen = null;
     pop.webContents.send('pop:hide');
-    setTimeout(() => { if (!popOpen) try { win.contentView.removeChildView(pop); } catch (e) { /* egal */ } }, 160);
+    setTimeout(() => { if (!popOpen) try { win.contentView.removeChildView(pop); } catch (e) { /* egal */ } }, 230);
     if (was === 'find') { const t = active(); if (t && t.view) t.view.webContents.stopFindInPage('clearSelection'); }
     if (was === 'perm' && pending.length) { /* nicht beantwortet = ablehnen */ const p = pending.shift(); p.cb(false); }
     win.webContents.send('b:popClosed', was);
@@ -950,6 +985,7 @@ function createBrowser(d) {
       openPop('suggest', { items }, { x: rect.x, y: rect.y, width: rect.width, height: Math.min(items.length * 44 + 16, 480) });
     };
     show([]);
+    if (d.settings().suggest === false) return; // nur eigener Verlauf und Lesezeichen
     if (active() && active().priv) return; // Inkognito: Getipptes nicht schon vorher an Google schicken
     if (/^https?:|^[^\s]+\.[a-z]{2,}(\/|$)/i.test(q)) return;
     await new Promise((r) => setTimeout(r, 90)); // nicht bei jedem Buchstaben fragen
@@ -991,10 +1027,11 @@ function createBrowser(d) {
     'b:summarize': summarizePage,
     'b:suggest': (q, rect) => suggest(q, rect),
     'b:sugKey': (dir) => sendPop('sug:key', dir),
-    'b:pop': (kind, rect) => {
+    'b:pop': (kind, rect, anker) => {
       if (popOpen === kind) { closePop(); return; }
       if (popGone.kind === kind && Date.now() - popGone.t < 350) { popGone.kind = null; return; }
-      openPop(kind, null, rect);
+      openPop(kind, null, rect, anker);
+      if (Number.isFinite(anker)) popAnker = anker;
     },
     'b:popClose': () => closePop(),
     'b:tabMenu': (id, rect) => { tabMenuId = id; tabMenuX = rect && rect.x; const tm = byId(id); const gi = tm && !tm.priv ? [...groups.filter((g) => g.id !== tm.group).slice(0, 5).map((g) => ['t-g:' + g.id, 'In Gruppe „' + (g.name || 'Ohne Namen') + '“']), ['t-gnew', 'In neue Gruppe'], ...(tm.group ? [['t-gout', 'Aus der Gruppe nehmen']] : [])] : []; if (rect) rect.height = (6 + gi.length) * 36 + 14; openPop('ctx', { items: [...gi, ['t-reload', 'Neu laden'], ['t-dup', 'Duplizieren'], ['t-mute', byId(id) && byId(id).muted ? 'Ton an' : 'Stummschalten'], ['t-sleep', 'Schlafen legen'], ['t-close', 'Schließen'], ['t-others', 'Andere Tabs schließen']] }, rect); },
@@ -1041,14 +1078,12 @@ function createBrowser(d) {
       if (a === 'global') { const on = d.settings().adblock === false; d.saveSettings({ adblock: on }); setAdblock(on); pushState(); syncHint(); if (t && t.kind === 'web' && t.view) t.view.webContents.reload(); }
       if (popOpen === 'shield') pop.webContents.send('pop:show', { kind: 'shield', ...shieldInfo(), update: true });
     }
-    else if (kind === 'dl-open') { const x = downloads.find((y) => y.id === a); if (x && x.state === 'completed') shell.openPath(x.path); }
-    else if (kind === 'dl-show') { const x = downloads.find((y) => y.id === a); if (x) shell.showItemInFolder(x.path); }
-    else if (kind === 'dl-cancel') { const x = downloads.find((y) => y.id === a); if (x && x.item) x.item.cancel(); }
+    else if (String(kind).startsWith('dl-')) dlTun(kind, a);
     else if (kind === 'menu') {
       // Zoom und Werbeblocker: Menü bleibt offen
       if (a === 'zoomin' || a === 'zoomout' || a === 'zoomreset') { zoom(t, a === 'zoomin' ? 0.1 : a === 'zoomout' ? -0.1 : 0); return; }
       if (a === 'adblock') { const on = d.settings().adblock === false; d.saveSettings({ adblock: on }); setAdblock(on); pushState(); return; }
-      if (a === 'history' || a === 'downloads' || a === 'find') { openPop(a); return; }
+      if (a === 'history' || a === 'downloads' || a === 'find') { openPop(a, null, null, popAnker); return; }
       closePop();
       if (a === 'newtab') newTab();
       else if (a === 'privat') newPrivTab();
@@ -1086,7 +1121,7 @@ function createBrowser(d) {
     return { name: s.name || '', tiles: tiles.filter((x) => !artifacts.some((y) => y.url === x.url)), artifacts, ai: hasKey(), recent: history.slice(-6).reverse(), weather: d.weather(), tabs: { all: tabs.length - 1, sleeping: tabs.filter((x) => x.sleeping).length }, engine: s.searchEngine || 'google' };
   });
   ipc.on('nt:page', (e, page) => { const t = fromNewtab(e); if (!t) return; if (TOOLS.includes(page)) openTool(page); });
-  const openTool = (kind) => { const t = tabs.find((x) => x.kind === kind); if (t) activate_(t.id); else newTab({ kind }); };
+  const openTool = (kind) => { const t = tabs.find((x) => x.kind === kind); if (t) activate_(t.id); else newTab({ kind }); dropPruefen(); };
   ipc.on('nt:go', (e, text) => { const t = fromNewtab(e); if (t) navigate(t, text); });
   ipc.on('nt:open', (e, url) => { const t = fromNewtab(e); if (t && /^https?:/.test(url)) navigate(t, url); });
   ipc.on('nt:claude', (e, text) => { if (fromNewtab(e)) ask('Claude', String(text || '').slice(0, 8000)); });
@@ -1112,13 +1147,14 @@ function createBrowser(d) {
   const dashTab = newTab({ kind: 'dash', activate: true });
   // letzte Sitzung wiederherstellen (schlafend, lädt erst beim Anklicken)
   const saved = readJson('session.json', []);
-  for (const s of saved) if (s && /^https?:/.test(s.url)) {
-    const t = { id: nextId++, kind: 'web', url: s.url, title: s.title || s.url, favicon: s.favicon || '', loading: false, audible: false, muted: false, sleeping: true, lastActive: 0, zoom: 1, canBack: false, canFwd: false, view: null, error: null, group: s.group || null };
+  if (d.settings().startWith !== 'new') for (const s of saved) if (s && /^https?:/.test(s.url)) {
+    const t = { id: nextId++, kind: 'web', url: s.url, title: s.title || s.url, favicon: s.favicon || '', loading: false, audible: false, muted: false, sleeping: true, lastActive: 0, zoom: grundZoom(), canBack: false, canFwd: false, view: null, error: null, group: s.group || null };
     tabs.push(t);
   }
   bereit = true;
   ordnen();
   immer(saveSession, 15000);
+  immer(altWeg, 6 * 3600000);
   function saveSession() { writeJson('session.json', tabs.filter((t) => t.kind === 'web' && t.url && !t.priv).map((t) => ({ url: t.url, title: t.title, favicon: t.favicon, active: t.id === activeId, group: t.group || undefined }))); }
 
   // Fenster zu (läuft mit Dock im Hintergrund weiter): Inkognito nicht heimlich offen lassen
@@ -1147,6 +1183,19 @@ function createBrowser(d) {
     setTimeout(endIntro, 12000); // hängt nie fest
   }
   ipc.on('intro:done', (e) => { if (introView && e.sender === introView.webContents) endIntro(); });
+  /* ---------- KI-Stimme für Nachrichten und Wetterbericht ---------- */
+  const sender = () => tabs.filter((t) => (t.kind === 'news' || t.kind === 'weather') && t.view);
+  const vomSender = (e) => sender().some((t) => t.view.webContents === e.sender);
+  const stimme = require(path.join(d.src, 'stimme.js')).createStimme({
+    dir: d.dataDir, log, fetch: (u) => enet.fetch(u), fork: (f) => utilityProcess.fork(f, [], { serviceName: 'DashOS Stimme' }),
+    melde: (s) => sender().forEach((t) => t.view.webContents.send('tv:stand', s))
+  });
+  ipc.handle('tv:stand', (e) => (vomSender(e) ? stimme.stand() : null));
+  ipc.handle('tv:sprich', (e, text, eilig) => (vomSender(e) ? stimme.sprich(text, eilig) : null));
+  ipc.on('tv:hol', (e) => { if (vomSender(e)) stimme.hol(); });
+  ipc.on('tv:leer', (e) => { if (vomSender(e)) stimme.leer(); });
+  weg.push(() => stimme.aus());
+
   /* ---------- Tropfen „Nachrichten anzeigen“: löst sich beim Öffnen aus der Adressleiste ---------- */
   let drop = null, dropZuletzt = 0, dropT = null;
   function dropWeg() {
@@ -1158,9 +1207,9 @@ function createBrowser(d) {
   const heute = () => new Date().toDateString();
   function dropZeigen(rest = 25) {
     clearTimeout(dropT);
-    if (drop || win.isDestroyed() || !win.isVisible() || Date.now() - dropZuletzt < 30 * 60000 || readJson('tropfen.json', {}).nicht === heute()) return;
+    if (drop || win.isDestroyed() || !win.isVisible() || d.settings().newsDrop === false || Date.now() - dropZuletzt < 30 * 60000 || readJson('tropfen.json', {}).nicht === heute()) return;
     const t = active();
-    if (introView || htmlFull || popOpen || (t && (t.priv || t.kind === 'news'))) { if (rest) dropT = setTimeout(dropZeigen, 800, rest - 1); return; }
+    if (introView || htmlFull || popOpen || (t && (t.priv || TOOLS.includes(t.kind)))) { if (rest) dropT = setTimeout(dropZeigen, 800, rest - 1); return; }
     win.webContents.executeJavaScript('(() => { const r = document.getElementById("omni").getBoundingClientRect(); return [r.left + r.width / 2, r.bottom]; })()').then(([x, y]) => {
       if (drop || win.isDestroyed()) return;
       dropZuletzt = Date.now();
@@ -1172,6 +1221,7 @@ function createBrowser(d) {
       win.contentView.addChildView(drop);
     }).catch((e) => log('Tropfen:', e));
   }
+  const dropPruefen = () => { const t = active(); if (drop && (d.settings().newsDrop === false || (t && TOOLS.includes(t.kind)))) dropWeg(); };
   const vomTropfen = (e) => drop && e.sender === drop.webContents;
   ipc.on('drop:auf', (e) => { if (vomTropfen(e)) { dropWeg(); openTool('news'); } });
   ipc.on('drop:weg', (e) => { if (vomTropfen(e)) dropWeg(); });
@@ -1214,6 +1264,9 @@ function createBrowser(d) {
     allViews: () => [win.webContents, pop.webContents].concat(tabs.filter((t) => t.view && t.kind !== 'web').map((t) => t.view.webContents)),
     setAdblock,
     clearData,
+    dropPruefen,
+    resetPerms() { perms = {}; writeJson('permissions.json', perms); win.webContents.send('b:toast', 'Alle Erlaubnisse zurückgesetzt'); },
+    clearHistory(tage) { clearTimeout(histT); const ab = tage ? Date.now() - tage * 864e5 : Infinity; history = history.filter((h) => h.t >= ab); writeJson('history.json', history); },
     sleepAll() { tabs.forEach((x) => { if (x.id !== activeId) sleep(x); }); },
     async testKey() {
       if (!hasKey()) return { ok: false, msg: 'Kein Schlüssel eingetragen' };
