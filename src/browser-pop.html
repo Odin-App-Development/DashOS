@@ -450,7 +450,7 @@ const views = {
     sugItems = items; sugQuery = query;
     const list = el('div', { class: 'scroll' });
     rows = items.map((it, i) => {
-      if (it.type === 'antwort') { const x = btn('row antw', () => { if (it.timer) act('timer', it.timer); else { act('kopier', it.kopie || it.gross); act('toast', 'Kopiert: ' + it.gross); } close(); }, el('div', null, el('small', null, it.art), el('strong', { class: it.gross.length > 14 ? 'lang' : '' }, it.gross), it.klein && el('small', null, it.klein)), el('i', null, it.timer ? 'Starten' : 'Kopieren')); x.tabIndex = -1; x.addEventListener('mousedown', (e) => e.preventDefault()); x.addEventListener('mousemove', () => select(i)); return x; }
+      if (it.type === 'antwort') { const x = btn('row antw', () => { if (it.timer) act('timer', it.timer); else { act('kopier', it.kopie || it.gross); act('toast', 'Kopiert: ' + it.gross); } close(); }, el('div', null, el('small', null, it.art), el('strong', { class: it.gross.length > 14 && /Passwort/.test(it.art) ? 'lang' : '' }, it.gross), it.klein && el('small', null, it.klein)), el('i', null, it.timer ? 'Starten' : 'Kopieren')); x.tabIndex = -1; x.addEventListener('mousedown', (e) => e.preventDefault()); x.addEventListener('mousemove', () => select(i)); return x; }
       let main = it.title || it.text || it.url, url = null;
       if (it.type === 'claude') main = 'Claude fragen: „' + it.text + '“';
       if (it.type === 'bookmark' || it.type === 'history') url = it.url;

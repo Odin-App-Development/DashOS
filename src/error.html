@@ -1,79 +1,12 @@
 <!DOCTYPE html>
-<html lang="de">
-<head>
-<meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Seite konnte nicht geladen werden</title>
-<style>
-  :root { --ink: #0b0b0d; --ink2: #17171b; --white: #f5f5f7; --muted: #8b8d94; --spring: cubic-bezier(.2, 1.12, .3, 1); }
-  [hidden] { display: none !important; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { min-height: 100vh; display: grid; place-items: center; padding: 32px; background: var(--ink); color: var(--white); color-scheme: dark;
-    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; text-align: center; }
-  main { display: flex; flex-direction: column; align-items: center; max-width: 520px; }
-  main > * { animation: rise .7s var(--spring) backwards; }
-
-  /* schlaffer Tropfen */
-  .drop { position: relative; width: 150px; height: 96px; margin-bottom: 34px; animation: sag 1.3s var(--spring) backwards; transform-origin: 50% 100%; }
-  .drop i { position: absolute; }
-  .blob { left: 16px; right: 16px; bottom: 8px; height: 72px; border-radius: 48% 52% 44% 46% / 78% 82% 26% 24%;
-    background: radial-gradient(60% 55% at 36% 24%, rgba(255,255,255,.2), transparent 70%), linear-gradient(#24242a, #151519);
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), inset 0 -10px 18px rgba(0,0,0,.35); transform: rotate(-2deg); }
-  .shine { left: 46px; top: 36px; width: 22px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.22); transform: rotate(-24deg); }
-  .puddle { left: 0; right: 0; bottom: 0; height: 16px; border-radius: 50%; background: rgba(255,255,255,.05); }
-
-  h1 { font-size: 30px; font-weight: 300; letter-spacing: -.2px; animation-delay: .08s; }
-  .hint { margin-top: 10px; font-size: 14px; color: #b9bac0; line-height: 1.5; animation-delay: .13s; }
-  .host { margin-top: 14px; max-width: 100%; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; animation-delay: .18s; }
-  button { margin-top: 30px; height: 46px; padding: 0 24px; border: 0; border-radius: 15px; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600;
-    background: var(--white); color: var(--ink); transition: transform .45s var(--spring), background .2s; animation-delay: .23s; }
-  button:hover { transform: translateY(-2px); background: #fff; }
-  button:active { transform: scale(.95); }
-  button:focus-visible { outline: 2px solid rgba(245,245,247,.6); outline-offset: 3px; }
-  .desc { margin-top: 26px; max-width: 100%; font-size: 11px; color: #5d5f66; overflow-wrap: anywhere; animation-delay: .28s; }
-
-  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-  @keyframes sag { 0% { opacity: 0; transform: scale(.75, 1.35); } 40% { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-</style>
-</head>
-<body>
-  <main>
-    <div class="drop" aria-hidden="true"><i class="puddle"></i><i class="blob"></i><i class="shine"></i></div>
-    <h1 id="title">Seite konnte nicht geladen werden</h1>
-    <p class="hint" id="hint"></p>
-    <p class="host" id="host" hidden></p>
-    <button type="button" id="retry" hidden>Nochmal versuchen</button>
-    <p class="desc" id="desc" hidden></p>
-  </main>
-  <script>
-    (() => {
-      const $ = (id) => document.getElementById(id);
-      const p = new URLSearchParams(location.search);
-      const code = Number(p.get('code'));
-      const url = p.get('url') || '';
-      const desc = p.get('desc') || '';
-
-      let text = ['Seite konnte nicht geladen werden', 'Versuch es gleich noch einmal.'];
-      if (code === -105 || code === -137) text = ['Seite nicht gefunden', 'Prüfe, ob die Adresse richtig geschrieben ist.'];
-      else if (code === -106) text = ['Kein Internet', 'Prüfe WLAN oder Netzwerkkabel.'];
-      else if (code === -102 || code === -118) text = ['Seite antwortet nicht', 'Der Server ist gerade nicht erreichbar.'];
-      else if (code <= -200 && code >= -299) text = ['Unsichere Verbindung', 'Das Zertifikat dieser Seite ist nicht in Ordnung.'];
-      $('title').textContent = document.title = text[0];
-      $('hint').textContent = text[1];
-
-      let host = '';
-      try { host = new URL(url).host; } catch (_) { /* keine gültige Adresse */ }
-      if (host) { $('host').textContent = host; $('host').hidden = false; }
-      const detail = [desc, code ? `(${code})` : ''].filter(Boolean).join(' ');
-      if (detail) { $('desc').textContent = detail; $('desc').hidden = false; }
-
-      if (/^https?:\/\//i.test(url)) {
-        $('retry').hidden = false;
-        $('retry').addEventListener('click', () => { location.href = url; });
-      }
-    })();
-  </script>
-</body>
-</html>
+<html lang="de" class="seite"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self';style-src 'self' 'unsafe-inline';script-src 'self' 'unsafe-inline'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fehler</title><link rel="stylesheet" href="welt.css">
+<style>html, body { height: 100%; overflow: hidden; } body { display: grid; align-content: end; padding: 0 6vw 30vh; } h1 { font-size: clamp(46px, 8vw, 132px); line-height: .93; letter-spacing: -.066em; max-width: 9em; } p { margin: 22px 0 28px; font-size: clamp(18px, 1.700vw, 25px); max-width: 28em; line-height: 1.400; } .r { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } small { margin-left: 10px; font-size: 14px; } #c { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; cursor: crosshair; } #n { position: fixed; top: 24px; right: 34px; font: 700 clamp(40px, 5vw, 80px)/1 "Segoe UI Variable Display", system-ui; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }</style></head><body>
+<canvas id="c" aria-hidden="true"></canvas><b id="n" hidden></b><main><h1 id="h"></h1><p id="t"></p><div class="r"><button class="kn" id="r">Nochmal versuchen</button><button class="kn dunkel" id="s" hidden>Runter vom Netz? Spiel solange</button><small id="k"></small></div></main>
+<script src="welt.js"></script><script>
+const q=new URLSearchParams(location.search),$=(i)=>document.getElementById(i),u=q.get('url')||'',code=+q.get('code')||0,h=WELT.host(u)||'Diese Seite',off=!navigator.onLine||code===-106;
+const T=off?['Kein Internet.','Schau nach WLAN oder Kabel. Sobald wieder etwas da ist, lädt die Seite von allein.']:code===-105||code===-137?['Die gibt es nicht.',`${h} hat keine Adresse im Netz. Vielleicht ein Tippfehler?`]:code===-118||code===-7?['Das dauert zu lange.',`${h} antwortet nicht. Meistens liegt das an der Seite, nicht an dir.`]:code===-102?['Tür zu.',`${h} nimmt gerade keine Besucher an.`]:code<=-200&&code>-220?['Hier stimmt was nicht.',`${h} kann nicht beweisen, dass sie echt ist. DashOS lässt dich deshalb nicht drauf. Gib dort auf keinen Fall Passwörter ein.`]:['Das ging daneben.',`${h} lässt sich gerade nicht öffnen.`];
+$('h').textContent=T[0];$('t').textContent=T[1];document.title=h;$('k').textContent=(q.get('desc')||'').replace(/^net::/,'')+(code?' '+code:'');const nochmal=()=>{if(/^https?:/.test(u))location.replace(u)};$('r').onclick=nochmal;addEventListener('online',()=>setTimeout(nochmal,600));if(off){$('s').hidden=false;$('s').textContent='So lange spielen'}
+// Wellen, und wer mag, lässt Tropfen über Felsen springen
+const c=$('c'),x=c.getContext('2d');let spiel=false,y=0,v=0,p=0,F=[],pt=0,raf=0,alt=0,best=0;const boden=(X,t)=>innerHeight*.8+Math.sin(X/170+t/900)*12+Math.sin(X/70-t/600)*4;function bild(t){raf=0;const dt=Math.min(.04,(t-alt)/1000||.016);alt=t;const r=devicePixelRatio||1,W=innerWidth,H=innerHeight;if(c.width!==W*r){c.width=W*r;c.height=H*r}x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,W,H);const bx=W*.16;if(spiel){v+=2300*dt;y+=v*dt;if(y>0){y=0;v=0}p+=dt;const tempo=330+p*13;if(!F.length||F[F.length-1].x<W-260-Math.random()*340)F.push({x:W+40,h:34+Math.random()*46});F.forEach(f=>f.x-=tempo*dt);F=F.filter(f=>f.x>-60);$('n').textContent=Math.floor(p*10);for(const f of F)if(Math.abs(f.x-bx)<30&&-y<f.h-10){spiel=false;best=Math.max(best,Math.floor(p*10));$('h').textContent=Math.floor(p*10)+' Punkte.';$('t').textContent=best>Math.floor(p*10)?`Dein Rekord ist ${best}.`:'Neuer Rekord.';$('s').textContent='Nochmal';document.querySelector('main').hidden=false;$('n').hidden=true;$('s').focus()}}x.fillStyle=WELT.v('--deep');for(const f of F){const g=boden(f.x,t);x.beginPath();x.moveTo(f.x-30,g+16);x.quadraticCurveTo(f.x-8,g-f.h*1.350,f.x+30,g+16);x.fill()}const by=boden(bx,t)-24+y,s=Math.max(-.3,Math.min(.3,v/3600));x.save();x.translate(bx,by);x.scale(1-s*.5,1+s);let g=x.createRadialGradient(-8,-10,2,0,0,26);g.addColorStop(0,'#fff');g.addColorStop(.35,WELT.v('--akz2'));g.addColorStop(1,WELT.v('--fb'));x.fillStyle=g;x.beginPath();x.arc(0,0,24,0,7);x.fill();x.restore();for(const [o,a,f] of [[0,.9,'--fb'],[30,.8,'--w2'],[70,1,'--d1']]){x.globalAlpha=a;x.fillStyle=WELT.v(f);x.beginPath();x.moveTo(0,H);for(let i=0;i<=W+20;i+=20)x.lineTo(i,boden(i+o*9,t*(1+o/90))+o);x.lineTo(W,H);x.fill()}x.globalAlpha=1;if(!document.hidden&&!WELT.ruhig&&(spiel||t<pt))raf=requestAnimationFrame(bild)}
+const los=(ms)=>{pt=performance.now()+ms;if(!raf){raf=requestAnimationFrame(bild)}},hoch=()=>{if(spiel&&y>-6)v=-880};$('s').onclick=()=>{spiel=true;y=v=p=0;F=[];document.querySelector('main').hidden=true;$('n').hidden=false;los(1e9)};addEventListener('keydown',e=>{if(spiel&&(e.key===' '||e.key==='ArrowUp')){e.preventDefault();hoch()}});addEventListener('pointerdown',hoch);addEventListener('pointermove',()=>{if(!spiel)los(4000)});addEventListener('resize',()=>los(500));$('s').hidden=WELT.ruhig;if(!off)$('s').textContent='So lange spielen';los(9000);
+</script></body></html>

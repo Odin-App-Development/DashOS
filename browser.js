@@ -280,7 +280,7 @@ function createBrowser(d) {
     if (t.kind === 'dash') wc.loadFile(path.join(d.src, 'dashboard.html'), { query: { tab: '1', welt: aus.o.welt } });
     else if (SEITEN[t.kind]) wc.loadFile(path.join(d.src, t.kind + '.html'), { hash: t.wohin || '', query: { welt: aus.o.welt } });
     else if (t.kind === 'speed' || t.kind === 'build') wc.loadFile(path.join(d.src, t.kind === 'speed' ? 'speed.html' : 'builder.html'), { query: { welt: aus.o.welt } });
-    else if (t.kind === 'weather' || t.kind === 'news') { const o = d.weatherPlace(); wc.loadFile(path.join(d.src, t.kind === 'news' ? 'tv.html' : 'weather.html'), { query: o ? { name: String(o.name || ''), lat: String(o.lat), lon: String(o.lon) } : {} }); }
+    else if (t.kind === 'weather' || t.kind === 'news') { const o = d.weatherPlace(); wc.loadFile(path.join(d.src, t.kind === 'news' ? 'tv.html' : 'weather.html'), { query: o ? { welt: aus.o.welt, name: String(o.name || ''), lat: String(o.lat), lon: String(o.lon) } : { welt: aus.o.welt } }); }
     else if (t.kind === 'newtab') wc.loadFile(path.join(d.src, 'newtab.html'), { query: t.priv ? { privat: '1' } : { welt: aus.o.welt } });
     else wc.loadURL(t.url).catch(() => {});
     if (t.muted) wc.setAudioMuted(true);
@@ -1303,7 +1303,7 @@ function createBrowser(d) {
   weg.push(() => { if (post) post.aus(); });
   ipc.handle('dienst:zeit', (e) => (vomDienst(e) ? wz.zeit() : null));
   ipc.on('dienst:zeitAuf', (e, l) => { if (!vomDienst(e) || !Array.isArray(l)) return; const da = new Set(tabs.map((t) => t.url)), x = l.filter((u) => /^https?:\/\//.test(u)); x.slice(0, 60).forEach((u, i) => { if (x.length === 1 || !da.has(u)) newTab({ url: u, activate: x.length === 1 || !i }); }); });
-  ipc.on('dienst:tun', (e, w) => { if (!vomDienst(e)) return; if (w === 'schnell') openSchnell(); else if (w === 'film') filmEins(); });
+  ipc.on('dienst:tun', (e, w) => { if (!vomDienst(e)) return; if (w === 'schnell') openSchnell(); else if (w === 'film') filmEins(); else { const m = /^([twmx]):([a-z]+)(?:\/([a-z/]+))?$/i.exec(String(w)); if (!m) return; const [, a, b, c] = m; if (a === 't' && b === 'dash') activate_(dashTab.id); else if (a === 't' && b === 'settings') d.openSettings(); else if (a === 't' && b === 'schnell') openSchnell(); else if (a === 't' && TOOLS.includes(b)) openTool(b, c); else if (a === 'm' && b === 'newtab') newTab(); else if (a === 'm' && b === 'adresse') { newTab(); setTimeout(focusAddress, 80); } else if (a === 'w' && ['raeume', 'welten', 'mischer', 'tasten'].includes(b)) werk(b); else if (a === 'x' && b === 'teilen') { newTab(); teilenNeu(); } } });
 
   /* ---------- KI-Stimme für Nachrichten und Wetterbericht ---------- */
   const sender = () => tabs.filter((t) => (t.kind === 'news' || t.kind === 'weather') && t.view);
@@ -1333,13 +1333,14 @@ function createBrowser(d) {
     status: async () => Promise.all([['Konto und Forms', 'https://dashos-dienste.pages.dev/api/f/studio'], ['Pages', 'https://dashos-seiten.pages.dev/'], ['Meet', 'https://odin-app-development.github.io/DashOS/meet.html'], ['Wegwerf-Adressen', 'https://api.mail.tm/domains']].map(async ([name, u]) => { const t0 = Date.now(); try { const r = await enet.fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(9000) }); return { name, ok: r.status < 500 && (r.ok || r.status === 404 && name === 'Pages'), ms: Date.now() - t0 }; } catch (e) { return { name, ok: false, ms: 0 }; } }))
   };
   ipc.handle('dash:heute', (e) => { const t = byWc(e.sender); if (!t || t.kind !== 'dash') { log('dash:heute', 'fremd'); return null; } const h0 = new Date(); h0.setHours(0, 0, 0, 0); const st = Array(24).fill(0); for (let i = history.length - 1; i >= 0 && history[i].t >= +h0; i--) st[new Date(history[i].t).getHours()]++; const w = aus.frag('waechter').filter((x) => x.neu), ra = aus.R.liste(); return { stunden: st, tabs: tabs.filter((x) => x.kind !== 'dash' && !x.priv).length, raum: ra.length > 1 ? ra.find((x) => x.an).name : '', stapel: aus.frag('stapel').filter((x) => (x.gelesen || 0) < .95).length, neu: w.length ? { n: w.length, host: hostOf(w[0].url) } : null }; });
+  ipc.handle('dash:ausbau', (e, x) => { const t = byWc(e.sender); if (!t || t.kind !== 'dash') return null; if (x && x.welt) welt(x.welt); if (x && typeof x.cookieWeg === 'boolean' && x.cookieWeg !== (aus.o.cookieWeg !== false)) aus.tu('cookies'); if (x && typeof x.dunkelAlle === 'boolean' && x.dunkelAlle !== !!aus.o.dunkelAlle) aus.tu('dunkelAlle'); return { welt: aus.o.welt, welten: aus.WELTEN, cookieWeg: aus.o.cookieWeg !== false, banner: aus.o.banner || 0, dunkelAlle: !!aus.o.dunkelAlle }; });
   ipc.on('dash:zu', (e, k, wo) => { const t = byWc(e.sender); if (t && t.kind === 'dash' && TOOLS.includes(k)) openTool(k, String(wo || '')); });
   ipc.handle('dienst:frag', async (e, was, x) => { if (!vomDienst(e)) return null; try { if (Object.prototype.hasOwnProperty.call(FRAG, was)) return await FRAG[was](x || {}); const r = aus.frag(was, x); return r === undefined ? null : r; } catch (y) { log('Frage ' + was, y); return null; } });
 
   /* ---------- Werkzeuge für Webseiten ---------- */
   const spielt = new Map();
   const wz = require(path.join(d.src, 'werkzeug.js')).createWerkzeug({
-    readJson, writeJson, hostOf, log, stimme, active, tabs: () => tabs, neu: () => pushState(),
+    readJson, writeJson, hostOf, log, stimme, active, tabs: () => tabs, sicht: () => sicht(), neu: () => pushState(),
     toast: (t) => win.webContents.send('b:toast', t), leiste: (c, x) => win.webContents.send(c, x), pop: (k, x) => openPop(k, x),
     spiel: (nr, a) => new Promise((ok) => { spielt.set(nr, ok); win.webContents.send('b:ton', { nr, rate: a.rate, ton: a.ton }); setTimeout(ok, a.ton.length / a.rate * 1000 + 4000); }),
     zwischen: (i) => clipboard.writeImage(i),

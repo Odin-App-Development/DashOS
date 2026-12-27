@@ -4,7 +4,7 @@
 html { background: #294376; } ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-track { background: #1c2d50; } ::-webkit-scrollbar-thumb { background: #6d8fc4; border-radius: 5px; border: 2px solid #1c2d50; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { min-height: 100vh; color: #fff; user-select: none; overflow-x: hidden; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  background: radial-gradient(48% 52% at 88% 4%, rgba(78,214,200,.26), transparent 70%), linear-gradient(180deg, #1c2d50 0%, #294376 38%, #44689b 78%, #587fae 100%) fixed; }
+  background: radial-gradient(48% 52% at 88% 4%, rgba(78,214,200,.26), transparent 70%), linear-gradient(180deg, var(--w1) 0%, var(--w2) 38%, var(--w3) 100%) fixed; }
 body.night { background: radial-gradient(48% 52% at 88% 4%, rgba(78,120,214,.24), transparent 70%), linear-gradient(180deg, #0c1427 0%, #14203a 45%, #243b69 100%) fixed; }
 body.wet:not(.night) { background: radial-gradient(48% 52% at 88% 4%, rgba(120,160,200,.22), transparent 70%), linear-gradient(180deg, #1d2a42 0%, #2f4364 42%, #526c8f 100%) fixed; }
 button, input { font: inherit; color: inherit; background: none; border: 0; }
@@ -64,3 +64,6 @@ h2 { font-size: 16px; font-weight: 650; }
 @keyframes rise { from { opacity: 0; transform: translateY(20px); } } @keyframes grow { from { transform: scaleY(0); } } @keyframes drift { to { transform: translateX(4px); } } @keyframes fall { from { opacity: 0; transform: translateY(-4px); } 50% { opacity: 1; } to { opacity: 0; transform: translateY(5px); } }
 @media (max-width: 900px) { .hero, .radar, .days, .tiles { grid-column: 1 / -1; } .hero { min-height: 0; gap: 0; } .soon { margin-top: 18px; } } @media (max-width: 520px) { main { padding: 14px; } .search { width: 100%; } .now { font-size: 110px; } .tiles { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.ohne .now, .ohne section:has(#hin), .ohne section:has(#days), .ohne section:has(#tiles), .ohne #tiles { display: none; } .ohne #place { font-size: clamp(54px, 7vw, 110px); letter-spacing: -.06em; line-height: .95; }
+.ohne #text { margin-top: 18px; }
