@@ -2,8 +2,8 @@
 const { Notification } = require('electron');
 const crypto = require('crypto');
 const { antwort } = require('./antwort.js');
-const WELTEN = ['tiefsee', 'abendrot', 'polarlicht', 'kirsche', 'graphit', 'morgen'];
-const RAUMFARBEN = ['#2f6bff', '#ff7a3d', '#2fb37c', '#d8447f', '#7c5cff', '#0fa3b8'];
+const WELTEN = ['tiefsee'];
+const RAUMFARBEN = ['#2f6bff', '#3cc8f0', '#4ed6a0', '#a9cbf0', '#ffffff', '#5b86b6'];
 
 // Klickt nur Knöpfe, auf denen wirklich „Ablehnen“ steht, und nur in Fenstern, die nach Cookies fragen
 const BANNER = `(() => { if (window.__dashosBanner > 6) return 0; window.__dashosBanner = (window.__dashosBanner || 0) + 1;
@@ -21,7 +21,7 @@ const uid = () => Date.now().toString(36) + crypto.randomBytes(3).toString('hex'
 function createAusbau(b) {
   const { readJson, writeJson, hostOf, log } = b;
   const o = { welt: 'tiefsee', cookieWeg: true, dunkelAlle: false, dunkel: [], hell: [], banner: 0, ...readJson('ausbau.json', {}) }, merk = () => writeJson('ausbau.json', o);
-  let waechter = readJson('waechter.json', []), stapel = readJson('stapel.json', []), funde = readJson('funde.json', []), raeume = readJson('raeume.json', []).filter((r) => r && r.id && r.name), raum = o.raum || 'r0';
+  let waechter = readJson('waechter.json', []), stapel = readJson('stapel.json', []), funde = readJson('funde.json', []), raeume = readJson('raeume.json', []).filter((r) => r && r.id && r.name).map((r, i) => (RAUMFARBEN.includes(r.farbe) ? r : { ...r, farbe: RAUMFARBEN[i % RAUMFARBEN.length] })), raum = o.raum || 'r0'; o.welt = 'tiefsee';
   if (!raeume.length) raeume = [{ id: 'r0', name: 'Start', farbe: RAUMFARBEN[0] }]; if (!raeume.some((r) => r.id === raum)) raum = raeume[0].id;
   const bilder = new Map(), css = new Map(), laut = new Map(), timer = []; let weg = false;
   const js = (t, c) => t.view.webContents.executeJavaScript(c, true), web = () => { const t = b.active(); if (!t || t.kind !== 'web' || !t.view || t.error) { b.toast('Das geht nur auf einer Webseite'); return null; } return t; };
