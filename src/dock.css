@@ -61,7 +61,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .ring .track { stroke: rgba(255,255,255,.12); }
 .ring .prog { stroke: var(--white); stroke-linecap: round; stroke-dasharray: 138.2; stroke-dashoffset: 138.2; transition: stroke-dashoffset .9s linear; }
 .cover { width: 38px; height: 38px; border-radius: 50%; background: #2a2a2e center / cover; transition: background-image .4s; }
-.cover.spin { animation: spin 14s linear infinite; }
+.open .cover.spin { animation: spin 14s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .ctl { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; transition: transform .5s var(--open), background .2s; }
@@ -135,8 +135,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   box-shadow: 0 0 0 1px rgba(255,255,255,.12);
   display: flex; justify-content: center; align-items: center; gap: 5px; padding-top: 3px;
   transform-origin: 50% 100%;
-  animation: idle 3.2s ease-in-out infinite;
 }
+/* Atmet nur, solange das Dock offen ist: Dauer-Animationen kosten auch unbeachtet Strom */
+.open .pet-body { animation: idle 3.2s ease-in-out infinite; }
 @keyframes idle { 50% { transform: scale(1.06, .94); } }
 .pet.hop .pet-body { animation: hop .6s var(--open); }
 @keyframes hop { 30% { transform: translateY(-12px) scale(.92, 1.1); } 60% { transform: translateY(0) scale(1.12, .88); } }

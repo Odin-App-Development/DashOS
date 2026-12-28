@@ -25,7 +25,7 @@
       src.connect(analyser);
       freq = new Uint8Array(analyser.frequencyBinCount);
       time = new Uint8Array(analyser.fftSize);
-      setInterval(tick, 25);
+      setInterval(tick, 33);
     } catch (e) {
       api.send('audio:error', String(e && e.message || e));
     }

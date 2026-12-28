@@ -128,11 +128,13 @@ const netHandler = (n) => {
 api.on('net', netHandler);
 
 /* ---------- Uhr + Kalender ---------- */
+const setz = (i, t) => { const e = $(i); if (e.textContent !== t) e.textContent = t; };
 function tick() {
   const d = new Date();
-  $('time').textContent = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  $('date').textContent = d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
-  $('calBig').textContent = d.toLocaleTimeString('de-DE');
+  setz('time', d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+  setz('date', d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }));
+  if (!$('stage').classList.contains('popping')) return; // Kalender ist zu
+  setz('calBig', d.toLocaleTimeString('de-DE'));
   $('calDate').textContent = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 tick();

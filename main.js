@@ -366,12 +366,15 @@ setInterval(() => {
 
 /* ---------------- Vollbild (Spiele, Videos) ---------------- */
 
-let lastMediaAt = Date.now();
+let lastMediaAt = Date.now(), spielT = null;
 function setFullscreen(fs) {
   if (fs === fullscreen) return;
   fullscreen = fs;
   wallWins.forEach((w) => { if (alive(w)) w.webContents.send('wall:pause', fs); });
+  clearTimeout(spielT);
   if (fs) {
+    // Ein Spiel oder Film füllt den Bildschirm: Tabs im Hintergrund geben CPU und Speicher frei
+    spielT = setTimeout(() => { if (fullscreen && browser && alive(dashWin) && !dashWin.isFocused()) browser.sleepAll(true); }, 10000);
     for (const w of [dockWin, taskWin, lyricsWin, barWin]) if (alive(w)) w.hide();
   } else if (splashDone) {
     showAll();
@@ -449,6 +452,25 @@ function createAudio() {
   audioWin.loadFile(path.join(__dirname, 'src', 'audio.html'));
   guard(audioWin, 'Audio');
   audioWin.on('closed', () => { audioWin = null; });
+}
+/* ---------------- Sparsam sein: Was man nicht sieht, rechnet nicht ---------------- */
+
+const sieht = (w) => alive(w) && w.isVisible() && !(w.isMinimized && w.isMinimized());
+const dashOffen = () => sieht(dashWin) && !!browser && browser.isDashActive();
+let hoerT = null, taktAlt = 0, netzAlt = null;
+// Mithören kostet am meisten: nur, wenn Musik läuft und man die Lyrics auch sieht
+function hoeren() {
+  const an = !!(settings.reactive && settings.extras && lastMusic.playing && !fullscreen && (sieht(lyricsWin) || dashOffen()));
+  if (an) { clearTimeout(hoerT); hoerT = null; if (!alive(audioWin)) setReactive(true); }
+  else if (alive(audioWin) && !hoerT) hoerT = setTimeout(() => { hoerT = null; setReactive(false); }, 8000);
+}
+const leiste = (...k) => sieht(taskWin) && k.some((x) => (settings.tbWidgets || {})[x]);
+function sparen() {
+  hoeren();
+  const spielt = !!lastMusic.playing, t = spielt ? (dashOffen() || sieht(lyricsWin) ? 1000 : 2000) : 3000;
+  if (media && t !== taktAlt) { taktAlt = t; media.send('takt', t); }
+  const n = dashOffen() || leiste('net');
+  if (desk && n !== netzAlt) { netzAlt = n; desk.send('netz', n ? 'on' : 'off'); }
 }
 function setReactive(on) {
   if (on) createAudio();
@@ -546,7 +568,10 @@ let prevCpu = null;
 function cpuTimes() {
   return os.cpus().reduce((a, c) => { const t = c.times; a.idle += t.idle; a.total += t.user + t.nice + t.sys + t.idle + t.irq; return a; }, { idle: 0, total: 0 });
 }
-function pollSys() {
+let sysAn = 0;
+function pollSys(immer) {
+  if (immer !== true && !dashOffen() && !leiste('cpu', 'ram', 'net', 'disk')) return; // sieht gerade niemand
+  if (Date.now() - sysAn > 5000) prevCpu = null; sysAn = Date.now();
   const now = cpuTimes();
   let cpu = 0;
   if (prevCpu) { const dt = now.total - prevCpu.total; cpu = dt > 0 ? Math.round((1 - (now.idle - prevCpu.idle) / dt) * 100) : 0; }
@@ -640,10 +665,10 @@ ipcMain.handle('displays:list', () => {
 
 /* ---------------- Netzwerk ---------------- */
 
-let net = null;
+let net = null, netAn = 0;
 const VIRTUAL = /virtual|vpn|vethernet|hyper-v|vmware|virtualbox|tap|tun|loopback|bluetooth|wsl|docker/i;
 function pollNet() {
-  if (process.platform !== 'win32') return;
+  if (process.platform !== 'win32') return; netAn = Date.now();
   exec('chcp 65001 >nul & netsh wlan show interfaces', { windowsHide: true, encoding: 'utf8', timeout: 8000 }, (err, out) => {
     const txt = out || '';
     const ssid = (txt.match(/^\s*SSID\s*:\s*(.+)$/m) || [])[1];
@@ -659,7 +684,15 @@ function pollNet() {
 
 /* ---------------- Dashboard ---------------- */
 
-let hideDashT = null;
+let hideDashT = null, ruheT = null;
+// Browser zu heißt auch wirklich zu: Nach 20 Sekunden wird alles entladen und der Speicher ist frei.
+// Nur wenn noch Ton, ein Download oder ein Timer läuft, wartet DashOS damit. Die Tabs sind gemerkt.
+function ruhe() {
+  if (!alive(dashWin) || dashWin.isVisible() || !settings.extras) return;
+  if (browser && browser.beschaeftigt()) { ruheT = setTimeout(ruhe, 30000); return; }
+  try { browser.saveSession(); } catch (e) { /* egal */ }
+  dashWin.destroy();
+}
 function createDashboard(show) {
   browser = createBrowser({
     src: path.join(__dirname, 'src'),
@@ -687,7 +720,7 @@ function createDashboard(show) {
     if (wc) wc.send('dash:closing');
     browser.saveSession();
     clearTimeout(hideDashT);
-    hideDashT = setTimeout(() => { if (alive(dashWin)) dashWin.hide(); }, 200);
+    hideDashT = setTimeout(() => { if (alive(dashWin)) { dashWin.hide(); clearTimeout(ruheT); ruheT = setTimeout(ruhe, 20000); } }, 200);
   });
   dashWin.on('closed', () => { dashWin = null; browser = null; });
 }
@@ -696,12 +729,13 @@ function createDashboard(show) {
 let introDone = false;
 const INTRO = 1; // hochzählen, wenn alle die lange Fassung nochmal sehen sollen
 function openDashboard(page) {
-  clearTimeout(hideDashT); // Schließen gerade erst geklickt? Dann bleibt es offen
+  clearTimeout(hideDashT); clearTimeout(ruheT); // Schließen gerade erst geklickt? Dann bleibt es offen
   if (!alive(dashWin)) { quitting = false; createDashboard(false); }
   if (dashWin.isMinimized()) dashWin.restore();
   const wasVisible = dashWin.isVisible();
   dashWin.show();
   dashWin.focus();
+  sparen(); if (Date.now() - netAn > 10000) pollNet();
   const surfen = page === 'browser' && settings.onboarded; // vom Dock direkt zu den Tabs
   if (surfen) { if (!wasVisible || browser.isDashActive()) browser.showBrowser(); page = null; }
   else if (page || (!wasVisible && settings.extras) || !settings.onboarded) browser.showDash();
@@ -719,7 +753,10 @@ function openDashboard(page) {
 }
 
 const events = []; // Entwicklermodus: was gerade an die Fenster geschickt wird
+let musikAlt = '';
 function broadcast(channel, data) {
+  // Läuft keine Musik, ist jede Meldung gleich: dann nichts verschicken
+  if (channel === 'music:state') { const k = data && data.playing ? '' : JSON.stringify([data && data.ready, data && data.title, data && data.artist, data && data.volume, data && data.time, ((data && data.art) || '').length]); if (k && k === musikAlt) return; musikAlt = k; }
   if (settings.dev) {
     events.push({ t: Date.now(), ch: channel, size: (() => { try { return JSON.stringify(data).length; } catch (e) { return 0; } })() });
     if (events.length > 200) events.splice(0, events.length - 200);
@@ -880,7 +917,7 @@ function setUpdate(status, extra) {
    deshalb schaut DashOS alle 20 Sekunden nach. Vorabversionen sieht nur, wer sie im Entwicklermodus einschaltet. */
 const REPO_WEB = 'https://github.com/Odin-App-Development/DashOS';
 const AB_VERSION = '1.1.0-beta.2'; // ältere kennen die Auswahl nicht und würden sofort wieder aktualisieren
-let gewaehlt = false, laut = false, sucht = false, pause = 0, fehl = 0;
+let zuletzt = 0, gewaehlt = false, laut = false, sucht = false, pause = 0, fehl = 0;
 const vorabAn = () => !!(settings.dev && settings.vorab);
 const festAn = () => !!(settings.dev && settings.fest && settings.fest === app.getVersion());
 async function versionen() {
@@ -900,6 +937,8 @@ async function checkUpdates(klick) {
   if (!autoUpdater || !app.isPackaged || sucht || updateState.status === 'ready' || updateState.status === 'downloading') return;
   if (festAn()) { setUpdate('fest'); return; }
   if (klick !== true && Date.now() < pause) return;
+  if (klick !== true && !sieht(dashWin) && Date.now() - zuletzt < 300000) return; // Browser zu: alle fünf Minuten reicht
+  zuletzt = Date.now();
   sucht = true; laut = klick === true; if (laut) setUpdate('checking');
   try {
     const l = (await versionen()).filter((v) => vorabAn() || !v.prerelease.length), n = l[0];
@@ -1610,7 +1649,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
   if (cityChanged) refreshWeather();
   if ('taskbar' in patch) { if (settings.taskbar) { createTaskbar(); } else destroyTaskbar(); }
   if ('taskbarWidth' in patch) placeTaskbar();
-  if ('reactive' in patch) setReactive(!!settings.reactive);
+  if ('reactive' in patch) { if (settings.reactive) hoeren(); else setReactive(false); }
   if ('wallpaper' in patch) setWallpaper(settings.wallpaper);
   if ('dockDisplay' in patch) placeDock();
   if ('taskbarStyle' in patch && desk) desk.send('tb', settings.taskbarStyle | 0);
@@ -1674,7 +1713,7 @@ function startExtras() {
   if (settings.taskbarMode !== 'windows') desk.send('tbmode', settings.taskbarMode);
   createWallpapers();
   setVoice(!!settings.voice);
-  setReactive(!!settings.reactive);
+  netzAlt = null; sparen();
   applyStartShortcut();
 }
 function stopExtras() {
@@ -1768,7 +1807,7 @@ if (gotLock) {
     screen.on('display-added', onScreens);
     screen.on('display-removed', onScreens);
     pollNet();
-    setInterval(pollNet, 10000);
+    setInterval(pollNet, 60000);
 
     // Nach einem Update zeigt der Start-Tropfen die neue Version
     let splashText = 'DashOS';
@@ -1778,7 +1817,8 @@ if (gotLock) {
 
     if (settings.extras) { createDock(); createSplash(splashText); }
     // Nur Browser oder neue Nutzer: Fenster sofort zeigen
-    createDashboard(!settings.extras || !settings.onboarded || !!urlArg(process.argv));
+    // Mit Dock startet DashOS leise: Der Browser wird erst geladen, wenn man ihn öffnet
+    if (!settings.extras || !settings.onboarded || urlArg(process.argv)) createDashboard(true);
     if (!settings.extras && settings.onboarded && !urlArg(process.argv)) browser.showNewTab();
     if (urlArg(process.argv)) setTimeout(() => browser && browser.openUrl(urlArg(process.argv)), 600);
     setupUpdates();
@@ -1789,14 +1829,14 @@ if (gotLock) {
     screen.on('display-added', reWall);
     screen.on('display-removed', reWall);
     screen.on('display-metrics-changed', (_e, _d, changed) => { if (changed.includes('bounds') || changed.includes('scaleFactor')) reWall(); });
-    pollSys();
-    setInterval(pollSys, 1000);
+    pollSys(true);
+    setInterval(() => { sparen(); pollSys(); }, 1000);
     // Außerhalb von Windows gibt es kein Änderungs-Signal: ab und zu nachsehen
     if (process.platform !== 'win32') setInterval(() => { if (settings.extras) readClipboard(); }, 1500);
     refreshWeather();
     setInterval(refreshWeather, 20 * 60 * 1000);
     liveApp.start({
-      log, neuladen: reloadUi, neustart: neuStarten,
+      selten: () => !sieht(dashWin), log, neuladen: reloadUi, neustart: neuStarten,
       bereit: (version) => { setUpdate('ready', { version, percent: 100 }); scheduleAutoInstall(); },
       zuAlt: (version) => { const n = new Notification({ title: `DashOS ${version} ist da`, body: 'Für diese Version brauchst du eine neue ZIP-Datei von der Webseite.' }); n.on('click', () => shell.openExternal('https://odin-app-development.github.io/DashOS/')); n.show(); }
     });

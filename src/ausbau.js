@@ -63,7 +63,7 @@ function createAusbau(b) {
   };
   const iv = setInterval(runde, 60000), iv2 = setTimeout(runde, 25000);
   return {
-    A, R, antwort, bilder, knips, o, WELTEN, tu: async (w) => { try { await A[w](); } catch (e) { log('Ausbau ' + w, e); b.toast('Das hat hier nicht geklappt'); } }, hat: (w) => Object.prototype.hasOwnProperty.call(A, w), timerAn,
+    timerLaeuft: () => timer.length > 0, A, R, antwort, bilder, knips, o, WELTEN, tu: async (w) => { try { await A[w](); } catch (e) { log('Ausbau ' + w, e); b.toast('Das hat hier nicht geklappt'); } }, hat: (w) => Object.prototype.hasOwnProperty.call(A, w), timerAn,
     seiteDa(t) { stil(t); dunkel(t); banner(t); media(t); }, vergiss(t) { bilder.delete(t.id); laut.delete(t.id); }, welt(w) { if (WELTEN.includes(w)) { o.welt = w; merk(); return true; } return false; },
     ton(id, x) { const t = b.tabs().find((y) => y.id === id); if (!t) return; const n = { ...laut.get(id) }; if (x.v != null) n.v = Math.max(0, Math.min(1, +x.v || 0)); if (x.t != null) n.t = Math.max(.25, Math.min(4, +x.t || 1)); laut.set(id, n); media(t); },
     async fund(p, t) { try { const f = { id: uid(), url: t.url, titel: t.title, t: Date.now(), x: 0, y: 0 }; if (p.bild) { f.bild = await bildHolen(p.bild); if (!f.bild) throw new Error('Bild nicht ladbar'); } else f.text = String(p.text || '').trim().slice(0, 1200); funde.unshift(f); funde = funde.slice(0, 200); writeJson('funde.json', funde); b.toast('Liegt jetzt bei deinen Fundstücken'); } catch (e) { b.toast('Das Bild lässt sich nicht mitnehmen'); } },

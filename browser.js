@@ -288,6 +288,7 @@ function createBrowser(d) {
   }
 
   // Schlafen: Seite komplett entladen, nur Titel/Symbol/Adresse bleiben
+  const toent = (t) => { try { return !!(t.view && (t.audible || t.view.webContents.isCurrentlyAudible())); } catch (e) { return false; } };
   function sleep(t) {
     if (!t.view || t.kind === 'dash' || imBild(t)) return;
     try { win.contentView.removeChildView(t.view); } catch (e) { /* war nicht dran */ }
@@ -312,13 +313,15 @@ function createBrowser(d) {
     const prev = active(), pp = partnerVon(prev), neben = pp === t;
     if (t.kind !== 'dash' && t.raum && t.raum !== aus.R.jetzt()) aus.R.setz(t.raum);
     if (searchFx && searchFx.id !== id) endSearch();
-    if (prev && prev !== t) { prev.lastActive = Date.now(); if (pp) pp.lastActive = Date.now(); if (!neben) for (const v of [prev.view, prev.alt, pp && pp.view]) if (v) try { win.contentView.removeChildView(v); } catch (e) { /* egal */ } }
+    if (prev && prev !== t) { prev.lastActive = Date.now(); if (pp) pp.lastActive = Date.now(); if (!neben) for (const v of [prev.view, prev.alt, pp && pp.view]) if (v) try { win.contentView.removeChildView(v); v.setVisible(false); // unsichtbar heißt für die Seite: keine Animationen mehr rechnen
+      } catch (e) { /* egal */ } }
     activeId = id;
     const gr = t.group && groups.find((g) => g.id === t.group);
     if (gr && gr.closed) { gr.closed = false; saveGroups(); }
     t.lastActive = Date.now();
     wake(t);
     const p2 = partnerVon(t); if (p2 && !neben) { wake(p2); win.contentView.addChildView(p2.view, 0); }
+    t.view.setVisible(true); if (p2) p2.view.setVisible(true);
     if (!neben) win.contentView.addChildView(t.view, 0);
     layout();
     setTimeout(() => { if (activeId === id) aus.knips(t); }, 1300);
@@ -354,7 +357,7 @@ function createBrowser(d) {
   function teilen(id) {
     const a = active(), z = byId(id); if (!a || !z || a === z) return; if (a.kind === 'dash' || z.kind === 'dash') { win.webContents.send('b:toast', 'Das Dashboard bleibt allein'); return; } if (a.priv !== z.priv) { win.webContents.send('b:toast', 'Inkognito und normale Tabs bleiben getrennt'); return; }
     einzeln(true); const alt = partnerVon(z); if (alt) alt.partner = null; a.partner = z.id; z.partner = a.id; z.raum = a.raum; if (z.group !== a.group) z.group = a.group; const i = tabs.indexOf(z); tabs.splice(i, 1); tabs.splice(tabs.indexOf(a) + 1, 0, z); ordnen();
-    wake(z); win.contentView.addChildView(z.view, 0); layout(); pushState(); saveSession(); setTimeout(() => aus.knips(z), 1500);
+    wake(z); z.view.setVisible(true); win.contentView.addChildView(z.view, 0); layout(); pushState(); saveSession(); setTimeout(() => aus.knips(z), 1500);
   }
   function einzeln(still) { const a = active(), z = partnerVon(a); if (!z) return; a.partner = z.partner = null; if (z.view) { z.view.setVisible(true); try { win.contentView.removeChildView(z.view); } catch (e) { /* war nicht dran */ } } if (!still) { layout(); pushState(); saveSession(); } }
   function teilenNeu() { const a = active(); if (partnerVon(a)) { einzeln(); return; } if (!a || a.kind === 'dash') { win.webContents.send('b:toast', 'Öffne zuerst eine Seite'); return; } const n = newTab({ after: a.id, activate: false, priv: a.priv }); teilen(n.id); activate_(n.id); }
@@ -1454,7 +1457,9 @@ function createBrowser(d) {
     update: (u) => { win.webContents.send('b:update', u); altU = u; altPruefen(); },
     resetPerms() { perms = {}; writeJson('permissions.json', perms); win.webContents.send('b:toast', 'Alle Erlaubnisse zurückgesetzt'); },
     clearHistory(tage) { clearTimeout(histT); const ab = tage ? Date.now() - tage * 864e5 : Infinity; history = history.filter((h) => h.t >= ab); writeJson('history.json', history); },
-    sleepAll() { tabs.forEach((x) => { if (x.id !== activeId) sleep(x); }); },
+    sleepAll(leise) { tabs.forEach((x) => { if (x.id !== activeId && !(leise && toent(x))) sleep(x); }); },
+    // Läuft hier noch etwas, das nicht abbrechen darf?
+    beschaeftigt: () => tabs.some(toent) || downloads.some((x) => x.state === 'progressing') || aus.timerLaeuft(),
     async testKey() {
       if (!hasKey()) return { ok: false, msg: 'Kein Schlüssel eingetragen' };
       try {

@@ -76,7 +76,7 @@ const hol = async (url) => {
   return Buffer.from(await r.arrayBuffer());
 };
 
-exports.start = ({ log, neuladen, neustart, bereit, zuAlt }) => {
+exports.start = ({ selten, log, neuladen, neustart, bereit, zuAlt }) => {
   if (!aktiv()) return;
   const laeuftGut = () => { try { fs.unlinkSync(MARK()); } catch (e) { /* egal */ } };
   if (global.__dashosLive) { setTimeout(laeuftGut, 6000); app.on('will-quit', laeuftGut); }
@@ -141,7 +141,8 @@ exports.start = ({ log, neuladen, neustart, bereit, zuAlt }) => {
       if (global.__dashosLive && nurOberflaeche) neuladen(); else neustart();
     } catch (e) { log('Live:', e && e.message); } finally { laeuft = false; }
   };
-  const uhr = setInterval(pruefen, TAKT);
+  let geschaut = 0; // ist der Browser zu, reicht alle fünf Minuten
+  const uhr = setInterval(() => { if (selten && selten() && Date.now() - geschaut < 300000) return; geschaut = Date.now(); pruefen(); }, TAKT);
   setTimeout(pruefen, 5000);
   exports.jetzt = () => pruefen(true);
 };

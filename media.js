@@ -20,7 +20,8 @@ using System.Text;
 using System.Threading;
 public static class DashIn {
   static readonly ConcurrentQueue<string> q = new ConcurrentQueue<string>();
-  static readonly AutoResetEvent signal = new AutoResetEvent(false);
+  // Hat einen Namen, damit auch die Windows-Taste den Helfer sofort wecken kann
+  static readonly EventWaitHandle signal = new EventWaitHandle(false, EventResetMode.AutoReset, "DashOS-Helfer-" + Process.GetCurrentProcess().Id);
   static volatile bool closed = false;
   static Thread reader;
   public static void Start() {
@@ -299,7 +300,8 @@ function ReadArt($thumb) {
 function RunCmd($cmd) {
   $parts = $cmd -split ' '
   try {
-    if ($parts[0] -eq 'vol') { if ($hasAudio) { [DashAudio]::Set([float]$parts[1]) } }
+    if ($parts[0] -eq 'takt') { $script:takt = [math]::Max(500, [int]$parts[1]) }
+    elseif ($parts[0] -eq 'vol') { if ($hasAudio) { [DashAudio]::Set([float]$parts[1]) } }
     elseif ($parts[0] -eq 'volstep') { if ($hasAudio) { [DashAudio]::Set([DashAudio]::Get() + [float]$parts[1]) } }
     else {
       $s = PickSession
@@ -318,6 +320,8 @@ function RunCmd($cmd) {
   } catch { Log ("Befehl " + $cmd + ": " + $_) }
 }
 
+# So oft wird nach der Musik gesehen. DashOS stellt das ein: schnell nur, wenn man es auch sieht
+$takt = 3000
 $lastKey = ''
 $artTries = 0
 function Status() {
@@ -357,8 +361,9 @@ $nextParent = 0
 $quit = $false
 while (-not $quit) {
   $now = $sw.ElapsedMilliseconds
+  if ([DashIn]::Closed) { break }
   if ($now -ge $nextParent) {
-    $nextParent = $now + 1000
+    $nextParent = $now + 5000
     if ([DashIn]::Closed -or -not [DashIn]::Alive($ppid)) { Log 'DashOS ist weg – Mediensteuerung beendet sich'; break }
   }
   $cmds = [DashIn]::Drain()
@@ -377,10 +382,11 @@ while (-not $quit) {
   }
   if ($quit) { break }
   if ($did -or $sw.ElapsedMilliseconds -ge $nextStatus) {
-    $nextStatus = $sw.ElapsedMilliseconds + 1000
+    $nextStatus = $sw.ElapsedMilliseconds + $takt
     Status
   }
-  [void][DashIn]::Wait(200)
+  # schlafen, bis die nächste Runde fällig ist oder ein Befehl kommt
+  [void][DashIn]::Wait([int][math]::Max(50, [math]::Min(5000, $nextStatus - $sw.ElapsedMilliseconds)))
 }
 exit 0
 `;
