@@ -10,6 +10,7 @@
 <link rel="icon" href="img/icon.svg">
 <link rel="preload" href="font/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="studio.css">
 <script>document.documentElement.classList.add('js'); if (matchMedia('(prefers-reduced-motion: reduce)').matches || location.hash) document.documentElement.classList.add('nointro');</script>
 </head>
 <body>
@@ -28,7 +29,7 @@
 
 <header class="nav" id="nav">
   <a class="logo" href="#top"><svg width="19" height="22"><use href="#mark"/></svg>DashOS</a>
-  <nav aria-label="Seite"><a href="#alles">Funktionen</a><a href="#probier">Ausprobieren</a><a href="#neu">Neues</a><a href="#fragen">Fragen</a></nav>
+  <nav aria-label="Seite"><a href="#alles">Funktionen</a><a href="#probier">Ausprobieren</a><a href="#studio">Webseite bauen lassen</a><a href="#neu">Neues</a><a href="#fragen">Fragen</a></nav>
   <a class="btn small" href="#laden">Herunterladen</a>
 </header>
 
@@ -91,13 +92,45 @@
     <div class="cmp rv" id="cmp"><div class="cl" id="cA"></div><div class="cl" id="cB"></div><i class="grip" id="grip"></i><span class="tag l">Ohne</span><span class="tag r">Mit DashOS</span><input id="cr" type="range" min="0" max="100" value="62" aria-label="Vergleich verschieben"></div>
   </section>
 
-  <!-- 6 · Update -->
+  <!-- 6 · Wir bauen Ihre Webseite: eine kurze Cutscene, danach scrollt man selbst durch die Animationen -->
+  <div class="studio">
+  <section class="scene" id="studio" aria-label="Wir bauen Ihre Webseite"><div class="pin deep">
+    <svg class="lines" viewBox="-800 -500 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle r="300"/><circle r="520"/><path d="M-800 0H800M470-500V500"/></svg>
+    <h2 class="bt" id="bt1" data-t="Wir bauen|Ihre Webseite."></h2>
+    <div class="buehne3" aria-hidden="true">
+      <div class="bw" id="bw"><div class="bl" id="bleiste"><i></i><i></i><i></i><b>dashos</b></div>
+        <div class="ly l0"><svg class="lines" viewBox="-600 -375 1200 750"><circle r="230"/><circle r="390"/></svg></div>
+        <div class="ly l1"><svg viewBox="0 0 1200 190" preserveAspectRatio="none"><path fill="#cbe2f8" d="M0 60c200-60 400-60 600 0s400 60 600 0v130H0z"/><path fill="#7fa9dc" d="M0 100c200 50 400 50 600 0s400-50 600 0v90H0z"/><path fill="#1e2f52" d="M0 140c200-34 400-34 600 0s400 34 600 0v50H0z"/></svg></div>
+        <div class="ly l2"><i class="lt"><i id="blap"></i></i></div>
+        <div class="ly l3"><p><svg viewBox="104 88 296 336"><use href="#mark" x="104" y="88" width="296" height="336"/></svg>ashOS</p></div>
+        <div class="ly l4"><span>Dein ruhiger Browser für Windows.</span><b>Herunterladen</b></div>
+        <div class="ly l5"><u><b><svg viewBox="104 88 296 336"><use href="#mark" x="104" y="88" width="296" height="336"/></svg>DashOS</b><em>Funktionen</em><em>Neues</em><em>Fragen</em><s>Laden</s></u></div></div>
+    </div>
+    <p class="lab3" style="left:7%;top:24%">Eigene Schrift</p><p class="lab3" style="right:7%;top:31%">Eigene Bewegung</p><p class="lab3" style="left:9%;top:62%">Eigene Farben</p><p class="lab3" style="right:9%;top:67%">Kein Baukasten</p>
+    <i class="ki o" id="ko"></i><i class="ki u" id="ku"></i><p class="but" id="but"></p>
+  </div></section>
+  <section class="scene" id="s-satz"><div class="pin"><p id="ssatz">Davon können wir noch viel mehr. Kein Baukasten, keine Vorlage von der Stange. Jede Linie, jede Farbe und jede Bewegung entsteht nur für Sie.</p></div></section>
+  <section id="s-band" aria-label="Was wir können"><div class="bd"><div><span>Animationen</span><i></i><span>3D</span><i></i><span>Eigene Schriften</span><i></i></div></div><div class="bd"><div><span>Formulare</span><i></i><span>Shops</span><i></i><span>Galerien</span><i></i><span>Termine</span><i></i></div></div><div class="bd"><div><span>Für Computer</span><i></i><span>Für Handys</span><i></i><span>Für Sie</span><i></i></div></div></section>
+  <section class="scene" id="s-bew"><div class="pin"><h3 class="sw1" id="sbew" data-t="Bewegung."></h3><p class="sp1" id="sbewp">Buchstaben, Bilder, ganze Seiten: Alles kann leben.</p></div></section>
+  <section class="scene" id="s-fluss"><div class="pin deep"><canvas id="stropf" aria-hidden="true"></canvas><div class="mt"><h3 class="sw1" id="sfl" data-t="Flüssig."></h3><p class="sp1">Fassen Sie die Tropfen ruhig an.</p></div></div></section>
+  <section class="scene" id="s-tiefe"><div class="pin"><i class="stars"></i><div class="raum" aria-hidden="true"><i class="rg"></i><i class="rg"></i><i class="rg"></i><div id="s3d"></div></div><h3 class="nurv">3D</h3><p class="sp1" id="s3dp">Echte Tiefe, direkt im Browser.</p><i id="s3dw"></i></div></section>
+  <section class="scene" id="s-punkte"><div class="pin sky"><canvas id="spkt" aria-hidden="true"></canvas><h3 class="pw">Viele Ideen.</h3><h3 class="pw">Überall erreichbar.</h3><h3 class="pw">Auch auf dem Handy.</h3></div></section>
+  <section class="scene" id="s-stil"><div class="pin"><div class="stp s-ruhig"><div><h3>Ruhig.</h3><p>Viel Platz, klare Linien.</p></div><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="28"/></svg></div><div class="stp s-edel"><div><h3>Edel.</h3><p>Dunkel, fein, zurückhaltend.</p></div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 96 50 50 96 4 50Z"/><path d="M50 22 78 50 50 78 22 50Z"/></svg></div><div class="stp s-warm"><div><h3>Warm.</h3><p>Weich und zum Wohlfühlen.</p></div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4c30 0 46 18 46 44S76 96 48 96 4 78 4 50 20 4 50 4z"/></svg></div><div class="stp s-laut"><div><h3>Laut!</h3><p>Farbe, Kante, volle Kraft.</p></div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="m50 0 11 24 24-10-8 25 23 11-23 11 8 25-24-10-11 24-11-24-24 10 8-25L0 50l23-11-8-25 24 10z"/></svg></div><div class="stp s-nat"><div><h3>Natürlich.</h3><p>Ruhige Töne wie draußen.</p></div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 98C8 70 8 26 50 2c42 24 42 68 0 96zM50 98V20"/></svg></div><div class="stp s-frei"><div><h3>Oder ganz anders.</h3><p>Sie sagen uns, wie es sich anfühlen soll.</p></div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0C54 34 66 46 100 50 66 54 54 66 50 100 46 66 34 54 0 50 34 46 46 34 50 0Z"/></svg></div></div></section>
+  <section id="s-karten"><h2 class="huge rise" data-w>So geht das.</h2><div class="kp"><article class="kt k1"><div><h3>Sie erzählen.</h3><p>Unten im Antrag, ganz in Ruhe. Was soll die Webseite können, und wie soll sie wirken?</p></div><svg viewBox="0 0 400 130" aria-hidden="true"><path pathLength="1" d="M20 60c40-50 80-50 120 0s80 50 120 0 80-50 120 0"/></svg></article></div><div class="kp"><article class="kt k2"><div><h3>Wir entwerfen.</h3><p>Sie bekommen einen ersten Entwurf und den Preis. Erst wenn Sie Ja sagen, geht es richtig los.</p></div><svg viewBox="0 0 400 130" aria-hidden="true"><path pathLength="1" d="M30 100V30h150v70zM210 30h160M210 62h120M210 94h160"/></svg></article></div><div class="kp"><article class="kt k3"><div><h3>Sie sagen, was anders soll.</h3><p>Größer, ruhiger, bunter? Wir ändern, bis es passt.</p></div><svg viewBox="0 0 400 130" aria-hidden="true"><path pathLength="1" d="M40 90 300 30M300 30l-34-10M300 30l-20 28M60 40l250 60M60 40l32-8M60 40l18 28"/></svg></article></div><div class="kp"><article class="kt k4"><div><h3>Dann geht sie online.</h3><p>Auf Computer, Tablet und Handy. Wer die Adresse kennt, findet Sie.</p></div><svg viewBox="0 0 400 130" aria-hidden="true"><path pathLength="1" d="M200 10a55 55 0 1 1-.1 0M145 65h110M200 10c-40 34-40 76 0 110 40-34 40-76 0-110"/></svg></article></div></section>
+  <section id="s-dran"><h2 class="bt" id="bt3" data-t="Jetzt sind|Sie dran."></h2><svg viewBox="0 0 600 60" aria-hidden="true"><path id="sstrich" pathLength="1" d="M10 34c120-30 300-30 420-8s120 26 40 22S210 34 150 48"/></svg></section>
+  </div>
+  <section class="anfrage" id="anfrage"><h2 class="huge rise" data-w>Ihr Antrag.</h2><p class="sub rv">Ein paar Fragen, und wir wissen, was Sie brauchen. Die Anfrage kostet nichts, den Preis sagen wir Ihnen vorher.</p>
+    <div class="anr"><div class="vorn" aria-hidden="true"><div id="wzettel" class="wz l-blau"><i id="wform"></i><p>Ihr Wunschzettel</p><b id="wname">Ihre Webseite</b><ul id="wliste"></ul><small id="wleer">Was Sie auswählen, sammelt sich hier.</small></div></div>
+      <form id="antrag" novalidate><div class="kopf2"><div id="kbal" aria-hidden="true"></div><p id="knr"></p></div><div id="schritt"></div><p id="kmeld" role="alert" hidden></p><div class="knoe"><button type="button" class="btn zart" id="kzur">Zurück</button><button class="btn" id="kvor">Weiter</button></div></form></div>
+  </section>
+
+  <!-- 7 · Update -->
   <section class="scene upd" id="update"><div class="pin deep">
     <div class="ut"><h2 class="huge" id="uw">Updates?</h2><p id="us">Passieren einfach.</p></div>
     <div class="fill" id="fill" aria-hidden="true"><svg viewBox="104 88 296 336"><g clip-path="url(#mc)"><rect x="104" y="88" width="296" height="336" fill="rgba(255,255,255,.13)"/><g id="wv"><path d="M-300 262C-260 230-220 230-180 262S-100 294-60 262S20 230 60 262S140 294 180 262S260 230 300 262S380 294 420 262S500 230 540 262S620 294 660 262V900H-300Z" fill="#8fd4ff" opacity=".55" transform="translate(60 -14)"/><path d="M-300 262C-260 230-220 230-180 262S-100 294-60 262S20 230 60 262S140 294 180 262S260 230 300 262S380 294 420 262S500 230 540 262S620 294 660 262V900H-300Z" fill="#fff"/></g></g></svg><b id="up">0 %</b></div>
   </div></section>
 
-  <!-- 7 · Dock -->
+  <!-- 8 · Dock -->
   <section class="dock" id="dock">
     <h2 class="huge rise" data-w>Lust auf mehr?</h2><p class="sub rv">Am Anfang bekommst du nur den Browser, und dein Desktop bleibt, wie er ist. Das Mini-Dock am rechten Rand schaltest du dazu, wenn du es willst.</p>
     <div class="sw rv" role="radiogroup" aria-label="Umfang"><button type="button" role="radio" aria-checked="true" id="only">Nur Browser</button><button type="button" role="radio" aria-checked="false" id="more" tabindex="-1">Mit Dock</button><i></i></div>
@@ -105,13 +138,13 @@
       <div class="win" id="win"></div><canvas id="dk" width="400" height="920" role="img" aria-label="Das Mini-Dock mit Musiksteuerung"></canvas><div class="task"><i></i><i></i><i></i><i></i></div></div></div>
   </section>
 
-  <!-- 8 · Tasten -->
+  <!-- 9 · Tasten -->
   <section class="keysec" id="tasten">
     <h2 class="huge rise" data-w>Schnelle Finger.</h2><p class="sub rv">Wähl ein Kürzel aus oder drück es auf deiner echten Tastatur.</p>
     <div class="kwrap rv"><div class="kb" id="kb" aria-hidden="true"></div><div class="kl" id="kl"></div></div>
   </section>
 
-  <!-- 9 · Neues -->
+  <!-- 10 · Neues -->
   <section class="log" id="neu">
     <h2 class="huge rise" data-w>Jeden Tag neu.</h2><p class="sub rv">DashOS wächst schnell. Das waren die letzten großen Schritte.</p>
     <ol class="tl" id="tl"><i class="ln" id="ln"></i>
@@ -124,13 +157,13 @@
     </ol>
   </section>
 
-  <!-- 10 · Pläne -->
+  <!-- 11 · Pläne -->
   <section class="more" id="plan"><div class="tiles" id="tiles" aria-hidden="true"></div>
     <div class="plan"><h2 class="huge rise" data-w>Und dann?</h2>
       <ul><li class="rv"><h3>Webseiten online stellen</h3><p>Der Webseitenbauer ist noch eine Alpha. Später soll deine Seite von dort direkt ins Internet.</p></li><li class="rv"><h3>Netflix und Co.</h3><p>Damit auch Dienste mit Kopierschutz laufen.</p></li><li class="rv"><h3>Weniger Warnungen</h3><p>Windows soll DashOS beim Installieren nicht mehr für verdächtig halten.</p></li></ul>
       <p class="sub rv">Das ist geplant, aber noch nicht drin. Fehlt dir etwas?</p><a class="btn rv" href="https://github.com/Odin-App-Development/DashOS/issues/new">Idee schreiben</a></div></section>
 
-  <!-- 11 · Laden -->
+  <!-- 12 · Laden -->
   <section class="get" id="laden"><h2 class="huge rise" data-w>Hol es dir.</h2>
     <ol class="steps"><li class="rv"><b>1</b><h3>Herunterladen</h3><p>Ein Klick, und der Installer landet in deinem Download-Ordner.</p></li><li class="rv"><b>2</b><h3>Öffnen</h3><p>Windows kennt DashOS noch nicht und warnt vielleicht. Klick auf „Weitere Informationen“, dann auf „Trotzdem ausführen“.</p></li><li class="rv"><b>3</b><h3>Lossurfen</h3><p>Sag DashOS kurz, wie du heißt. Das war es schon.</p></li></ol>
     <div class="cta rv"><a class="btn" data-dl href="https://github.com/Odin-App-Development/DashOS/releases/latest">Für Windows herunterladen</a><span class="ver" data-ver>Kostenlos · Testphase</span></div>
@@ -148,7 +181,7 @@
     <details class="rv"><summary>Läuft es auch auf dem Mac oder Handy?</summary><p>Noch nicht. Im Moment gibt es DashOS nur für Windows 10 und 11.</p></details>
   </section>
 
-  <!-- 12 · Ende: das Wort steigt aus dem Wasser -->
+  <!-- 13 · Ende: das Wort steigt aus dem Wasser -->
   <section class="scene end" id="end"><div class="pin sky">
     <div class="ew" id="ew"><p class="ei">Das ist</p><p class="wm" aria-label="DashOS"><svg viewBox="104 88 296 336" aria-hidden="true"><use href="#mark" x="104" y="88" width="296" height="336"/></svg><span aria-hidden="true">ashOS</span></p></div>
     <div class="sea" id="sea" aria-hidden="true"><i class="w1"></i><i class="w2"></i><i class="w3"></i></div>
@@ -162,5 +195,6 @@
 </main>
 <script src="mock.js"></script>
 <script src="site.js"></script>
+<script src="studio.js"></script>
 </body>
 </html>
