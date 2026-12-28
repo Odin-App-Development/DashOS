@@ -10,6 +10,7 @@
 <link rel="icon" href="img/icon.svg">
 <link rel="preload" href="font/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="studio.css">
 <script>document.documentElement.classList.add('js'); if (matchMedia('(prefers-reduced-motion: reduce)').matches || location.hash) document.documentElement.classList.add('nointro');</script>
 </head>
 <body>
@@ -28,7 +29,7 @@
 
 <header class="nav" id="nav">
   <a class="logo" href="#top"><svg width="19" height="22"><use href="#mark"/></svg>DashOS</a>
-  <nav aria-label="Seite"><a href="#alles">Funktionen</a><a href="#probier">Ausprobieren</a><a href="#neu">Neues</a><a href="#fragen">Fragen</a></nav>
+  <nav aria-label="Seite"><a href="#alles">Funktionen</a><a href="#probier">Ausprobieren</a><a href="#s-dienste">Dienste</a><a href="#studio">Webseiten</a><a href="#neu">Neues</a><a href="#fragen">Fragen</a></nav>
   <a class="btn small" href="#laden">Herunterladen</a>
 </header>
 
@@ -91,13 +92,45 @@
     <div class="cmp rv" id="cmp"><div class="cl" id="cA"></div><div class="cl" id="cB"></div><i class="grip" id="grip"></i><span class="tag l">Ohne</span><span class="tag r">Mit DashOS</span><input id="cr" type="range" min="0" max="100" value="62" aria-label="Vergleich verschieben"></div>
   </section>
 
-  <!-- 6 · Update -->
+  <!-- 6 · Die Dienste: jeder taucht aus dem Meer auf, der größte bekommt danach seinen eigenen Bereich -->
+  <section class="scene" id="s-dienste" aria-label="DashOS-Dienste"><div class="pin sky"><svg class="lines" viewBox="-800 -500 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle r="300"/><circle r="520"/></svg>
+    <div class="dv ti"><h2 class="dw" data-t="Dienste."></h2><p>Mehr als ein Browser: Das alles ist in DashOS schon drin.</p></div><div class="dv"><svg viewBox="0 0 400 360" aria-hidden="true"><path pathLength="1" d="M90 120h220v150H90zM90 124l110 86 110-86"/></svg><h3 class="dw" data-t="Postfach."></h3><p>Alle deine Mails in DashOS. Dazu Wegwerf-Adressen für alles, wo du deine echte nicht zeigen willst.</p></div><div class="dv"><svg viewBox="0 0 400 360" aria-hidden="true"><path pathLength="1" d="M120 70h160v240H120zM150 122l10 10 18-20M196 122h56M150 188l10 10 18-20M196 188h56M150 254l10 10 18-20M196 254h40"/></svg><h3 class="dw" data-t="Forms."></h3><p>Umfrage oder Anmeldung bauen, Link verschicken und zusehen, wie die Antworten reinkommen.</p></div><div class="dv"><svg viewBox="0 0 400 360" aria-hidden="true"><path pathLength="1" d="M70 90h260v200H70zM70 134h260M94 112h.1M114 112h.1M134 112h.1M104 172h90M104 200h70M222 166h76v88h-76z"/></svg><h3 class="dw" data-t="Pages."></h3><p>Deine eigene Webseite, gebaut im Webseitenbauer und mit einem Klick im Internet.</p></div><div class="dv"><svg viewBox="0 0 400 360" aria-hidden="true"><path pathLength="1" d="M80 130h170a20 20 0 0 1 20 20v100a20 20 0 0 1-20 20H80a20 20 0 0 1-20-20V150a20 20 0 0 1 20-20zM270 180l70-40v120l-70-40"/></svg><h3 class="dw" data-t="Meet."></h3><p>Videoanrufe mit einem Link. Bild und Ton gehen verschlüsselt direkt von Gerät zu Gerät.</p></div><div class="dv"><svg viewBox="0 0 400 360" aria-hidden="true"><path pathLength="1" d="M120 180h160v120H120zM150 180v-40a50 50 0 0 1 100 0v40M200 226v34"/></svg><h3 class="dw" data-t="Konto."></h3><p>Deine Lesezeichen auf jedem PC. Verschlüsselt, sodass nicht mal wir sie lesen können.</p></div><div class="dv ti"><h3 class="dw" data-t="Und der größte:"></h3><p>Den machen wir für Sie.</p></div>
+    <canvas id="vmeer" class="mr" aria-hidden="true"></canvas></div></section>
+
+  <!-- 7 · Wir bauen Ihre Webseite: eine kurze Cutscene, danach scrollt man selbst durch die Animationen -->
+  <div class="studio">
+  <section class="scene" id="studio" aria-label="Wir bauen Ihre Webseite"><div class="pin deep">
+    <svg class="lines" viewBox="-800 -500 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle r="300"/><circle r="520"/><path d="M-800 0H800M470-500V500"/></svg>
+    <h2 class="nurv">Wir bauen Ihre Webseite.</h2><div class="sky" id="shell"></div><canvas id="smeer" aria-hidden="true"></canvas>
+    <div class="buehne3" aria-hidden="true">
+      <div class="bw" id="bw"><div class="bl" id="bleiste"><i></i><i></i><i></i><b>dashos</b></div>
+        <div class="ly l0"><svg class="lines" viewBox="-600 -375 1200 750"><circle r="230"/><circle r="390"/></svg></div>
+        <div class="ly l1"><svg viewBox="0 0 1200 190" preserveAspectRatio="none"><path fill="#cbe2f8" d="M0 60c200-60 400-60 600 0s400 60 600 0v130H0z"/><path fill="#7fa9dc" d="M0 100c200 50 400 50 600 0s400-50 600 0v90H0z"/><path fill="#1e2f52" d="M0 140c200-34 400-34 600 0s400 34 600 0v50H0z"/></svg></div>
+        <div class="ly l2"><i class="lt"><i id="blap"></i></i></div>
+        <div class="ly l3"><p><svg viewBox="104 88 296 336"><use href="#mark" x="104" y="88" width="296" height="336"/></svg>ashOS</p></div>
+        <div class="ly l4"><span>Dein ruhiger Browser für Windows.</span><b>Herunterladen</b></div>
+        <div class="ly l5"><u><b><svg viewBox="104 88 296 336"><use href="#mark" x="104" y="88" width="296" height="336"/></svg>DashOS</b><em>Funktionen</em><em>Neues</em><em>Fragen</em><s>Laden</s></u></div></div>
+    </div>
+    <p class="lab3" style="left:7%;top:24%">Eigene Schrift</p><p class="lab3" style="right:7%;top:31%">Eigene Bewegung</p><p class="lab3" style="left:9%;top:62%">Eigene Farben</p><p class="lab3" style="right:9%;top:67%">Kein Baukasten</p>
+    <i class="ki o" id="ko"></i><i class="ki u" id="ku"></i><p class="but" id="but"></p>
+  </div></section>
+  <section class="scene" id="s-satz"><div class="pin"><p id="ssatz">Davon können wir noch viel mehr. Kein Baukasten, keine Vorlage von der Stange. Jede Linie, jede Farbe und jede Bewegung entsteht nur für Sie.</p><div class="dawn" id="dawn1"></div></div></section>
+  <section class="scene" id="s-bew"><div class="pin"><h3 class="sw1" id="sbew" data-t="Bewegung."></h3><p class="sp1" id="sbewp">Buchstaben, Bilder, ganze Seiten: Alles kann leben.</p><canvas id="bmeer" class="mr" aria-hidden="true"></canvas></div></section>
+  <section class="scene" id="s-fluss"><div class="pin deep"><canvas id="stropf" aria-hidden="true"></canvas><div class="mt"><h3 class="sw1" id="sfl" data-t="Flüssig."></h3><p class="sp1">Fassen Sie die Tropfen ruhig an.</p></div><i id="sfn"></i></div></section>
+  <section class="scene" id="s-tiefe"><div class="pin"><i class="stars"></i><div class="raum" aria-hidden="true"><i class="rg"></i><i class="rg"></i><i class="rg"></i><div id="s3d"></div></div><h3 class="nurv">3D</h3><p class="sp1" id="s3dp">Echte Tiefe, direkt im Browser.</p><i id="s3dw"></i></div></section>
+  <section class="scene" id="s-punkte"><div class="pin sky"><canvas id="spkt" aria-hidden="true"></canvas><h3 class="pw">Viele Ideen.</h3><h3 class="pw">Überall erreichbar.</h3><h3 class="pw">Auch auf dem Handy.</h3><canvas id="pmeer" class="mr" aria-hidden="true"></canvas></div></section>
+  <section class="scene fly" id="s-weg" aria-label="So geht das"><div class="pin"><div id="wblub" aria-hidden="true"></div>
+    <p class="fw">Sie erzählen.</p><p class="fw">Wir entwerfen.</p><p class="fw">Sie sagen, was<br>anders soll.</p><p class="fw">Dann geht<br>sie online.</p>
+    <div class="dawn" id="dawn2"></div></div></section>
+  <section class="scene" id="s-dran"><div class="pin sky"><h2 class="bt" id="bt3" data-t="Jetzt sind|Sie dran."></h2><canvas id="dmeer" class="mr" aria-hidden="true"></canvas><div class="boje"><button type="button" class="btn" id="bknopf" data-antrag>Webseite anfragen</button></div><p>Kostet nichts. Den Preis sagen wir Ihnen vorher.</p></div></section>
+  </div>
+  <!-- 7 · Update -->
   <section class="scene upd" id="update"><div class="pin deep">
     <div class="ut"><h2 class="huge" id="uw">Updates?</h2><p id="us">Passieren einfach.</p></div>
     <div class="fill" id="fill" aria-hidden="true"><svg viewBox="104 88 296 336"><g clip-path="url(#mc)"><rect x="104" y="88" width="296" height="336" fill="rgba(255,255,255,.13)"/><g id="wv"><path d="M-300 262C-260 230-220 230-180 262S-100 294-60 262S20 230 60 262S140 294 180 262S260 230 300 262S380 294 420 262S500 230 540 262S620 294 660 262V900H-300Z" fill="#8fd4ff" opacity=".55" transform="translate(60 -14)"/><path d="M-300 262C-260 230-220 230-180 262S-100 294-60 262S20 230 60 262S140 294 180 262S260 230 300 262S380 294 420 262S500 230 540 262S620 294 660 262V900H-300Z" fill="#fff"/></g></g></svg><b id="up">0 %</b></div>
   </div></section>
 
-  <!-- 7 · Dock -->
+  <!-- 8 · Dock -->
   <section class="dock" id="dock">
     <h2 class="huge rise" data-w>Lust auf mehr?</h2><p class="sub rv">Am Anfang bekommst du nur den Browser, und dein Desktop bleibt, wie er ist. Das Mini-Dock am rechten Rand schaltest du dazu, wenn du es willst.</p>
     <div class="sw rv" role="radiogroup" aria-label="Umfang"><button type="button" role="radio" aria-checked="true" id="only">Nur Browser</button><button type="button" role="radio" aria-checked="false" id="more" tabindex="-1">Mit Dock</button><i></i></div>
@@ -105,16 +138,18 @@
       <div class="win" id="win"></div><canvas id="dk" width="400" height="920" role="img" aria-label="Das Mini-Dock mit Musiksteuerung"></canvas><div class="task"><i></i><i></i><i></i><i></i></div></div></div>
   </section>
 
-  <!-- 8 · Tasten -->
+  <!-- 9 · Tasten -->
   <section class="keysec" id="tasten">
     <h2 class="huge rise" data-w>Schnelle Finger.</h2><p class="sub rv">Wähl ein Kürzel aus oder drück es auf deiner echten Tastatur.</p>
     <div class="kwrap rv"><div class="kb" id="kb" aria-hidden="true"></div><div class="kl" id="kl"></div></div>
   </section>
 
-  <!-- 9 · Neues -->
+  <!-- 10 · Neues -->
   <section class="log" id="neu">
     <h2 class="huge rise" data-w>Jeden Tag neu.</h2><p class="sub rv">DashOS wächst schnell. Das waren die letzten großen Schritte.</p>
     <ol class="tl" id="tl"><i class="ln" id="ln"></i>
+      <li class="rv"><b>1.1</b><div><h3>Neuer Look</h3><p>Der ganze Browser im Introducing-Stil, Räume, geteilte Ansicht, Bibliothek, Lesestapel und ein Film zu jedem Update.</p><time>27. Dezember 2026</time></div></li>
+      <li class="rv"><b>1.0</b><div><h3>Die Dienste sind da</h3><p>Postfach, Forms, Pages, Meet und ein eigenes Konto, alles direkt im Browser.</p><time>27. Dezember 2026</time></div></li>
       <li class="rv"><b>0.12</b><div><h3>Das große Update</h3><p>Tab-Gruppen, ein ganz neues Dashboard, ein kleines Dashboard in jedem neuen Tab, ein Speedtest und der Webseitenbauer als Alpha. Suchen gehen jetzt viel schneller auf.</p><time>23. Dezember 2026</time></div></li>
       <li class="rv"><b>0.11</b><div><h3>Alles in Blau</h3><p>Das Dashboard trägt jetzt denselben Look wie der neue Tab.</p><time>23. Dezember 2026</time></div></li>
       <li class="rv"><b>0.10</b><div><h3>Inkognito und Introducing</h3><p>Privat surfen, ein eigenes Intro, eine neue Startseite für Tabs und eine Animation beim Suchen. DashOS startet jetzt nur als Browser, das Dock ist ein Extra.</p><time>22. Dezember 2026</time></div></li>
@@ -124,13 +159,13 @@
     </ol>
   </section>
 
-  <!-- 10 · Pläne -->
+  <!-- 11 · Pläne -->
   <section class="more" id="plan"><div class="tiles" id="tiles" aria-hidden="true"></div>
     <div class="plan"><h2 class="huge rise" data-w>Und dann?</h2>
-      <ul><li class="rv"><h3>Webseiten online stellen</h3><p>Der Webseitenbauer ist noch eine Alpha. Später soll deine Seite von dort direkt ins Internet.</p></li><li class="rv"><h3>Netflix und Co.</h3><p>Damit auch Dienste mit Kopierschutz laufen.</p></li><li class="rv"><h3>Weniger Warnungen</h3><p>Windows soll DashOS beim Installieren nicht mehr für verdächtig halten.</p></li></ul>
+      <ul><li class="rv"><h3>Mehr Speicher für dich</h3><p>Eine eigene Cloud für Dateien, direkt in DashOS.</p></li><li class="rv"><h3>Netflix und Co.</h3><p>Damit auch Dienste mit Kopierschutz laufen.</p></li><li class="rv"><h3>Weniger Warnungen</h3><p>Windows soll DashOS beim Installieren nicht mehr für verdächtig halten.</p></li></ul>
       <p class="sub rv">Das ist geplant, aber noch nicht drin. Fehlt dir etwas?</p><a class="btn rv" href="https://github.com/Odin-App-Development/DashOS/issues/new">Idee schreiben</a></div></section>
 
-  <!-- 11 · Laden -->
+  <!-- 12 · Laden -->
   <section class="get" id="laden"><h2 class="huge rise" data-w>Hol es dir.</h2>
     <ol class="steps"><li class="rv"><b>1</b><h3>Herunterladen</h3><p>Ein Klick, und der Installer landet in deinem Download-Ordner.</p></li><li class="rv"><b>2</b><h3>Öffnen</h3><p>Windows kennt DashOS noch nicht und warnt vielleicht. Klick auf „Weitere Informationen“, dann auf „Trotzdem ausführen“.</p></li><li class="rv"><b>3</b><h3>Lossurfen</h3><p>Sag DashOS kurz, wie du heißt. Das war es schon.</p></li></ol>
     <div class="cta rv"><a class="btn" data-dl href="https://github.com/Odin-App-Development/DashOS/releases/latest">Für Windows herunterladen</a><span class="ver" data-ver>Kostenlos · Testphase</span></div>
@@ -144,11 +179,11 @@
     <details class="rv"><summary>Verändert DashOS meinen Desktop?</summary><p>Nein. Am Anfang bekommst du nur den Browser. Dock und Taskleiste schaltest du selbst in den Einstellungen ein, wenn du sie möchtest.</p></details>
     <details class="rv"><summary>Ein YouTube-Video startet nicht. Was tun?</summary><p>YouTube hält Videos oft an, wenn ein Werbeblocker läuft. DashOS fragt dich deshalb auf YouTube, ob es ihn dort ausschalten soll. Später änderst du das über das Schild in der Adressleiste.</p></details>
     <details class="rv"><summary>Brauche ich ein Claude-Konto?</summary><p>Zum Surfen nicht. Für die Claude-Seitenleiste meldest du dich mit deinem eigenen Konto an. Die Sofort-Antworten brauchen einen eigenen API-Schlüssel.</p></details>
-    <details class="rv"><summary>Welche Daten sammelt ihr?</summary><p>Keine. Verlauf, Lesezeichen und Notizen bleiben auf deinem Computer. Alles Genaue steht in der <a href="datenschutz.html">Datenschutzerklärung</a>.</p></details>
+    <details class="rv"><summary>Welche Daten sammelt ihr?</summary><p>Beim Surfen keine. Verlauf, Lesezeichen und Notizen bleiben auf deinem Computer. Nur wenn du einen DashOS-Dienst nutzt oder eine Webseite anfragst, speichern wir, was dafür nötig ist. Alles Genaue steht in der <a href="datenschutz.html">Datenschutzerklärung</a>.</p></details>
     <details class="rv"><summary>Läuft es auch auf dem Mac oder Handy?</summary><p>Noch nicht. Im Moment gibt es DashOS nur für Windows 10 und 11.</p></details>
   </section>
 
-  <!-- 12 · Ende: das Wort steigt aus dem Wasser -->
+  <!-- 13 · Ende: das Wort steigt aus dem Wasser -->
   <section class="scene end" id="end"><div class="pin sky">
     <div class="ew" id="ew"><p class="ei">Das ist</p><p class="wm" aria-label="DashOS"><svg viewBox="104 88 296 336" aria-hidden="true"><use href="#mark" x="104" y="88" width="296" height="336"/></svg><span aria-hidden="true">ashOS</span></p></div>
     <div class="sea" id="sea" aria-hidden="true"><i class="w1"></i><i class="w2"></i><i class="w3"></i></div>
@@ -160,7 +195,12 @@
       <footer><a href="https://github.com/Odin-App-Development/DashOS">Code auf GitHub</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="cookies.html">Cookies</a><a href="nutzungsbedingungen.html">Nutzungsbedingungen</a><a href="lizenzen.html">Lizenzen</a><span>DashOS ist ein eigenes Projekt und gehört nicht zu Anthropic, Google oder Microsoft.</span></footer></div>
   </div></section>
 </main>
+<dialog id="anfrage" class="antragv" aria-label="Webseite anfragen" data-l="blau" style="--g:#1f3259;--i:#fff;--b:#4c8bff;--c:#7fe3ff;--p:#fff;--t:#1e2f52"><i class="guss l-blau"></i><i id="wform"></i>
+  <div class="koben"><div id="kbal" role="img"></div><button type="button" id="kx" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <form id="antrag" novalidate><div id="schritt"></div><p id="kmeld" role="alert" hidden></p><div class="knoe"><button class="btn" id="kvor">Weiter</button><button type="button" class="btn zart" id="kzur">Zurück</button></div></form><i id="kblau"></i><canvas id="kmeer" aria-hidden="true"></canvas>
+</dialog>
 <script src="mock.js"></script>
 <script src="site.js"></script>
+<script src="studio.js"></script>
 </body>
 </html>

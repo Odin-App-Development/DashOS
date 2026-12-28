@@ -197,6 +197,7 @@ function intro() {
   const skip = () => finish(true); setTimeout(() => ['pointerdown', 'wheel', 'keydown', 'touchmove'].forEach((e) => { if (!dead) addEventListener(e, skip, { passive: true }); }), 350);
   r = requestAnimationFrame(frame);
 }
+window.Fahrt = { scene, set, vis, cls, txt, seg, kf, io3, soft, cl, calm, measure, groesse: () => [W, H] }; // für studio.js
 addEventListener('resize', measure); measure(); new ResizeObserver(() => measure()).observe($('fragen'));
 if (R.classList.contains('nointro')) { bornAt = performance.now(); loop(); } else Promise.race([document.fonts.load('560 100px Inter'), new Promise((r) => setTimeout(r, 900))]).then(() => { measure(); intro(); });
 document.fonts.ready.then(measure);

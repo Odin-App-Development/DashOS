@@ -27,7 +27,7 @@ svg { display: block; } .s { width: 16px; height: 16px; fill: none; stroke: curr
 .nav { position: fixed; z-index: 50; top: 14px; left: 50%; width: min(900px, calc(100% - 28px)); height: 60px; margin-left: calc(min(900px, 100% - 28px) / -2); padding: 0 9px 0 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-radius: 30px; background: linear-gradient(165deg, rgba(250,253,255,.96), rgba(224,238,251,.95)); box-shadow: 0 16px 40px -14px rgba(20,40,80,.38), inset 0 0 0 1.5px rgba(255,255,255,.9); transition: opacity .7s, transform .9s var(--out); }
 .nav.up { transform: translateY(-90px); }
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; letter-spacing: -.03em; text-decoration: none; color: var(--navy); }
-.nav nav { display: flex; gap: 2px; } .nav nav a { padding: 10px 14px; border-radius: 18px; text-decoration: none; font-size: 15px; font-weight: 500; color: var(--muted); transition: background .2s, color .2s; } .nav nav a:hover { background: rgba(41,67,118,.08); color: var(--ink); }
+.nav nav { display: flex; gap: 2px; } .nav nav a { white-space: nowrap; padding: 10px 14px; border-radius: 18px; text-decoration: none; font-size: 15px; font-weight: 500; color: var(--muted); transition: background .2s, color .2s; } .nav nav a:hover { background: rgba(41,67,118,.08); color: var(--ink); }
 
 /* Szenen */
 .scene { position: relative; } .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; contain: paint; }
