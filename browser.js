@@ -1425,6 +1425,8 @@ function createBrowser(d) {
     clearTimeout(stateT);
     try { if (blocker) blocker.disableBlockingInSession(web); } catch (e) { /* war aus */ }
     tabs.forEach((t) => { try { if (t.view) t.view.webContents.close(); } catch (e) { /* schon weg */ } });
+    // Alles andere, was am Fenster hing, auch wirklich freigeben
+    for (const v of [pop, hint, claude, introView, altView, drop, ...tabs.map((t) => t.alt)]) try { if (v && !v.webContents.isDestroyed()) v.webContents.close(); } catch (e) { /* schon weg */ }
     log('Browser-Fenster geschlossen');
   });
 
