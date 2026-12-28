@@ -35,7 +35,7 @@ document.addEventListener('animationend', (e) => {
 });
 function playIntro() {
   const a = $('app');
-  a.classList.remove('closing', 'play');
+  a.classList.remove('closing', 'play'); Meer.seite(activePage(), activePage() !== 'home'); Meer.steig();
   if (reduceMotion.matches) { $$('.reveal').forEach((el) => el.classList.remove('reveal')); return; }
   markReveal();
   void a.offsetWidth;
@@ -62,7 +62,6 @@ api.on('dash:opened', (page) => {
 
 /* ---------- Maus-Licht: ein Update pro Frame, nur die Karte unter dem Zeiger ---------- */
 let ptr = null, ptrRaf = 0, lastLit = null;
-const blob = $('cursorBlob');
 document.addEventListener('pointermove', (e) => {
   ptr = e;
   if (!ptrRaf) ptrRaf = requestAnimationFrame(pointerFrame);
@@ -78,26 +77,8 @@ function pointerFrame() {
     c.style.setProperty('--my', e.clientY - r.top + 'px');
   }
   lastLit = c;
-  // .bg beginnt bei -15 % → Versatz einrechnen
-  blob.style.transform = `translate3d(${e.clientX + innerWidth * 0.15}px, ${e.clientY + innerHeight * 0.15}px, 0) translate(-50%, -50%)`;
 }
 
-/* ---------- Weihnachten: ganz leiser Schnee ---------- */
-let snow = null;
-function makeSnow() {
-  if (snow || reduceMotion.matches || new Date().getMonth() !== 11) return;
-  snow = document.createElement('div');
-  snow.className = 'snow';
-  for (let i = 0; i < 18; i++) {
-    const f = document.createElement('i');
-    const size = 3 + Math.random() * 4;
-    f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;animation-duration:${14 + Math.random() * 16}s;animation-delay:${-Math.random() * 30}s;--dx:${(Math.random() - .5) * 80}px`;
-    snow.appendChild(f);
-  }
-  document.body.insertBefore(snow, $('app'));
-}
-makeSnow();
-reduceMotion.addEventListener('change', () => { if (reduceMotion.matches && snow) { snow.remove(); snow = null; } else makeSnow(); });
 
 /* ---------- Sichtbarkeit: Arbeit stoppen, wenn niemand hinschaut ---------- */
 document.addEventListener('visibilitychange', () => {
@@ -118,8 +99,8 @@ function goTo(page) {
   const alt = document.querySelector('.page.active'), neu = document.querySelector(`.page[data-page="${page}"]`); if (!neu) return;
   $$('.reiter button').forEach((b) => { if (b.dataset.seite === page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); pille();
   if (alt === neu) return;
-  $$('.page').forEach((p) => { p.classList.toggle('active', p === neu); p.inert = p !== neu; }); neu.scrollTop = 0;
-  if (!(document.documentElement.classList.contains('snap') || reduceMotion.matches || document.hidden)) { const d = NAV_REIHE.indexOf(page) > NAV_REIHE.indexOf(alt.dataset.page) ? 26 : -26; neu.animate([{ opacity: 0, transform: `translateX(${d}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
+  $$('.page').forEach((p) => { p.classList.toggle('active', p === neu); p.inert = p !== neu; }); neu.scrollTop = 0; const snap = document.documentElement.classList.contains('snap'); Meer.seite(page, snap || document.hidden); if (page === 'home') Meer.steig();
+  if (!(document.documentElement.classList.contains('snap') || reduceMotion.matches || document.hidden)) { const taucht = alt.dataset.page === 'home', d = NAV_REIHE.indexOf(page) > NAV_REIHE.indexOf(alt.dataset.page) ? 40 : -40; if (page !== 'home') neu.animate([{ opacity: 0, transform: taucht ? 'translateY(90px)' : `translateX(${d}px)` }, { opacity: 1, transform: 'none' }], { duration: taucht ? 620 : 320, delay: taucht ? 330 : 0, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }); }
   applyWideMusic(); updateLyricsEngine(); devPoll(); if (page === 'pc') { showSys(lastSys, true); redrawSparks(); }
   if (page === 'music') requestAnimationFrame(() => lx.layout());
 }
@@ -523,10 +504,10 @@ function spark(id, data, max) {
   x.beginPath(); x.moveTo(pts[0][0], h); path();
   x.lineTo(pts[pts.length - 1][0], h); x.closePath();
   const g = x.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, 'rgba(47,107,255,.26)'); g.addColorStop(1, 'rgba(47,107,255,0)');
+  g.addColorStop(0, 'rgba(95,160,255,.5)'); g.addColorStop(1, 'rgba(47,107,255,.04)');
   x.fillStyle = g; x.fill();
   x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); path();
-  x.strokeStyle = '#2f6bff'; x.lineWidth = 2.5 * dp; x.lineJoin = 'round'; x.stroke();
+  x.strokeStyle = '#8fd4ff'; x.lineWidth = 3 * dp; x.lineJoin = 'round'; x.stroke();
 }
 function redrawSparks() {
   requestAnimationFrame(() => { spark('sparkCpu', hist.cpu, 100); spark('sparkRam', hist.ram, 100); spark('sparkNet', hist.net); });
