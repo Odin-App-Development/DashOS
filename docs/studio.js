@@ -14,6 +14,7 @@ const teile = (h) => { const t = h.dataset.t; h.setAttribute('aria-label', t.rep
 const hoch = (l, k, H) => l.forEach((x, i) => { const q = io3(k * 1.9 - i / l.length * .9); set(x, 'transform', `translate3d(0,${((1 - q) * H * .5).toFixed(1)}px,0) rotate(${((1 - q) * (i % 2 ? 13 : -13)).toFixed(2)}deg)`); set(x, 'opacity', cl(q * 3).toFixed(2)); });
 const wurf = (i, n) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }; // immer gleicher „Zufall“
 
+const aus4 = (x) => 1 - Math.pow(1 - cl(x), 4);
 /* ---------- Unser Meer: dieselben vier Wellen wie im „Introducing“. Bewegt sich nur, solange man Wasser sieht ---------- */
 const SCHICHT = [[-54, '#a9cdec', .9, .85], [-26, '#5f93d8', 1.7, .85], [0, '#2f6bff', 0, 1], [30, '#1e2f52', 2.6, 1]];
 function Meer(cv, o = {}) { const g = cv.getContext('2d'); let raf = 0, da = false, W = 0, H = 0; const m = { g, lv: 1e4, A: 14, sp: 1, laeuft: true };
@@ -24,8 +25,15 @@ function Meer(cv, o = {}) { const g = cv.getContext('2d'); let raf = 0, da = fal
     if (da && !calm && m.laeuft && (o.immer || m.lv - 80 * m.sp < H + 60 && m.lv + (30 * m.sp + m.A * 1.6) > 0)) raf = requestAnimationFrame(mal); };
   m.los = () => { if (!raf) raf = requestAnimationFrame(mal); }; m.auf = (lv, A, sp) => { m.lv = lv; m.A = A; m.sp = sp; m.los(); }; new IntersectionObserver((e) => { da = e[0].isIntersecting; if (da) m.los(); }).observe(cv); return m; }
 
+/* ---------- Dienste: jedes Wort taucht auf, steht kurz auf dem Wasser und sinkt wieder ---------- */
+const dvs = $$('#s-dienste .dv').map((e) => ({ e, l: teile(e.querySelector('.dw')), p: e.querySelector('p'), s: e.querySelector('path'), g: e.querySelector('svg') })), vm = Meer($('vmeer'));
+scene('s-dienste', (p) => { const [, H] = groesse(), n = dvs.length, x = p * n, dr = Math.abs(x - Math.round(x)) , welle = Math.max(0, 1 - dr * 5) * (x > .5 && x < n - .5 ? 1 : 0), weg = soft(seg(p, .95, 1)), her = 1 - io3(seg(p, 0, .05));
+  vm.auf(H * (.68 + .5 * weg + .5 * her) - welle * H * .05, 13 + 30 * welle, 1.1);
+  dvs.forEach((d, i) => { const t = x - i, on = t > -.12 && t < 1.12; vis(d.e, on); if (!on) return; const rein = seg(t, i ? -.05 : 0, .4), raus = i < n - 1 ? seg(t, .74, 1.05) : 0; d.l.forEach((c, k) => { const a = aus4(rein * 1.8 - k / d.l.length * .8), z = cl(raus * 1.7 - (k * 5 % d.l.length) / d.l.length * .7), y = (1 - a) * H * .6 + z * z * H * .6; set(c, 'transform', `translate3d(0,${y.toFixed(1)}px,0) rotate(${(((1 - a) * 13 + z * 22) * (k % 2 ? 1 : -1)).toFixed(2)}deg)`); });
+    const q = Math.min(seg(t, .16, .4), 1 - seg(t, .72, .9)); set(d.p, 'opacity', q.toFixed(3)); set(d.p, 'transform', `translate3d(0,${((1 - q) * 34).toFixed(1)}px,0)`); if (d.s) { set(d.s, 'strokeDashoffset', (1 - soft(seg(t, .06, .55))).toFixed(4)); set(d.g, 'opacity', (seg(t, .05, .12) * (1 - seg(t, .76, .95))).toFixed(3)); set(d.g, 'transform', `translate3d(-50%,${(-t * H * .05).toFixed(1)}px,0) rotate(${((t - .5) * 7).toFixed(2)}deg)`); } }); });
+
 /* ---------- 0 · Wie im Introducing: Linie, Meer, das Wort steigt auf, das Wasser bringt das nächste ---------- */
-let iq = 0; const aus4 = (x) => 1 - Math.pow(1 - cl(x), 4), FT = "'Inter', system-ui, sans-serif";
+let iq = 0; const FT = "'Inter', system-ui, sans-serif";
 const zeile = (m, w, k, farbe, dy = 0) => { const g = m.g; let fs = Math.min(m.H * .3, 230); g.font = `660 ${fs}px ${FT}`; g.letterSpacing = '0px'; const b = g.measureText(w).width - fs * .055 * w.length; fs *= Math.min(1, m.W * .9 / b); g.font = `660 ${fs}px ${FT}`; g.fillStyle = farbe; g.textBaseline = 'alphabetic'; const xs = []; let br = 0; for (let i = 0; i < w.length; i++) { xs.push(br); br = g.measureText(w.slice(0, i + 1)).width - fs * .055 * (i + 1); } for (let i = 0; i < w.length; i++) { const q = aus4(k * 2 - i / w.length); if (q > 0) g.fillText(w[i], m.W / 2 - br / 2 + xs[i], m.H * .56 - fs * .1 + dy + (1 - q) * fs * 1.25); } };
 const im = Meer($('smeer'), { immer: 0, vor: (m, t) => { const g = m.g, k = seg(iq, .07, .36), up = seg(iq, .42, .74); if (up >= 1) return; g.save(); m.pfad(t, 2, true); g.clip(); zeile(m, 'Wir bauen', k, '#14161b'); g.restore();
     const wt = (m.W / 2 + 20) * aus4(seg(iq, 0, .14)); if (up < .5 && wt > 1) { g.save(); m.pfad(t, 2); g.clip(); g.globalAlpha = .15 * k * (1 - up * 2); g.translate(0, 1.12 * m.H); g.scale(1, -1); zeile(m, 'Wir bauen', k, '#294376'); g.restore(); g.beginPath(); for (let x = m.W / 2 - wt; x <= m.W / 2 + wt; x += 8) g.lineTo(x, m.y(x, t, 2)); g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = '#2f6bff'; g.globalAlpha = 1 - up * 2; g.stroke(); g.globalAlpha = 1; } },
