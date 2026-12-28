@@ -1,7 +1,7 @@
 // DashOS – Ausbau: Vorschaubilder, Räume, geteilte Ansicht, Cookie-Banner, dunkle Seiten, Tempo und Lautstärke, Wächter, Röntgenblick, Lesestapel, Fundstücke, Timer
 const { Notification } = require('electron');
 const crypto = require('crypto');
-const { antwort } = require('./antwort.js');
+const { antwort } = require('./antwort.js'), google = require('./google.js');
 const WELTEN = ['tiefsee'];
 const RAUMFARBEN = ['#2f6bff', '#3cc8f0', '#4ed6a0', '#a9cbf0', '#ffffff', '#5b86b6'];
 
@@ -35,7 +35,9 @@ function createAusbau(b) {
     aendern(id, x) { const r = raeume.find((y) => y.id === id); if (!r) return; if (typeof x.name === 'string' && x.name.trim()) r.name = x.name.trim().slice(0, 24); if (RAUMFARBEN.includes(x.farbe)) r.farbe = x.farbe; saveR(); }, weg(id) { if (raeume.length < 2) return false; const z = raeume.find((r) => r.id !== id).id; b.tabs().forEach((t) => { if ((t.raum || raeume[0].id) === id) t.raum = z; }); raeume = raeume.filter((r) => r.id !== id); if (raum === id) raum = z; saveR(); return true; }, farben: RAUMFARBEN };
   /* Cookie-Banner und dunkle Seiten */
   async function banner(t) { if (o.cookieWeg === false || !t.view || t.view.webContents.isDestroyed()) return; const u = t.url; for (const ms of [500, 1500, 3500, 7000]) { await new Promise((r) => setTimeout(r, ms)); if (weg || !t.view || t.view.webContents.isDestroyed() || t.url !== u || !/^https?:/.test(u)) return; try { for (const f of t.view.webContents.mainFrame.framesInSubtree.slice(0, 25)) { if (await f.executeJavaScript(BANNER, true).catch(() => 0)) { o.banner = (o.banner || 0) + 1; merk(); b.leiste('b:banner', o.banner); return; } } } catch (e) { return; } } }
-  const willDunkel = (t) => { const h = hostOf(t.url); return h && !o.hell.includes(h) && (o.dunkelAlle || o.dunkel.includes(h)); };
+  const willDunkel = (t) => { const h = hostOf(t.url); if (o.googleStil !== false && google.passt(t.url)) return false; return h && !o.hell.includes(h) && (o.dunkelAlle || o.dunkel.includes(h)); };
+  // Google in unserem Stil. Passt der Umbau nicht zur Seite, verschwindet er wieder und Google sieht normal aus
+  async function stil(t) { const wc = t.view && t.view.webContents; if (!wc || wc.isDestroyed() || o.googleStil === false || !google.passt(wc.getURL())) return false; let k; try { k = await wc.insertCSS(google.CSS); for (const ms of [0, 250, 700, 1500]) { if (ms) await new Promise((r) => setTimeout(r, ms)); if (wc.isDestroyed()) return true; if (await wc.executeJavaScriptInIsolatedWorld(1041, [{ code: google.JS }])) return true; } wc.removeInsertedCSS(k).catch(() => {}); log('Google-Stil passt gerade nicht'); } catch (e) { if (k && !wc.isDestroyed()) wc.removeInsertedCSS(k).catch(() => {}); } return false; }
   async function dunkel(t) { const wc = t.view && t.view.webContents; if (!wc || wc.isDestroyed()) return; const alt = css.get(wc.id); if (alt) { css.delete(wc.id); wc.removeInsertedCSS(alt).catch(() => {}); } if (willDunkel(t)) try { if (o.dunkel.includes(hostOf(t.url)) || await wc.executeJavaScript(HELL)) css.set(wc.id, await wc.insertCSS(DUNKEL)); } catch (e) { /* Seite schon weg */ } }
   /* Tempo und Lautstärke je Tab */
   const media = (t) => { const x = laut.get(t.id); if (!x || !t.view) return; js(t, `(() => { window.__dashosM = ${JSON.stringify(x)}; const f = (m) => { if (__dashosM.v != null) m.volume = __dashosM.v; if (__dashosM.t != null) m.playbackRate = __dashosM.t; }; document.querySelectorAll('video,audio').forEach(f); if (!window.__dashosMH) { __dashosMH = 1; document.addEventListener('play', (e) => f(e.target), true); } })()`).catch(() => {}); };
@@ -53,6 +55,7 @@ function createAusbau(b) {
     async roentgen() { const t = web(); if (t) b.pop('roentgen', { host: hostOf(t.url), ...(await js(t, ROENTGEN)) }); },
     dunkel() { const t = web(); if (!t) return; const h = hostOf(t.url), an = willDunkel(t); o.dunkel = o.dunkel.filter((x) => x !== h); o.hell = o.hell.filter((x) => x !== h); if (an) { if (o.dunkelAlle) o.hell.push(h); } else o.dunkel.push(h); merk(); dunkel(t); b.toast(an ? `${h} ist wieder hell` : `${h} ist jetzt dunkel`); },
     dunkelAlle() { o.dunkelAlle = !o.dunkelAlle; merk(); b.tabs().filter((t) => t.kind === 'web' && t.view).forEach(dunkel); b.toast(o.dunkelAlle ? 'Helle Webseiten werden dunkel' : 'Webseiten sehen wieder normal aus'); },
+    googleStil() { o.googleStil = o.googleStil === false; merk(); b.tabs().filter((t) => t.kind === 'web' && t.view && google.passt(t.url)).forEach((t) => t.view.webContents.reload()); b.toast(o.googleStil ? 'Google sieht jetzt aus wie DashOS' : 'Google sieht wieder normal aus'); },
     cookies() { o.cookieWeg = o.cookieWeg === false; merk(); b.toast(o.cookieWeg ? 'Cookie-Banner werden für dich abgelehnt' : 'Cookie-Banner bleiben stehen'); },
     mischer() { b.pop('mischer', { l: b.tabs().filter((t) => t.kind === 'web' && t.view && (t.audible || laut.has(t.id) || b.sichtbar(t))).map((t) => ({ id: t.id, titel: t.title, url: t.url, an: t === b.active(), spielt: !!t.audible, v: (laut.get(t.id) || {}).v ?? 1, t: (laut.get(t.id) || {}).t ?? 1 })) }); },
     welten() { b.pop('welten', { an: o.welt, l: WELTEN }); }, raeume() { b.pop('raeume', { l: R.liste(), farben: RAUMFARBEN }); }, tasten() { b.pop('tasten', {}); }, timerAus() { timer.splice(0).forEach((x) => clearTimeout(x.t)); timerZeigen(); },
@@ -60,8 +63,8 @@ function createAusbau(b) {
   };
   const iv = setInterval(runde, 60000), iv2 = setTimeout(runde, 25000);
   return {
-    A, R, antwort, bilder, knips, o, WELTEN, tu: async (w) => { try { await A[w](); } catch (e) { log('Ausbau ' + w, e); b.toast('Das hat hier nicht geklappt'); } }, hat: (w) => Object.prototype.hasOwnProperty.call(A, w), timerAn,
-    seiteDa(t) { dunkel(t); banner(t); media(t); }, vergiss(t) { bilder.delete(t.id); laut.delete(t.id); }, welt(w) { if (WELTEN.includes(w)) { o.welt = w; merk(); return true; } return false; },
+    timerLaeuft: () => timer.length > 0, A, R, antwort, bilder, knips, o, WELTEN, tu: async (w) => { try { await A[w](); } catch (e) { log('Ausbau ' + w, e); b.toast('Das hat hier nicht geklappt'); } }, hat: (w) => Object.prototype.hasOwnProperty.call(A, w), timerAn,
+    seiteDa(t) { stil(t); dunkel(t); banner(t); media(t); }, vergiss(t) { bilder.delete(t.id); laut.delete(t.id); }, welt(w) { if (WELTEN.includes(w)) { o.welt = w; merk(); return true; } return false; },
     ton(id, x) { const t = b.tabs().find((y) => y.id === id); if (!t) return; const n = { ...laut.get(id) }; if (x.v != null) n.v = Math.max(0, Math.min(1, +x.v || 0)); if (x.t != null) n.t = Math.max(.25, Math.min(4, +x.t || 1)); laut.set(id, n); media(t); },
     async fund(p, t) { try { const f = { id: uid(), url: t.url, titel: t.title, t: Date.now(), x: 0, y: 0 }; if (p.bild) { f.bild = await bildHolen(p.bild); if (!f.bild) throw new Error('Bild nicht ladbar'); } else f.text = String(p.text || '').trim().slice(0, 1200); funde.unshift(f); funde = funde.slice(0, 200); writeJson('funde.json', funde); b.toast('Liegt jetzt bei deinen Fundstücken'); } catch (e) { b.toast('Das Bild lässt sich nicht mitnehmen'); } },
     // Abfragen der eigenen Seiten (Bibliothek, Lesestapel, Fundstücke …)

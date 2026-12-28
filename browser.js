@@ -288,6 +288,7 @@ function createBrowser(d) {
   }
 
   // Schlafen: Seite komplett entladen, nur Titel/Symbol/Adresse bleiben
+  const toent = (t) => { try { return !!(t.view && (t.audible || t.view.webContents.isCurrentlyAudible())); } catch (e) { return false; } };
   function sleep(t) {
     if (!t.view || t.kind === 'dash' || imBild(t)) return;
     try { win.contentView.removeChildView(t.view); } catch (e) { /* war nicht dran */ }
@@ -312,13 +313,15 @@ function createBrowser(d) {
     const prev = active(), pp = partnerVon(prev), neben = pp === t;
     if (t.kind !== 'dash' && t.raum && t.raum !== aus.R.jetzt()) aus.R.setz(t.raum);
     if (searchFx && searchFx.id !== id) endSearch();
-    if (prev && prev !== t) { prev.lastActive = Date.now(); if (pp) pp.lastActive = Date.now(); if (!neben) for (const v of [prev.view, prev.alt, pp && pp.view]) if (v) try { win.contentView.removeChildView(v); } catch (e) { /* egal */ } }
+    if (prev && prev !== t) { prev.lastActive = Date.now(); if (pp) pp.lastActive = Date.now(); if (!neben) for (const v of [prev.view, prev.alt, pp && pp.view]) if (v) try { win.contentView.removeChildView(v); v.setVisible(false); // unsichtbar heißt für die Seite: keine Animationen mehr rechnen
+      } catch (e) { /* egal */ } }
     activeId = id;
     const gr = t.group && groups.find((g) => g.id === t.group);
     if (gr && gr.closed) { gr.closed = false; saveGroups(); }
     t.lastActive = Date.now();
     wake(t);
     const p2 = partnerVon(t); if (p2 && !neben) { wake(p2); win.contentView.addChildView(p2.view, 0); }
+    t.view.setVisible(true); if (p2) p2.view.setVisible(true);
     if (!neben) win.contentView.addChildView(t.view, 0);
     layout();
     setTimeout(() => { if (activeId === id) aus.knips(t); }, 1300);
@@ -354,7 +357,7 @@ function createBrowser(d) {
   function teilen(id) {
     const a = active(), z = byId(id); if (!a || !z || a === z) return; if (a.kind === 'dash' || z.kind === 'dash') { win.webContents.send('b:toast', 'Das Dashboard bleibt allein'); return; } if (a.priv !== z.priv) { win.webContents.send('b:toast', 'Inkognito und normale Tabs bleiben getrennt'); return; }
     einzeln(true); const alt = partnerVon(z); if (alt) alt.partner = null; a.partner = z.id; z.partner = a.id; z.raum = a.raum; if (z.group !== a.group) z.group = a.group; const i = tabs.indexOf(z); tabs.splice(i, 1); tabs.splice(tabs.indexOf(a) + 1, 0, z); ordnen();
-    wake(z); win.contentView.addChildView(z.view, 0); layout(); pushState(); saveSession(); setTimeout(() => aus.knips(z), 1500);
+    wake(z); z.view.setVisible(true); win.contentView.addChildView(z.view, 0); layout(); pushState(); saveSession(); setTimeout(() => aus.knips(z), 1500);
   }
   function einzeln(still) { const a = active(), z = partnerVon(a); if (!z) return; a.partner = z.partner = null; if (z.view) { z.view.setVisible(true); try { win.contentView.removeChildView(z.view); } catch (e) { /* war nicht dran */ } } if (!still) { layout(); pushState(); saveSession(); } }
   function teilenNeu() { const a = active(); if (partnerVon(a)) { einzeln(); return; } if (!a || a.kind === 'dash') { win.webContents.send('b:toast', 'Öffne zuerst eine Seite'); return; } const n = newTab({ after: a.id, activate: false, priv: a.priv }); teilen(n.id); activate_(n.id); }
@@ -1352,7 +1355,7 @@ function createBrowser(d) {
     status: async () => Promise.all([['Konto und Forms', 'https://dashos-dienste.pages.dev/api/f/studio'], ['Pages', 'https://dashos-seiten.pages.dev/'], ['Meet', 'https://odin-app-development.github.io/DashOS/meet.html'], ['Wegwerf-Adressen', 'https://api.mail.tm/domains']].map(async ([name, u]) => { const t0 = Date.now(); try { const r = await enet.fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(9000) }); return { name, ok: r.status < 500 && (r.ok || r.status === 404 && name === 'Pages'), ms: Date.now() - t0 }; } catch (e) { return { name, ok: false, ms: 0 }; } }))
   };
   ipc.handle('dash:heute', (e) => { const t = byWc(e.sender); if (!t || t.kind !== 'dash') { log('dash:heute', 'fremd'); return null; } const h0 = new Date(); h0.setHours(0, 0, 0, 0); const st = Array(24).fill(0); for (let i = history.length - 1; i >= 0 && history[i].t >= +h0; i--) st[new Date(history[i].t).getHours()]++; const w = aus.frag('waechter').filter((x) => x.neu), ra = aus.R.liste(); return { stunden: st, tabs: tabs.filter((x) => x.kind !== 'dash' && !x.priv).length, raum: ra.length > 1 ? ra.find((x) => x.an).name : '', stapel: aus.frag('stapel').filter((x) => (x.gelesen || 0) < .95).length, neu: w.length ? { n: w.length, host: hostOf(w[0].url) } : null }; });
-  ipc.handle('dash:ausbau', (e, x) => { const t = byWc(e.sender); if (!t || t.kind !== 'dash') return null; if (x && x.welt) welt(x.welt); if (x && typeof x.cookieWeg === 'boolean' && x.cookieWeg !== (aus.o.cookieWeg !== false)) aus.tu('cookies'); if (x && typeof x.dunkelAlle === 'boolean' && x.dunkelAlle !== !!aus.o.dunkelAlle) aus.tu('dunkelAlle'); return { welt: aus.o.welt, welten: aus.WELTEN, cookieWeg: aus.o.cookieWeg !== false, banner: aus.o.banner || 0, dunkelAlle: !!aus.o.dunkelAlle }; });
+  ipc.handle('dash:ausbau', (e, x) => { const t = byWc(e.sender); if (!t || t.kind !== 'dash') return null; if (x && x.welt) welt(x.welt); if (x && typeof x.cookieWeg === 'boolean' && x.cookieWeg !== (aus.o.cookieWeg !== false)) aus.tu('cookies'); if (x && typeof x.dunkelAlle === 'boolean' && x.dunkelAlle !== !!aus.o.dunkelAlle) aus.tu('dunkelAlle'); if (x && typeof x.googleStil === 'boolean' && x.googleStil !== (aus.o.googleStil !== false)) aus.tu('googleStil'); return { googleStil: aus.o.googleStil !== false, welt: aus.o.welt, welten: aus.WELTEN, cookieWeg: aus.o.cookieWeg !== false, banner: aus.o.banner || 0, dunkelAlle: !!aus.o.dunkelAlle }; });
   ipc.on('dash:zu', (e, k, wo) => { const t = byWc(e.sender); if (t && t.kind === 'dash' && TOOLS.includes(k)) openTool(k, String(wo || '')); });
   ipc.handle('dienst:frag', async (e, was, x) => { if (!vomDienst(e)) return null; try { if (Object.prototype.hasOwnProperty.call(FRAG, was)) return await FRAG[was](x || {}); const r = aus.frag(was, x); return r === undefined ? null : r; } catch (y) { log('Frage ' + was, y); return null; } });
 
@@ -1422,6 +1425,8 @@ function createBrowser(d) {
     clearTimeout(stateT);
     try { if (blocker) blocker.disableBlockingInSession(web); } catch (e) { /* war aus */ }
     tabs.forEach((t) => { try { if (t.view) t.view.webContents.close(); } catch (e) { /* schon weg */ } });
+    // Alles andere, was am Fenster hing, auch wirklich freigeben
+    for (const v of [pop, hint, claude, introView, altView, drop, ...tabs.map((t) => t.alt)]) try { if (v && !v.webContents.isDestroyed()) v.webContents.close(); } catch (e) { /* schon weg */ }
     log('Browser-Fenster geschlossen');
   });
 
@@ -1454,7 +1459,9 @@ function createBrowser(d) {
     update: (u) => { win.webContents.send('b:update', u); altU = u; altPruefen(); },
     resetPerms() { perms = {}; writeJson('permissions.json', perms); win.webContents.send('b:toast', 'Alle Erlaubnisse zurückgesetzt'); },
     clearHistory(tage) { clearTimeout(histT); const ab = tage ? Date.now() - tage * 864e5 : Infinity; history = history.filter((h) => h.t >= ab); writeJson('history.json', history); },
-    sleepAll() { tabs.forEach((x) => { if (x.id !== activeId) sleep(x); }); },
+    sleepAll(leise) { tabs.forEach((x) => { if (x.id !== activeId && !(leise && toent(x))) sleep(x); }); },
+    // Läuft hier noch etwas, das nicht abbrechen darf?
+    beschaeftigt: () => tabs.some(toent) || downloads.some((x) => x.state === 'progressing') || aus.timerLaeuft(),
     async testKey() {
       if (!hasKey()) return { ok: false, msg: 'Kein Schlüssel eingetragen' };
       try {

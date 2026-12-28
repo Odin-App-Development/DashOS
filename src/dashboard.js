@@ -35,7 +35,7 @@ document.addEventListener('animationend', (e) => {
 });
 function playIntro() {
   const a = $('app');
-  a.classList.remove('closing', 'play');
+  a.classList.remove('closing', 'play'); Meer.seite(activePage(), activePage() !== 'home'); Meer.steig();
   if (reduceMotion.matches) { $$('.reveal').forEach((el) => el.classList.remove('reveal')); return; }
   markReveal();
   void a.offsetWidth;
@@ -62,7 +62,6 @@ api.on('dash:opened', (page) => {
 
 /* ---------- Maus-Licht: ein Update pro Frame, nur die Karte unter dem Zeiger ---------- */
 let ptr = null, ptrRaf = 0, lastLit = null;
-const blob = $('cursorBlob');
 document.addEventListener('pointermove', (e) => {
   ptr = e;
   if (!ptrRaf) ptrRaf = requestAnimationFrame(pointerFrame);
@@ -78,26 +77,8 @@ function pointerFrame() {
     c.style.setProperty('--my', e.clientY - r.top + 'px');
   }
   lastLit = c;
-  // .bg beginnt bei -15 % → Versatz einrechnen
-  blob.style.transform = `translate3d(${e.clientX + innerWidth * 0.15}px, ${e.clientY + innerHeight * 0.15}px, 0) translate(-50%, -50%)`;
 }
 
-/* ---------- Weihnachten: ganz leiser Schnee ---------- */
-let snow = null;
-function makeSnow() {
-  if (snow || reduceMotion.matches || new Date().getMonth() !== 11) return;
-  snow = document.createElement('div');
-  snow.className = 'snow';
-  for (let i = 0; i < 18; i++) {
-    const f = document.createElement('i');
-    const size = 3 + Math.random() * 4;
-    f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;animation-duration:${14 + Math.random() * 16}s;animation-delay:${-Math.random() * 30}s;--dx:${(Math.random() - .5) * 80}px`;
-    snow.appendChild(f);
-  }
-  document.body.insertBefore(snow, $('app'));
-}
-makeSnow();
-reduceMotion.addEventListener('change', () => { if (reduceMotion.matches && snow) { snow.remove(); snow = null; } else makeSnow(); });
 
 /* ---------- Sichtbarkeit: Arbeit stoppen, wenn niemand hinschaut ---------- */
 document.addEventListener('visibilitychange', () => {
@@ -112,53 +93,22 @@ document.addEventListener('visibilitychange', () => {
 // Startseite = Karten. Eine angeklickte Karte wächst zur ganzen Seite, „Zurück“ lässt sie wieder schrumpfen.
 let from = null, grow = null;
 const NAV = ['home', 'music', 'pc', 'notes', 'clips', 'settings', 'dev'];
-const cardOf = (page) => { const c = document.querySelector(`.grid [data-open="${page}"]`); return c && !c.hidden && c.offsetParent ? c : null; };
-function goTo(page, card) {
+const pille = () => { const b = document.querySelector('.reiter [aria-current]'), p = document.querySelector('.rp'); if (b) { p.style.width = b.offsetWidth + 'px'; p.style.transform = `translateX(${b.offsetLeft}px)`; } };
+function goTo(page) {
   if (!NAV.includes(page) || (page === 'dev' && !settings.dev)) return;
-  const alt = document.querySelector('.page.active'), neu = document.querySelector(`.page[data-page="${page}"]`);
-  if (!neu || alt === neu) return;
-  const snap = document.documentElement.classList.contains('snap') || reduceMotion.matches || document.hidden;
-  if (grow) { grow.finish(); grow = null; }
-  const box = $('pages').getBoundingClientRect();
-  const clip = (c) => { const r = c.getBoundingClientRect(); return `inset(${Math.max(0, r.top - box.top)}px ${Math.max(0, box.right - r.right)}px ${Math.max(0, box.bottom - r.bottom)}px ${Math.max(0, r.left - box.left)}px round 34px)`; };
-  const ganz = 'inset(0px 0px 0px 0px round 0px)', ease = 'cubic-bezier(.3, 1, .3, 1)';
-  $$('.page').forEach((p) => { p.classList.toggle('active', p === neu); p.inert = p !== neu; p.classList.remove('leaving'); });
-  document.documentElement.classList.toggle('open', page !== 'home');
-  if (page !== 'home') {
-    const c = card || cardOf(page) || $('grid');
-    from = card || cardOf(page);
-    neu.scrollTop = 0;
-    if (!snap) {
-      const start = clip(c);
-      grow = neu.animate([{ clipPath: start }, { clipPath: ganz }], { duration: 620, easing: ease });
-      [...neu.children].forEach((k, n) => k.animate([{ opacity: 0, transform: 'translateY(34px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 90 + Math.min(n, 9) * 32, easing: ease, fill: 'backwards' }));
-    }
-  } else if (alt && alt.dataset.page !== 'home') {
-    const c = cardOf(alt.dataset.page) || from;
-    if (!snap && c && c.offsetParent) {
-      alt.classList.add('leaving');
-      const ziel = clip(c);
-      grow = alt.animate([{ clipPath: ganz, opacity: 1 }, { clipPath: ziel, opacity: 1, offset: .82 }, { clipPath: ziel, opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.4, .9, .3, 1)' });
-      grow.onfinish = () => alt.classList.remove('leaving');
-    }
-    if (c && c.matches('button')) c.focus({ preventScroll: true });
-  }
-  applyWideMusic();
-  updateLyricsEngine();
-  devPoll();
-  if (page === 'pc') redrawSparks();
+  const alt = document.querySelector('.page.active'), neu = document.querySelector(`.page[data-page="${page}"]`); if (!neu) return;
+  $$('.reiter button').forEach((b) => { if (b.dataset.seite === page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); pille();
+  if (alt === neu) return;
+  $$('.page').forEach((p) => { p.classList.toggle('active', p === neu); p.inert = p !== neu; }); neu.scrollTop = 0; const snap = document.documentElement.classList.contains('snap'); Meer.seite(page, snap || document.hidden); if (page === 'home') Meer.steig();
+  if (!(document.documentElement.classList.contains('snap') || reduceMotion.matches || document.hidden)) { const taucht = alt.dataset.page === 'home', d = NAV_REIHE.indexOf(page) > NAV_REIHE.indexOf(alt.dataset.page) ? 40 : -40; if (page !== 'home') neu.animate([{ opacity: 0, transform: taucht ? 'translateY(90px)' : `translateX(${d}px)` }, { opacity: 1, transform: 'none' }], { duration: taucht ? 620 : 320, delay: taucht ? 330 : 0, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }); }
+  applyWideMusic(); updateLyricsEngine(); devPoll(); if (page === 'pc') { showSys(lastSys, true); redrawSparks(); }
   if (page === 'music') requestAnimationFrame(() => lx.layout());
 }
-$('back').addEventListener('click', () => goTo('home'));
+const NAV_REIHE = ['home', 'music', 'notes', 'clips', 'pc', 'settings', 'dev'];
+$$('[data-seite]').forEach((b) => b.addEventListener('click', () => goTo(b.dataset.seite)));
+$$('[data-prog]').forEach((b) => b.addEventListener('click', () => api.send('dash:zu', b.dataset.prog, '')));
+addEventListener('resize', pille); new ResizeObserver(pille).observe(document.getElementById('reiter')); setTimeout(() => goTo(activePage()));
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && activePage() !== 'home' && $('onb').hidden && !e.target.closest('input, textarea, [contenteditable]')) goTo('home'); });
-$('grid').addEventListener('click', (e) => {
-  const c = e.target.closest('.card'); if (!c) return;
-  if (c.dataset.tool) { api.send('dash:tool', c.dataset.tool); return; }
-  if (!c.dataset.open) return;
-  const k = e.target.closest('button, input, form, .bar, li'); // Knöpfe in der Karte machen ihr eigenes Ding
-  if (k && k !== c && !k.classList.contains('open')) return;
-  goTo(c.dataset.open, c);
-});
 $$('.page').forEach((p) => { p.inert = !p.classList.contains('active'); });
 /* ---------- Kleine Vorschauen auf den Karten ---------- */
 function homeNotes() {
@@ -173,20 +123,10 @@ function homeNotes() {
 }
 $('hForm').addEventListener('submit', (e) => { e.preventDefault(); const t = $('hIn').value.trim(); if (!t) return; $('hIn').value = ''; $('quickIn').value = t; $('quickForm').requestSubmit(); });
 api.on('notes:changed', () => loadNotes());
-function homeSys(x) {
-  if (!x || activePage() !== 'home') return;
-  for (const [id, v] of [['hCpu', x.cpu], ['hRam', x.ram]]) if (Number.isFinite(v)) { $(id).style.strokeDashoffset = 100 - Math.max(0, Math.min(100, v)); $(id + 'T').textContent = Math.round(v) + ' %'; }
-}
 
 /* ---------- Uhr + Begrüßung ---------- */
 function tick() {
   if (document.hidden) return;
-  const d = new Date();
-  $('bigclock').textContent = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  $('date').textContent = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-  const h = d.getHours();
-  $('greet').textContent = h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Guten Tag' : h < 22 ? 'Guten Abend' : 'Gute Nacht';
-  $('greetName').textContent = settings.name ? `, ${settings.name}` : '';
   countdownTick();
 }
 
@@ -551,11 +491,11 @@ function spark(id, data, max) {
   const c = $(id);
   if (!c || !c.offsetParent || activePage() !== 'pc' || document.hidden) return;
   const x = c.getContext('2d');
-  const w = c.width, h = c.height;
+  const dp = Math.min(2, devicePixelRatio), w = c.width = Math.round(c.clientWidth * dp), h = c.height = Math.round(c.clientHeight * dp);
   x.clearRect(0, 0, w, h);
   if (data.length < 2) return;
   const m = max || Math.max(1, ...data);
-  const pts = data.map((v, i) => [(i / 59) * w, h - 6 - (v / m) * (h - 14)]);
+  const pts = data.map((v, i) => [w - ((data.length - 1 - i) / 59) * w, h - 6 - (v / m) * (h - 14)]);
   const path = () => pts.forEach(([a, b], i) => {
     if (!i) { x.lineTo(a, b); return; }
     const [pa, pb] = pts[i - 1];
@@ -564,18 +504,18 @@ function spark(id, data, max) {
   x.beginPath(); x.moveTo(pts[0][0], h); path();
   x.lineTo(pts[pts.length - 1][0], h); x.closePath();
   const g = x.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, 'rgba(60,200,240,.42)'); g.addColorStop(1, 'rgba(60,200,240,0)');
+  g.addColorStop(0, 'rgba(95,160,255,.5)'); g.addColorStop(1, 'rgba(47,107,255,.04)');
   x.fillStyle = g; x.fill();
   x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); path();
-  x.strokeStyle = '#3cc8f0'; x.lineWidth = 3; x.lineJoin = 'round'; x.stroke();
+  x.strokeStyle = '#8fd4ff'; x.lineWidth = 3 * dp; x.lineJoin = 'round'; x.stroke();
 }
 function redrawSparks() {
   requestAnimationFrame(() => { spark('sparkCpu', hist.cpu, 100); spark('sparkRam', hist.ram, 100); spark('sparkNet', hist.net); });
 }
-function showSys(x) {
+function showSys(x, nur) {
   if (!x) return;
   const push = (k, v) => { hist[k].push(v || 0); if (hist[k].length > 60) hist[k].shift(); };
-  push('cpu', x.cpu); push('ram', x.ram); push('net', x.down);
+  if (!nur) { push('cpu', x.cpu); push('ram', x.ram); push('net', x.down); }
   if (activePage() !== 'pc' || document.hidden) return;
   $('pcCpu').textContent = x.cpu || 0;
   $('pcCpuName').textContent = `${(x.cpuName || '').trim()} · ${x.cores || ''} Kerne`;
@@ -596,7 +536,7 @@ function showSys(x) {
   spark('sparkNet', hist.net);
 }
 let lastSys = null;
-api.on('sys', (x) => { lastSys = x; showSys(x); homeSys(x); });
+api.on('sys', (x) => { lastSys = x; showSys(x); });
 function showNet(n) {
   $('pcNetName').textContent = n && n.online ? (n.type === 'wifi' ? `WLAN · ${n.ssid || ''}` : 'Kabel') : 'Nicht verbunden';
 }
@@ -643,7 +583,6 @@ function fillClip(el, c) {
   else { const t = document.createElement('div'); t.className = 'clip-text'; t.textContent = c.text; body.appendChild(t); body.setAttribute('aria-label', 'Kopieren: ' + String(c.text || '').slice(0, 80)); }
 }
 function showClips(list) {
-  { const c = (list || [])[0]; $('hClip').textContent = !c ? 'Noch nichts kopiert' : c.type === 'text' ? c.text : 'Ein Bild'; }
   clipsCache = list || [];
   const box = $('clips');
   const empty = box.querySelector('.clips-empty');

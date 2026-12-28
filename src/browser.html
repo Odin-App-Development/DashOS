@@ -5,13 +5,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: http: data:; style-src 'self' 'unsafe-inline'">
 <title>DashOS</title>
 <link rel="stylesheet" href="browser.css">
-<script src="marke.js"></script></head>
+<script src="zeichen.js"></script><script src="marke.js"></script></head>
 <body>
   <!-- Reihe 1: Tabs -->
   <div class="strip" id="strip">
     <button class="raum" id="raum" title="Räume" aria-label="Raum wechseln"><span class="tr-t"></span><b></b></button>
     <div class="tabs" id="tabs"></div>
-    <button class="newtab" id="newTab" title="Neuer Tab (Strg+T)" aria-label="Neuer Tab"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button>
+    <button class="newtab" id="newTab" title="Neuer Tab (Strg+T)" aria-label="Neuer Tab"><svg data-z="plus" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
     <div class="drag"></div>
     <div class="winbtns">
       <button data-win="minimize" title="Minimieren" aria-label="Minimieren"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
@@ -22,8 +22,8 @@
 
   <!-- Reihe 2: Werkzeuge -->
   <div class="tools" id="tools">
-    <button class="tb" id="back" title="Zurück (Alt+←)" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button class="tb" id="fwd" title="Vor (Alt+→)" aria-label="Vor"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="tb" id="back" title="Zurück (Alt+←)" aria-label="Zurück"><svg data-z="left" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+    <button class="tb" id="fwd" title="Vor (Alt+→)" aria-label="Vor"><svg data-z="right" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
     <button class="tb" id="reload" title="Neu laden (F5)" aria-label="Neu laden"><svg viewBox="0 0 24 24"><path class="ic-reload" d="M19 12a7 7 0 1 1-2.1-5M19 4.5V9h-4.5"/><path class="ic-stop" d="M7 7l10 10M17 7L7 17"/></svg></button>
 
     <div class="omni" id="omni">
@@ -33,8 +33,8 @@
         <input id="addr" type="text" spellcheck="false" autocomplete="off" placeholder="Suchen oder Adresse eingeben">
         <div class="pretty" id="pretty"></div>
       </div>
-      <button class="in" id="shield" title="Werbung und Tracker geblockt" aria-label="Werbeblocker"><svg viewBox="0 0 24 24"><path d="M12 3.5l7 3v5.2c0 4.3-3 7.7-7 8.8-4-1.1-7-4.5-7-8.8V6.5z"/></svg><b id="blocked"></b></button>
-      <button class="in" id="notiz" title="Deine Notiz zu dieser Seite" aria-label="Notiz öffnen" hidden><svg viewBox="0 0 24 24"><path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19z"/></svg></button>
+      <button class="in" id="shield" title="Werbung und Tracker geblockt" aria-label="Werbeblocker"><svg data-z="shield" viewBox="0 0 24 24" aria-hidden="true"></svg><b id="blocked"></b></button>
+      <button class="in" id="notiz" title="Deine Notiz zu dieser Seite" aria-label="Notiz öffnen" hidden><svg data-z="notes" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
       <button class="in" id="star" title="Lesezeichen (Strg+D)" aria-label="Lesezeichen"><svg viewBox="0 0 24 24"><path d="M12 4l2.5 5.2 5.6.8-4 4 1 5.6L12 17l-5.1 2.6 1-5.6-4-4 5.6-.8z"/></svg></button>
       <i class="progress" id="progress"></i>
     </div>
@@ -43,12 +43,12 @@
     <button class="tb lies" id="lies" title="Vorlesen beenden" aria-label="Vorlesen beenden" hidden><i></i><i></i><i></i><i></i></button>
     <button class="tb fok" id="fok" title="Fokus-Modus" aria-label="Fokus-Modus" hidden><span class="tropf"><u></u></span><b></b></button>
     <button class="tb upd" id="upd" hidden><span class="tropf"><u></u></span><b></b></button>
-    <button class="tb" id="dl" title="Downloads (Strg+J)" aria-label="Downloads" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" id="dlRing"/></svg></button>
-    <button class="tb claude" id="claude" title="Claude (Strg+Shift+K)" aria-label="Claude"><svg viewBox="0 0 24 24"><path d="M12 3.5l1.6 5.4 5.4 1.6-5.4 1.6L12 17.5l-1.6-5.4L5 10.5l5.4-1.6zM18.5 15.5l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7z"/></svg><img class="cl" alt="" hidden src="https://www.google.com/s2/favicons?domain=claude.ai&amp;sz=64"><span>Claude</span></button>
-    <button class="tb" id="alle" title="Alle Tabs (Strg+Umschalt+A)" aria-label="Alle Tabs"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2.200"/><rect x="13" y="4" width="7" height="7" rx="2.200"/><rect x="4" y="13" width="7" height="7" rx="2.200"/><rect x="13" y="13" width="7" height="7" rx="2.200"/></svg></button>
+    <button class="tb" id="dl" title="Downloads (Strg+J)" aria-label="Downloads" hidden><svg data-z="download" viewBox="0 0 24 24" aria-hidden="true"></svg><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" id="dlRing"/></svg></button>
+    <button class="tb claude" id="claude" title="Claude (Strg+Shift+K)" aria-label="Claude"><svg data-z="claude" viewBox="0 0 24 24" aria-hidden="true"></svg><img class="cl" alt="" hidden src="https://www.google.com/s2/favicons?domain=claude.ai&amp;sz=64"><span>Claude</span></button>
+    <button class="tb" id="alle" title="Alle Tabs (Strg+Umschalt+A)" aria-label="Alle Tabs"><svg data-z="alle" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
     <button class="tb" id="teil" title="Zwei Seiten nebeneinander (Strg+Umschalt+S)" aria-label="Zwei Seiten nebeneinander"><svg viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3.500"/><path d="M12 5v14"/></svg></button>
-    <button class="tb" id="schnell" title="Schnellsuche (Strg+K)" aria-label="Schnellsuche"><svg viewBox="0 0 24 24"><path d="M13 3 5 13.500h6L10 21l8-10.500h-6z"/></svg></button>
-    <button class="tb" id="menu" title="Menü" aria-label="Menü"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="18.5" r="1.3"/></svg></button>
+    <button class="tb" id="schnell" title="Schnellsuche (Strg+K)" aria-label="Schnellsuche"><svg data-z="blitz" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+    <button class="tb" id="menu" title="Menü" aria-label="Menü"><svg data-z="more" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
   </div>
   <div class="teiler" id="teiler" role="separator" aria-orientation="vertical" aria-label="Breite der beiden Seiten" tabindex="0" hidden><i></i></div>
   <div class="toast" id="toast"></div>

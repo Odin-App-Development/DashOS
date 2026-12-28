@@ -101,7 +101,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .wg[data-w="countdown"] { width: 90px; }
 .wg[data-w="music"] { width: 166px; flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
 .wg-art { width: 26px; height: 26px; border-radius: 50%; background: #2a2a2e center / cover; flex: none; }
-.wg-art.spin { animation: spin 14s linear infinite; }
+
 @keyframes spin { to { transform: rotate(360deg); } }
 .wg-mt { display: flex; flex-direction: column; min-width: 0; }
 .wg-mt b { overflow: hidden; text-overflow: ellipsis; }

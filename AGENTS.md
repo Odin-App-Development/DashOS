@@ -43,6 +43,7 @@ Bei weiteren Wünschen zur selben Aufgabe auf demselben Branch bleiben.
 | `src/browser.*` | Leiste mit Tabs und Adresse |
 | `src/newtab.*` | Neuer-Tab-Seite |
 | `src/dashboard.*` | Großes Dashboard |
+| `src/meer.js` | Das Meer im Dashboard |
 | `src/dock.*` | Mini-Dock |
 | `src/bar.*` | Eigene Taskleiste |
 | `src/taskbar.*` | Anzeige unten rechts (WLAN, Lautstärke, Uhr) |

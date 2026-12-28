@@ -317,6 +317,7 @@ public static class DashKeys {
   static uint tid;
   static volatile bool winDown = false, other = false;
   static int pressed = 0;
+  static System.Threading.EventWaitHandle wecker = null;
   public static bool Pressed() { return System.Threading.Interlocked.Exchange(ref pressed, 0) > 0; }
 
   public static void Enable(bool on) {
@@ -355,6 +356,7 @@ public static class DashKeys {
             keybd_event(0xFF, 0, 0, UIntPtr.Zero);
             keybd_event(0xFF, 0, 2, UIntPtr.Zero);
             System.Threading.Interlocked.Exchange(ref pressed, 1);
+            try { if (wecker == null) wecker = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "DashOS-Helfer-" + System.Diagnostics.Process.GetCurrentProcess().Id); wecker.Set(); } catch (Exception) { }
           }
         }
       }
@@ -387,7 +389,7 @@ $tb = 0
 $placed = $false
 $mode = 'windows'
 $lastWins = ''
-$nextWins = 0; $nextMode = 0
+$nextWins = 0; $nextMode = 0; $netz = $false
 $ownPid = $ppid
 $uia = $false
 try { Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $uia = $true } catch { Log ("UI-Automation fehlt: " + $_) }
@@ -431,7 +433,7 @@ while (-not $quit) {
 
   # DashOS noch da?
   if ($now -ge $nextParent) {
-    $nextParent = $now + 1000
+    $nextParent = $now + 5000
     if ([DashIn]::Closed -or -not [DashIn]::Alive($ppid)) { Log 'DashOS ist weg – räume auf und beende'; break }
   }
 
@@ -440,6 +442,7 @@ while (-not $quit) {
     try {
       switch ($p[0]) {
         'exit' { $quit = $true }
+        'netz' { $netz = ($p[1] -eq 'on'); $lastRx = -1; $nextNet = 0 }
         'behind' {
           $ok = $false
           try { $ok = [DashDesk]::Behind([long]$p[1], [int]$p[2], [int]$p[3], [int]$p[4], [int]$p[5]) } catch { Log ("Hintergrund: " + $_) }
@@ -471,7 +474,7 @@ while (-not $quit) {
 
   # Explorer neu gestartet? (Taskleiste hat ein neues Fenster)
   if ($now -ge $nextTray) {
-    $nextTray = $now + 1000
+    $nextTray = $now + 2500
     $t = [DashDesk]::Tray()
     if ($t -ne 0 -and $t -ne $tray) {
       if ($tray -ne 0) {
@@ -488,14 +491,14 @@ while (-not $quit) {
 
   # Eigene Leiste: Fensterliste melden, Windows-Leiste versteckt halten
   if ($mode -eq 'own' -and $now -ge $nextWins) {
-    $nextWins = $now + 400
+    $nextWins = $now + 500
     try {
       $w = [DashDesk]::Windows($ownPid)
       if ($w -ne $lastWins) { $lastWins = $w; [Console]::Out.WriteLine('{"wins":' + $w + '}'); [Console]::Out.Flush() }
     } catch { Log ("Fensterliste: " + $_) }
   }
   if ($now -ge $nextMode) {
-    $nextMode = $now + 700
+    $nextMode = $now + 1500
     if ($mode -eq 'own' -and $script:keepHidden -ne $false -and [DashDesk]::TrayVisible()) { try { [DashDesk]::HideTray($true) } catch {} }
     if ($mode -eq 'win11' -and [DashDesk]::IsWin10()) {
       try { $l = [DashDesk]::TaskList(); [DashDesk]::Center($l, (IconsWidth $l), $true) } catch {}
@@ -503,7 +506,7 @@ while (-not $quit) {
   }
 
   # Netzwerk-Tempo (jede Sekunde), nie negativ
-  if ($now -ge $nextNet) {
+  if ($netz -and $now -ge $nextNet) {
     $nextNet = $now + 1000
     try {
       $n = [DashDesk]::Net()
@@ -518,7 +521,8 @@ while (-not $quit) {
     } catch { Log ("Netzwerk: " + $_) }
   }
 
-  [void][DashIn]::Wait(100)
+  # Die Windows-Taste und Befehle wecken sofort, sonst reicht zweimal pro Sekunde
+  [void][DashIn]::Wait(500)
 }
 Cleanup
 exit 0
