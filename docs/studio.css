@@ -1,4 +1,5 @@
 /* Wir bauen Ihre Webseite: eine Cutscene, viele Scroll-Animationen, Antrag */
+.studio { overflow-x: clip; }
 #studio { height: 620vh; margin-top: clamp(100px, 13vw, 190px); } #studio > .pin { color: #fff; } #studio > .pin > .lines { stroke: #fff; stroke-opacity: .13; }
 .bt { position: absolute; z-index: 3; left: 0; right: 0; top: 50%; text-align: center; font-size: min(12.4vw, 25svh, 230px); line-height: 1; letter-spacing: -.06em; font-weight: 660; visibility: hidden; will-change: transform, opacity; } #bt1 { transform: translate3d(0,-50%,0); } .bt .zl { display: block; } .bt .wo { display: inline-block; white-space: nowrap; } .bt .wo > span { display: inline-block; will-change: transform; } 
 .buehne3 { position: absolute; z-index: 2; inset: 0; perspective: 1500px; pointer-events: none; } .buehne3 > * { position: absolute; left: 50%; top: 50%; visibility: hidden; will-change: transform; } /* kein will-change auf opacity: das würde die 3D-Ebenen platt machen */
